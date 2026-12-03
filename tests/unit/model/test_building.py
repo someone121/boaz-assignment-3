@@ -2,6 +2,7 @@
 
 import copy
 import dataclasses
+import json
 import pickle
 
 import pytest
@@ -12,6 +13,7 @@ from assignment_3.model.building import (
     BuildingType,
     SimulationConfig,
 )
+from assignment_3.model.contract import MessageKind, schema_violations
 from assignment_3.model.floors import Floors, FloorsForm
 
 
@@ -217,3 +219,86 @@ def test_elevators_given_as_list_are_stored_as_tuple(config: SimulationConfig) -
     building = dataclasses.replace(config.building, elevators=list(config.building.elevators))
     assert isinstance(building.elevators, tuple)
     assert hash(building) == hash(config.building)
+
+
+# --- T014: elevator order and config round trip ---------------------------------------------
+
+
+def test_eligible_elevators_in_config_order(config: SimulationConfig) -> None:
+    building = config.building
+    assert [e.id for e in building.eligible_elevators(0, 15)] == ["E1", "E2"]
+    assert [e.id for e in building.eligible_elevators(0, 5)] == ["E1"]
+    assert building.eligible_elevators(-2, 25) == ()
+    assert isinstance(building.eligible_elevators(0, 15), tuple)
+
+
+def test_config_order_wins_over_text_order(example_config_dict: dict, mutate) -> None:
+    data = mutate(example_config_dict, "/building/elevators/0/id", "E10")
+    building = SimulationConfig.from_contract(data).building
+    assert [e.id for e in building.eligible_elevators(0, 15)] == ["E10", "E2"]
+    assert building.index_of("E10") == 0
+    assert building.index_of("E2") == 1
+
+
+def test_index_of_unknown_id_raises(config: SimulationConfig) -> None:
+    with pytest.raises(KeyError, match="E9"):
+        config.building.index_of("E9")
+
+
+def test_to_contract_round_trips_the_example(
+    example_config_dict: dict, load_example_config
+) -> None:
+    out = SimulationConfig.from_contract(example_config_dict).to_contract()
+    assert out == load_example_config()
+    assert out["building"]["floors"] == {"min": -2, "max": 20}
+    assert isinstance(out["building"]["elevators"][1]["floors"], list)
+    assert schema_violations(MessageKind.SIMULATION_CONFIG, out) == ()
+
+
+def test_to_contract_omits_absent_optionals(example_config_dict: dict, delete) -> None:
+    data = delete(delete(example_config_dict, "/building/metadata"), "/building/address")
+    out = SimulationConfig.from_contract(data).to_contract()
+    assert out == data
+    assert "metadata" not in out["building"] and "address" not in out["building"]
+
+
+def test_to_contract_omits_absent_metadata_fields(example_config_dict: dict, mutate) -> None:
+    data = mutate(example_config_dict, "/building/metadata", {"notes": "n", "occupants": 0})
+    assert SimulationConfig.from_contract(data).to_contract() == data
+
+
+def test_to_contract_returns_a_fresh_dict(config: SimulationConfig) -> None:
+    first = config.to_contract()
+    first["building"]["elevators"].clear()
+    assert len(config.to_contract()["building"]["elevators"]) == 2
+
+
+def test_elevator_to_contract(config: SimulationConfig, load_example_config) -> None:
+    assert (
+        config.building.elevator("E2").to_contract()
+        == load_example_config()["building"]["elevators"][1]
+    )
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [{}, {"lobby_floor": 0}, {"building_type": "hotel"}, {"occupants": 0, "timezone": "UTC"}],
+)
+def test_metadata_round_trips(example_config_dict: dict, mutate, metadata: dict) -> None:
+    data = mutate(example_config_dict, "/building/metadata", metadata)
+    assert SimulationConfig.from_contract(data).to_contract() == data
+
+
+def test_unsorted_floor_list_comes_back_ascending(example_config_dict: dict, mutate) -> None:
+    data = mutate(example_config_dict, "/building/elevators/1/floors", [20, 0, 10])
+    out = SimulationConfig.from_contract(data).to_contract()
+    assert out["building"]["elevators"][1]["floors"] == [0, 10, 20]
+
+
+def test_json_text_round_trip_keeps_every_value(
+    config: SimulationConfig, load_example_config
+) -> None:
+    # Real-valued fields come back as floats (1000 -> 1000.0): equal values, valid JSON numbers.
+    text = json.dumps(config.to_contract())
+    assert json.loads(text) == load_example_config()
+    assert '"max_weight_kg": 1000.0' in text

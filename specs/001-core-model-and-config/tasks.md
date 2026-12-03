@@ -168,7 +168,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
 
 **Independent Test**: membership and eligible-elevator queries; round trip of every message type and of the example config (SC-005).
 
-- [ ] T014 [US2] Test-first: elevator order and config round trip. Tests added to `tests/unit/model/test_building.py`:
+- [X] T014 [US2] Test-first: elevator order and config round trip. Tests added to `tests/unit/model/test_building.py`:
   - `eligible_elevators(0, 15)` → (E1, E2) and `(0, 5)` → (E1,).
   - For a config listing E10 then E2, with both eligible: order E10, E2, and `index_of("E10") == 0` (clarification Q2).
   - `SimulationConfig.to_contract()` of the example equals the input dict, validates against the schema, and keeps both the range and list forms.

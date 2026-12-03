@@ -50,6 +50,10 @@ class BoardingTimeParams:
         """Build from the contract's ``boarding_time_s`` object."""
         return cls(mean=_float(data["mean"]), std=_float(data["std"]), min=_float(data["min"]))
 
+    def to_contract(self) -> dict[str, float]:
+        """Return the contract's ``boarding_time_s`` object."""
+        return {"mean": self.mean, "std": self.std, "min": self.min}
+
 
 @dataclass(frozen=True, slots=True)
 class Elevator:
@@ -90,6 +94,21 @@ class Elevator:
             boarding_time_s=BoardingTimeParams.from_contract(data["boarding_time_s"]),
         )
 
+    def to_contract(self) -> dict[str, Any]:
+        """Return the contract's elevator object (a new dict on every call)."""
+        return {
+            "id": self.id,
+            "floors": self.floors.to_contract(),
+            "initial_floor": self.initial_floor,
+            "max_weight_kg": self.max_weight_kg,
+            "max_persons": self.max_persons,
+            "door_open_s": self.door_open_s,
+            "door_close_s": self.door_close_s,
+            "max_speed_floors_per_s": self.max_speed_floors_per_s,
+            "acceleration_floors_per_s2": self.acceleration_floors_per_s2,
+            "boarding_time_s": self.boarding_time_s.to_contract(),
+        }
+
 
 class BuildingType(StrEnum):
     """The contract's building types."""
@@ -122,6 +141,17 @@ class BuildingMetadata:
             timezone=data.get("timezone"),
             notes=data.get("notes"),
         )
+
+    def to_contract(self) -> dict[str, Any]:
+        """Return the contract's metadata object, omitting absent fields."""
+        values = {
+            "building_type": None if self.building_type is None else self.building_type.value,
+            "lobby_floor": self.lobby_floor,
+            "occupants": self.occupants,
+            "timezone": self.timezone,
+            "notes": self.notes,
+        }
+        return {key: value for key, value in values.items() if value is not None}
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +193,21 @@ class Building:
         """Return whether an elevator has ``elevator_id``."""
         return elevator_id in self._index
 
+    def index_of(self, elevator_id: str) -> int:
+        """Return the elevator's position in ``config.json``: the tie-break order (Q2).
+
+        Raises:
+            KeyError: If no elevator has that id.
+        """
+        try:
+            return self._index[elevator_id]
+        except KeyError:
+            raise KeyError(f"unknown elevator id {elevator_id!r}") from None
+
+    def eligible_elevators(self, src: int, dst: int) -> tuple[Elevator, ...]:
+        """Return the elevators that stop at both ``src`` and ``dst``, in config order."""
+        return tuple(elevator for elevator in self.elevators if elevator.serves(src, dst))
+
     @property
     def lobby_floor(self) -> int | None:
         """The lobby floor from the metadata, or ``None`` when it is not given."""
@@ -180,6 +225,17 @@ class Building:
             metadata=None if metadata is None else BuildingMetadata.from_contract(metadata),
         )
 
+    def to_contract(self) -> dict[str, Any]:
+        """Return the contract's building object, omitting absent optional fields."""
+        out: dict[str, Any] = {"name": self.name}
+        if self.address is not None:
+            out["address"] = self.address
+        out["floors"] = self.floors.to_contract()
+        if self.metadata is not None:
+            out["metadata"] = self.metadata.to_contract()
+        out["elevators"] = [elevator.to_contract() for elevator in self.elevators]
+        return out
+
 
 @dataclass(frozen=True, slots=True)
 class SimulationConfig:
@@ -195,3 +251,10 @@ class SimulationConfig:
     def from_contract(cls, data: Mapping[str, Any]) -> "SimulationConfig":
         """Build from a ``config.json`` document that already passed schema and rule checks."""
         return cls(seed=_int(data["seed"]), building=Building.from_contract(data["building"]))
+
+    def to_contract(self) -> dict[str, Any]:
+        """Return the ``config.json`` document (a new dict that validates against the schema).
+
+        This is the exact JSON object RemoteDispatcher sends to the ESP32 first.
+        """
+        return {"seed": self.seed, "building": self.building.to_contract()}
