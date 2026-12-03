@@ -112,7 +112,7 @@ raises with every schema or semantic violation (rules 1–5, 7), each with its r
 **Independent Test**: the contract example loads with the exact values; every case in the invalid catalogue is
 rejected with the right rule or key (SC-001); quickstart §2–§3.
 
-- [ ] T010 [P] [US1] Test-first: configuration classes. Tests in `tests/unit/model/test_building.py`:
+- [X] T010 [P] [US1] Test-first: configuration classes. Tests in `tests/unit/model/test_building.py`:
   - `Elevator.stops_at` and `Elevator.serves`.
   - `Building.elevator(id)`, which raises KeyError for an unknown id; `has_elevator`.
   - `lobby_floor` is `None` when metadata or the lobby is absent; metadata fields are `None` when absent.
