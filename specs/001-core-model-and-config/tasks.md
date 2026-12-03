@@ -85,7 +85,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
     - `ELEVATOR_STATE`, `REQUEST` and `RESPONSE`: an extra key.
 
   Implementation in `src/assignment_3/model/contract.py`: `MessageKind`, cached per-definition validators (wrapper schema `$defs` + `$ref`), `schema_violations` and `validate_message`. The schema file is opened read-only (research.md R5). Depends on T004.
-- [ ] T007 [P] Test-first: Floors. Tests in `tests/unit/model/test_floors.py`:
+- [X] T007 [P] Test-first: Floors. Tests in `tests/unit/model/test_floors.py`:
   - Range and list construction.
   - Membership of -2, 0, 20 and 21 in `{-2..20}`.
   - An unsorted list is exposed in ascending order.
