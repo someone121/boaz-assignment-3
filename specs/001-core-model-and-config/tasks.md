@@ -58,7 +58,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
 
 **⚠️ CRITICAL**: no user story work starts before this phase is complete.
 
-- [ ] T004 [P] Test-first: error model. Tests in `tests/unit/model/test_errors.py`:
+- [X] T004 [P] Test-first: error model. Tests in `tests/unit/model/test_errors.py`:
   - `Violation` is frozen and equal by value.
   - `ConfigError.violations` is a tuple.
   - `str(error)` lists every violation, one per line, as `[source rule N] path: message`, in the order given.
