@@ -174,7 +174,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - `SimulationConfig.to_contract()` of the example equals the input dict, validates against the schema, and keeps both the range and list forms.
 
   Implementation in `src/assignment_3/model/building.py`: `Building.index_of` and `Building.eligible_elevators` (config order, with an id→index map built once in `__post_init__`; data-model.md Building.elevators ordering), plus `Elevator.to_contract` and `SimulationConfig.to_contract`.
-- [ ] T015 [P] [US2] Test-first: messages. Tests in `tests/unit/model/test_messages.py`:
+- [X] T015 [P] [US2] Test-first: messages. Tests in `tests/unit/model/test_messages.py`:
   - `from_contract` → `to_contract` round-trips Request, Response and ElevatorState unchanged, with the optional `persons`/`load_kg` both present and absent.
   - Absent optionals are `None` and are omitted from the output.
   - `is_idle` is true for an empty queue.
