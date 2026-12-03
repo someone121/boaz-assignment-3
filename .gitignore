@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Generated simulation output
+data/*.csv
+
+# ESP32 / PlatformIO
+firmware/esp32/.pio/
+firmware/esp32/include/secrets.h
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
