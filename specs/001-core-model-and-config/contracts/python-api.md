@@ -5,7 +5,12 @@ comms). It is a **shared interface** (constitution, Governance): after merge, ch
 from both partners in a PR. Everything listed is importable from `assignment_3.model`; anything
 else is internal. Every public class and method has type hints and a docstring.
 
-Legend: **[A]** owned by Track A, **[S]** shared foundation used by both tracks. Items: assignment item numbers.
+Legend: **[A]** owned by Track A, **[S]** shared foundation used and editable by both tracks (changes after
+merge need approval from both partners). Items: assignment item numbers.
+
+File ownership: `passenger.py` is [A]; every other module of `assignment_3.model` (`floors.py`,
+`building.py`, `messages.py`, `errors.py`, `jsonio.py`, `contract.py`, `rules.py`, `config_loader.py`,
+`runtime_config.py`, `rng.py`) is [S].
 
 ## Floors and configuration classes — items 4, 6
 
@@ -160,7 +165,7 @@ class Stop:                                                        # [A]
     alighting: tuple[str, ...] = ()
 ```
 
-## Loading and validation — item 6
+## Loading and validation — item 6 [S]
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -200,7 +205,7 @@ def parse_runtime_config(data: Mapping[str, Any] | None, *, defaults_path: Path 
 Ordering guarantee: violations are returned in a deterministic order (schema: by path then message;
 semantic: by rule number, then path).
 
-## Runtime configuration classes — item 6
+## Runtime configuration classes — item 6 [S]
 
 ```python
 class TrafficProfile(StrEnum): UP_PEAK = "up_peak"; DOWN_PEAK = "down_peak"; LUNCH = "lunch"; INTER_FLOOR = "inter_floor"

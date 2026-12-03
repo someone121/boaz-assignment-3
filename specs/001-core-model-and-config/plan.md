@@ -50,7 +50,7 @@ no global `random`; immutable configuration objects; no new runtime dependencies
 
 | Principle | Check | Pre-design | Post-design |
 |---|---|---|---|
-| I. Contract first | Schema loaded read-only from `contracts/`, never copied or edited; `config.json` holds only `seed` + `building`; all 8 rules implemented, each with its own test; runtime values live in `runtime_config.json` | PASS | PASS (R5, R6, FR-016 test: `git diff` on `contracts/` is empty) |
+| I. Contract first | Schema loaded read-only from `contracts/`, never copied or edited; `config.json` holds only `seed` + `building`; all 8 rules implemented, each with its own test; runtime values live in `runtime_config.json` | PASS | PASS (R5, R6; FR-016: SHA-256 pin test on `contracts/` (tasks T008) + `git diff` check in quickstart §6) |
 | II. Determinism | One `SimulationRandom(seed)` passed explicitly; keyed values with SHA-256 (no `hash()`); no global `random` (source-scan test); stable ordering of elevators (config order) and violations | PASS | PASS (R7 matches constitution 1.1.0 Principle II wording; tie-break order is config order) |
 | III. Separation of layers | All code in the `model` layer; no dependency on engine, gui or comms; message classes match the contract | PASS | PASS (R1) |
 | IV. Dispatcher strategy / parity | Not implemented here; `Building.eligible_elevators` and `index_of` give dispatchers the canonical, config-ordered candidate set they need for parity | N/A | PASS (`configure(SimulationConfig)` added to the Dispatcher interface by amendment 1.1.0, see OQ-3; implemented by the dispatch feature, this feature provides the `SimulationConfig` value it receives) |

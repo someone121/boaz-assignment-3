@@ -188,8 +188,8 @@ compare; repeat with a different seed; compute them in different orders and in s
 1. **Given** the same seed and the same passenger and elevator, **When** the boarding time is computed in
    two separate runs, or before/after other passengers' values in any order, **Then** it is identical.
 2. **Given** an elevator with mean 1.2, std 0.3, min 0.3, **When** boarding times are computed for 10,000
-   different passengers, **Then** none is below 0.3 and the sample mean is within 0.05 s of the truncated
-   distribution's mean.
+   different passengers, **Then** none is below 0.3 and the sample mean is within 0.05 s of
+   E[max(min, X)] with X ~ Normal(mean, std) (values below `min` are replaced by `min`, see Assumptions).
 3. **Given** std = 0, **When** boarding times are computed, **Then** every value equals the mean exactly.
 4. **Given** one passenger and two elevators with different boarding parameters, **When** the boarding time
    is computed for each, **Then** both use the same underlying standard-normal value for that passenger
@@ -383,7 +383,11 @@ compare; repeat with a different seed; compute them in different orders and in s
 - Elevator order is the order in `config.json`, for display and for every selection or tie-break. Since the
   ESP32 receives the same SimulationConfig, both sides see the same order. Reordering elevators in the
   file may legitimately change tie-break outcomes.
-- Model objects are owned by Track A, but as a shared interface any change after this feature is merged
-  requires approval from both partners (constitution, Governance).
+- "Truncated at `min`" (boarding time) means a drawn value below `min` is replaced by `min` (the value is
+  not redrawn); statistically this is censoring, and the resulting mean is E[max(min, X)].
+- Model objects belong to Track A's `model` layer. Files marked **[S]** in `contracts/python-api.md`
+  (everything except `passenger.py`, including `runtime_config.py` and `rng.py`) are shared foundation
+  that both tracks may edit in this feature; after merge, any change to them requires approval from both
+  partners (constitution, Governance).
 - Reading `requests.csv` and writing `output.csv` / `failed_requests.csv` belong to later features; this
   feature only validates individual rows.
