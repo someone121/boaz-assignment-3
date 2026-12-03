@@ -127,7 +127,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - SimulationConfig.seed
 
   The contract schema enforces the structural constraints before construction; T011 enforces the semantic ones.
-- [ ] T011 [P] [US1] Test-first: rules 1–5 and 7. Tests in `tests/contract/test_semantic_rules.py`, one test class per rule, each with a triggering case and a compliant case (SC-002), built with the `mutate` helper:
+- [X] T011 [P] [US1] Test-first: rules 1–5 and 7. Tests in `tests/contract/test_semantic_rules.py`, one test class per rule, each with a triggering case and a compliant case (SC-002), built with the `mutate` helper:
   - Rule 1: duplicate elevator ids.
   - Rule 2: elevator floors not in the building, both partly and fully outside, with the offending floors listed.
   - Rule 3: `initial_floor` outside the elevator's floors but inside the building.
