@@ -22,8 +22,9 @@
 - Single-threaded, fully deterministic simulation: the same seed + inputs => byte-identical output.csv.
 - All randomness comes from one seeded RNG passed in explicitly (no global random).
 - Firmware: ESP32, PlatformIO, Arduino framework, C++, ArduinoJson v7, WiFi TCP, one JSON object per line.
-- All dispatchers implement the same Dispatcher interface (Strategy pattern):
-  assign(request, elevator_states) -> Response(request_id, elevator_id).
+- All dispatchers implement the same Dispatcher interface (Strategy pattern), in the contract's message order:
+  configure(config: SimulationConfig) -> None  (once per run and on every reset, before anything else), then
+  assign(request, elevator_states) -> Response(request_id, elevator_id). assign before configure is an error.
   Algorithms: FCFS, SCAN, CostInsertion (main), RemoteDispatcher (ESP32, timeout + fallback to local).
 - Dispatchers keep an internal model of the elevators (contract sections 8 and 10) and must be deterministic:
   the same sequence of messages (SimulationConfig, ElevatorState, Request) gives the same Responses in Python and on the ESP32.
@@ -38,8 +39,10 @@
 
 ## Domain rules
 - Units: floors, floors/s, floors/s^2 (acceleration == deceleration), seconds.
-- boarding_time_s ~ Normal(mean, std) truncated at min, drawn from the seeded RNG.
-- Passenger weight is not in the CSV: draw it deterministically from (seed, request_id).
+- Per-passenger random values are keyed on (seed, ORIGINAL request_id), independent of draw order
+  (never a shared sequential stream); a re-request "<original>-k" uses the original id.
+- boarding_time_s ~ Normal(mean, std) of the serving elevator, truncated at min (keyed as above).
+- Passenger weight is not in the CSV: Normal(mean, std) from runtime_config, clamped to [min, max] (keyed as above).
 - Capacity = BOTH max_persons and max_weight_kg. A full elevator at src => passenger re-requests
   with id "<original>-2", "<original>-3"...; metrics are measured from the ORIGINAL time_s.
   The failed original request is overwritten: it is removed from output.csv and saved to data/failed_requests.csv
@@ -48,6 +51,7 @@
 - An elevator may serve only a subset of floors; a dispatcher must only pick elevators that stop at src AND dst.
 - Enforce the 8 semantic validation rules from the contract (section 13) in code, each with a test.
 - Before each Request, send the ElevatorState of every elevator, so the dispatcher's internal model matches the simulator.
+  The engine always fills the optional persons and load_kg fields (needed for the capacity check).
 - FCFS: the elevator that becomes free first (tie: the elevator listed first in config.json; ids are never compared as text). SCAN: an elevator already moving toward src that has not
   passed it; otherwise the nearest one. All dispatchers only consider elevators that stop at src and dst and have room.
 
