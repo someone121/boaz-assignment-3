@@ -48,7 +48,7 @@
 - An elevator may serve only a subset of floors; a dispatcher must only pick elevators that stop at src AND dst.
 - Enforce the 8 semantic validation rules from the contract (section 13) in code, each with a test.
 - Before each Request, send the ElevatorState of every elevator, so the dispatcher's internal model matches the simulator.
-- FCFS: the elevator that becomes free first (tie: lowest id). SCAN: an elevator already moving toward src that has not
+- FCFS: the elevator that becomes free first (tie: the elevator listed first in config.json; ids are never compared as text). SCAN: an elevator already moving toward src that has not
   passed it; otherwise the nearest one. All dispatchers only consider elevators that stop at src and dst and have room.
 
 ## Quality bar

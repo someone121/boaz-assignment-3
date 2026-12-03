@@ -29,7 +29,9 @@ interoperability and grading.
 - Derived random values are reproducible by construction: `boarding_time_s` is drawn from the
   seeded RNG as Normal(mean, std) truncated at `min`; passenger weight is drawn deterministically
   from `(seed, request_id)`.
-- Every tie-break MUST be explicit and stable (for example: lowest elevator id, then request_id).
+- Every tie-break MUST be explicit and stable (for example: the elevator listed first in `config.json`,
+  then request_id). Elevator ids are never compared as text or numbers; configuration order is the
+  canonical elevator order.
 
 Rationale: reproducible runs are required for fair algorithm comparison (item 12), golden-file
 tests (item 9) and ESP32 parity (item 11).
@@ -115,7 +117,7 @@ Rationale: a finished, correct core is worth more than a partially built bonus.
   request is removed from `output.csv` and written to `data/failed_requests.csv` with header
   `request_id,time_s,src,dst,elevator_id,fail_time_s,reason,new_request_id`
   (reason `FULL_PERSONS` or `FULL_WEIGHT`).
-- **Baseline rules**: FCFS picks the elevator that becomes free first (tie: lowest id). SCAN picks an
+- **Baseline rules**: FCFS picks the elevator that becomes free first (tie: the elevator listed first in `config.json`). SCAN picks an
   elevator already moving toward `src` that has not passed it, otherwise the nearest one.
 - The development machine is Windows (PowerShell); scripts and instructions MUST work there.
 
@@ -149,4 +151,11 @@ Rationale: a finished, correct core is worth more than a partially built bonus.
   pull request review verifies compliance. Any justified deviation is recorded in the plan's
   Complexity Tracking section.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+**Version**: 1.0.1 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+
+<!-- Amendment log
+1.0.1 (2026-12-03, PATCH): clarified that "lowest elevator id" in tie-breaks means the elevator listed
+first in config.json (ids are never compared as text or numbers). Source: specs/001-core-model-and-config
+clarification. To be approved by both partners in the feature 001 pull request.
+-->
+
