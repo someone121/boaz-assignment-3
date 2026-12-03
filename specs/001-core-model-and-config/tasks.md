@@ -98,7 +98,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
 
   Implementation in `src/assignment_3/model/floors.py`: `FloorsForm` and `Floors` (data-model.md Floors.form, Floors.lowest, Floors.highest, Floors.values).
 - [X] T008 [P] Contract-untouched guard in `tests/contract/test_contract_untouched.py`: the SHA-256 of `contracts/elevator-contract.schema.json` and `contracts/example.config.json` must equal values pinned in the test. This is stable because `.gitattributes` forces LF (FR-016). It passes immediately; it is a guard, not a red→green unit.
-- [ ] T009 [P] Global-random guard in `tests/unit/model/test_no_global_random.py`: scan `src/assignment_3/**/*.py` with `ast`. Fail on `from random import …` (except `Random`), and on calls such as `random.random()`, `random.seed()` or `random.gauss()` on the module; allow `random.Random(...)` (FR-021, constitution II). It is a guard, so it passes immediately.
+- [X] T009 [P] Global-random guard in `tests/unit/model/test_no_global_random.py`: scan `src/assignment_3/**/*.py` with `ast`. Fail on `from random import …` (except `Random`), and on calls such as `random.random()`, `random.seed()` or `random.gauss()` on the module; allow `random.Random(...)` (FR-021, constitution II). It is a guard, so it passes immediately.
 
 **Checkpoint**: foundation ready; US1, US4 can start (US2 after US1, US3 after US2, US5 after US1 + US4).
 
