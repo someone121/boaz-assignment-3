@@ -149,10 +149,12 @@ src/assignment_3/
 tests/
 ├── conftest.py                   # example-config fixture, building fixtures, mutate() helper
 ├── contract/
+│   ├── test_schema_access.py         # schema loading, MessageKind, single-message + CSV-row validation
 │   ├── test_schema_validation.py     # unknown keys at every level, types, oneOf Floors
 │   ├── test_semantic_rules.py        # one test class per rule 1-8 (trigger + compliant)
 │   └── test_contract_untouched.py    # schema file hash pinned (FR-016)
 └── unit/model/
+    ├── test_errors.py                # Violation, ConfigError formatting
     ├── test_floors.py
     ├── test_building.py
     ├── test_messages.py              # round-trip, optional fields
@@ -161,7 +163,9 @@ tests/
     ├── test_config_loader.py         # pipeline, all-violations, file errors, SC-006 timing
     ├── test_runtime_config.py        # defaults, merge, unknown keys, ranges, round-trip
     ├── test_rng.py                   # determinism, order independence, truncation, statistics
-    └── test_no_global_random.py      # scans src/ for global random usage
+    ├── test_no_global_random.py      # scans src/ for global random usage
+    ├── test_no_file_writes.py        # scans model/ for file-writing calls (FR-016)
+    └── test_public_api.py            # every python-api.md name importable, documented, typed
 ```
 
 **Structure Decision**: single Python package with `src/` layout (already scaffolded). This feature

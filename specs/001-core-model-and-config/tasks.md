@@ -151,11 +151,12 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - A schema failure → `ContractValidationError` without semantic checks (FR-013).
   - All semantic violations are reported together, and a partial model is never returned.
   - Negative and very large seeds load.
-  - Write safety (FR-016, US4 scenario 4): loading leaves the input file byte-identical (SHA-256 before and after), and no public name in `assignment_3.model` writes a `config.json`.
+  - Write safety (FR-016, US4 scenario 4): loading leaves the input file byte-identical (SHA-256 before and after).
+  - No-write guard in `tests/unit/model/test_no_file_writes.py`: scan `src/assignment_3/model/**/*.py` with `ast` and fail on any `open(...)` whose mode contains `w`, `a`, `x` or `+`, and on any call to `write_text`, `write_bytes`, `json.dump` or `os.replace`/`shutil` copy/move functions. The model never writes files; `RuntimeConfig.to_dict()` and `SimulationConfig.to_contract()` return dicts only.
   - SC-006: build a config with 100 elevators and 200 floors, call the validator once to warm it up, then time only the `parse_simulation_config` call with `time.perf_counter`; it must take < 1 s.
 
   Implementation in `src/assignment_3/model/config_loader.py`: `load_simulation_config` and `parse_simulation_config` (read → schema → rules → model, raising with all violations). Depends on T005, T006, T010, T011.
-- [ ] T013 [US1] Export the US1 public API from `src/assignment_3/model/__init__.py` and run quickstart §2–§3. The exports are Floors, FloorsForm, BoardingTimeParams, Elevator, BuildingType, BuildingMetadata, Building, SimulationConfig, Violation, the error classes, MessageKind, schema_violations, validate_message, config_rule_violations, load_simulation_config and parse_simulation_config.
+- [ ] T013 [US1] Export the US1 public API from `src/assignment_3/model/__init__.py`. Then run quickstart §3, and a reduced §2 that prints only `c.seed`, `c.building.name` and `[e.id for e in c.building.elevators]` and expects `42 Ariel Tower ['E1', 'E2']`; the full §2 needs `eligible_elevators` and runs in T017. The exports are Floors, FloorsForm, BoardingTimeParams, Elevator, BuildingType, BuildingMetadata, Building, SimulationConfig, Violation, the error classes, MessageKind, schema_violations, validate_message, config_rule_violations, load_simulation_config and parse_simulation_config.
 
 **Checkpoint**: MVP: a validated building model can be loaded; US1 tests are green.
 
@@ -190,7 +191,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - Stop defaults to empty tuples; both classes are frozen.
 
   Implementation in `src/assignment_3/model/passenger.py`: `Passenger` and `Stop`. Fields per data-model.md: Passenger.original_request_id, Passenger.original_time_s, Passenger.src, Passenger.dst, Passenger.weight_kg, Passenger.attempt, Passenger.current_request_id, Stop.floor, Stop.boarding, Stop.alighting.
-- [ ] T017 [US2] Export Request, Response, ElevatorState, Passenger and Stop from `src/assignment_3/model/__init__.py`.
+- [ ] T017 [US2] Export Request, Response, ElevatorState, Passenger and Stop from `src/assignment_3/model/__init__.py`, then run the full quickstart §2 (expects `42 Ariel Tower ['E1', 'E2'] ['E1']`).
 
 **Checkpoint**: both tracks can build on the full model; US1 and US2 tests are green.
 
