@@ -12,6 +12,8 @@
   Do not use ECC's /plan for this repo.
 - Implementation uses ECC: test-first (TDD) for every task, then a code-review pass before marking a task done.
 - One feature = one branch = one specs/NNN-name folder. Never commit directly to main.
+- Commit after every task. Push the branch to origin at the end of every phase and whenever
+  the user stops for the day. Open a pull request only when the user asks.
 - Stop and ask the user when: the contract seems to require a change, a spec decision is ambiguous,
   or a task would touch files owned by the other track.
 - The development machine is Windows (PowerShell). Use commands that work there.
