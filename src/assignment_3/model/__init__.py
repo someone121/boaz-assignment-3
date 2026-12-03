@@ -24,6 +24,8 @@ from assignment_3.model.errors import (
     Violation,
 )
 from assignment_3.model.floors import Floors, FloorsForm
+from assignment_3.model.messages import ElevatorState, Request, Response
+from assignment_3.model.passenger import Passenger, Stop
 from assignment_3.model.rules import config_rule_violations
 
 __all__ = [
@@ -35,11 +37,16 @@ __all__ = [
     "ConfigFileError",
     "ContractValidationError",
     "Elevator",
+    "ElevatorState",
     "Floors",
     "FloorsForm",
     "MessageKind",
+    "Passenger",
+    "Request",
+    "Response",
     "RuntimeConfigError",
     "SimulationConfig",
+    "Stop",
     "Violation",
     "config_rule_violations",
     "load_simulation_config",

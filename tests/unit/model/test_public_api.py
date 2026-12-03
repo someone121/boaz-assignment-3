@@ -36,3 +36,12 @@ def test_us1_name_is_exported(name: str) -> None:
 def test_all_names_exist() -> None:
     missing = [name for name in model.__all__ if not hasattr(model, name)]
     assert missing == []
+
+
+US2_EXPORTS = ["Request", "Response", "ElevatorState", "Passenger", "Stop"]
+
+
+@pytest.mark.parametrize("name", US2_EXPORTS)
+def test_us2_name_is_exported(name: str) -> None:
+    assert name in model.__all__
+    assert getattr(model, name) is not None

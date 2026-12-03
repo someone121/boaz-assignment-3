@@ -191,7 +191,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - Stop defaults to empty tuples; both classes are frozen.
 
   Implementation in `src/assignment_3/model/passenger.py`: `Passenger` and `Stop`. Fields per data-model.md: Passenger.original_request_id, Passenger.original_time_s, Passenger.src, Passenger.dst, Passenger.weight_kg, Passenger.attempt, Passenger.current_request_id, Stop.floor, Stop.boarding, Stop.alighting.
-- [ ] T017 [US2] Export Request, Response, ElevatorState, Passenger and Stop from `src/assignment_3/model/__init__.py`, then run the full quickstart §2 (expects `42 Ariel Tower ['E1', 'E2'] ['E1']`).
+- [X] T017 [US2] Export Request, Response, ElevatorState, Passenger and Stop from `src/assignment_3/model/__init__.py`, then run the full quickstart §2 (expects `42 Ariel Tower ['E1', 'E2'] ['E1']`).
 
 **Checkpoint**: both tracks can build on the full model; US1 and US2 tests are green.
 
