@@ -73,7 +73,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
   - Success returns plain dict/list values.
 
   Implementation in `src/assignment_3/model/jsonio.py`: `read_json(path) -> Any` and `parse_json_text(text, source) -> Any`, which open files read-only with encoding `utf-8-sig`, an `object_pairs_hook` and a `parse_constant` (research.md R4).
-- [ ] T006 Test-first: contract schema access. Tests in `tests/contract/test_schema_access.py`:
+- [X] T006 Test-first: contract schema access. Tests in `tests/contract/test_schema_access.py`:
   - The schema loads from `contracts/elevator-contract.schema.json`, and from an explicit `schema_path`.
   - `MessageKind` has the six members.
   - `schema_violations(SIMULATION_CONFIG, example)` is empty.
