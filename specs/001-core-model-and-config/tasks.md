@@ -138,7 +138,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - Several violations are reported together, sorted by rule and then path.
 
   Implementation in `src/assignment_3/model/rules.py`: `config_rule_violations(data)` on the raw dict, covering data-model.md Elevator.id uniqueness, Elevator.floors ⊆ Building.floors, Elevator.initial_floor, Floors.lowest ≤ Floors.highest, BoardingTimeParams.min ≤ BoardingTimeParams.mean and BuildingMetadata.lobby_floor.
-- [ ] T012 [US1] Test-first: config loader. Schema tests in `tests/contract/test_schema_validation.py`:
+- [X] T012 [US1] Test-first: config loader. Schema tests in `tests/contract/test_schema_validation.py`:
   - The example is valid.
   - An unknown key is rejected and named at each level: root, `building`, `building.metadata`, `building.elevators[i]`, `boarding_time_s`, a floor-range object.
   - Wrong types are rejected: `initial_floor: 1.5`, a boolean where an integer is expected, an empty `name`, `elevators: []`, an unknown `building_type`, a negative `occupants`.
