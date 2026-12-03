@@ -156,7 +156,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - SC-006: build a config with 100 elevators and 200 floors, call the validator once to warm it up, then time only the `parse_simulation_config` call with `time.perf_counter`; it must take < 1 s.
 
   Implementation in `src/assignment_3/model/config_loader.py`: `load_simulation_config` and `parse_simulation_config` (read → schema → rules → model, raising with all violations). Depends on T005, T006, T010, T011.
-- [ ] T013 [US1] Export the US1 public API from `src/assignment_3/model/__init__.py`. Then run quickstart §3, and a reduced §2 that prints only `c.seed`, `c.building.name` and `[e.id for e in c.building.elevators]` and expects `42 Ariel Tower ['E1', 'E2']`; the full §2 needs `eligible_elevators` and runs in T017. The exports are Floors, FloorsForm, BoardingTimeParams, Elevator, BuildingType, BuildingMetadata, Building, SimulationConfig, Violation, the error classes, MessageKind, schema_violations, validate_message, config_rule_violations, load_simulation_config and parse_simulation_config.
+- [X] T013 [US1] Export the US1 public API from `src/assignment_3/model/__init__.py`. Then run quickstart §3, and a reduced §2 that prints only `c.seed`, `c.building.name` and `[e.id for e in c.building.elevators]` and expects `42 Ariel Tower ['E1', 'E2']`; the full §2 needs `eligible_elevators` and runs in T017. The exports are Floors, FloorsForm, BoardingTimeParams, Elevator, BuildingType, BuildingMetadata, Building, SimulationConfig, Violation, the error classes, MessageKind, schema_violations, validate_message, config_rule_violations, load_simulation_config and parse_simulation_config.
 
 **Checkpoint**: MVP: a validated building model can be loaded; US1 tests are green.
 

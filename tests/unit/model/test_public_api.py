@@ -1,0 +1,38 @@
+"""Public API of ``assignment_3.model`` (contracts/python-api.md). Extended in T026."""
+
+import pytest
+
+import assignment_3.model as model
+
+US1_EXPORTS = [
+    "Floors",
+    "FloorsForm",
+    "BoardingTimeParams",
+    "Elevator",
+    "BuildingType",
+    "BuildingMetadata",
+    "Building",
+    "SimulationConfig",
+    "Violation",
+    "ConfigError",
+    "ConfigFileError",
+    "ContractValidationError",
+    "RuntimeConfigError",
+    "MessageKind",
+    "schema_violations",
+    "validate_message",
+    "config_rule_violations",
+    "load_simulation_config",
+    "parse_simulation_config",
+]
+
+
+@pytest.mark.parametrize("name", US1_EXPORTS)
+def test_us1_name_is_exported(name: str) -> None:
+    assert name in model.__all__
+    assert getattr(model, name) is not None
+
+
+def test_all_names_exist() -> None:
+    missing = [name for name in model.__all__ if not hasattr(model, name)]
+    assert missing == []
