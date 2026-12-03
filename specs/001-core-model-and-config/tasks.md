@@ -182,7 +182,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - `queue` is a tuple; every class is frozen.
 
   Implementation in `src/assignment_3/model/messages.py`: `Request`, `Response` and `ElevatorState`, with `from_contract` (validated via `validate_message`) and `to_contract`. Fields per data-model.md: Request.request_id, Request.time_s, Request.src, Request.dst, Response.request_id, Response.elevator_id, ElevatorState.elevator_id, ElevatorState.time_s, ElevatorState.floor, ElevatorState.queue, ElevatorState.persons, ElevatorState.load_kg.
-- [ ] T016 [P] [US2] Test-first: Passenger and Stop. Tests in `tests/unit/model/test_passenger.py`:
+- [X] T016 [P] [US2] Test-first: Passenger and Stop. Tests in `tests/unit/model/test_passenger.py`:
   - `current_request_id` is "R17" for attempt 1, then "R17-2" and "R17-3" after `retry()`.
   - `retry` keeps src, dst, weight and original time.
   - `to_request(t)` builds a Request with the current id and time t.
