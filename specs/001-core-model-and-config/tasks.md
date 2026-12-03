@@ -44,7 +44,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
 
 **Purpose**: package skeleton and tooling configuration.
 
-- [ ] T001 Create the package and test folders: `src/assignment_3/model/__init__.py` (module docstring only), `tests/contract/`, `tests/unit/model/` (no `__init__.py` files in tests; pytest uses importlib mode)
+- [X] T001 Create the package and test folders: `src/assignment_3/model/__init__.py` (module docstring only), `tests/contract/`, `tests/unit/model/` (no `__init__.py` files in tests; pytest uses importlib mode)
 - [ ] T002 Configure tooling in `pyproject.toml`: `[tool.pytest.ini_options]` (testpaths `tests`, `addopts = "--import-mode=importlib"`), `[tool.coverage.run]` (source `assignment_3.model`, branch = true), `[tool.ruff]` (target-version `py311`, line-length 100) with lint rules `E,F,W,I,B,UP,D` and pydocstyle convention `google` (D rules ignored under `tests/`); run `uv sync` and confirm that `uv run pytest` and `uv run ruff check .` both run (empty suite)
 - [ ] T003 [P] Add shared fixtures in `tests/conftest.py`: `example_config_dict` (loads `contracts/example.config.json` as a fresh deep copy each time), `mutate(data, path, value)` and `delete(data, path)` helpers that take a JSON-pointer-like path and return a modified deep copy, and `repo_root` (Path)
 
