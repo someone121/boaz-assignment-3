@@ -65,7 +65,7 @@ Single project, `src/` layout: package `src/assignment_3/model/`, tests in `test
   - The three subclasses derive from `ConfigError`.
 
   `Violation` deliberately has **no** dataclass ordering (`rule` may be `None`); callers sort with explicit keys. Implementation in `src/assignment_3/model/errors.py`: `Violation` (data-model.md Violation.source, Violation.rule, Violation.path, Violation.message), `ConfigError`, `ConfigFileError`, `ContractValidationError`, `RuntimeConfigError` (research.md R10).
-- [ ] T005 [P] Test-first: strict JSON reading. Tests in `tests/unit/model/test_jsonio.py`:
+- [X] T005 [P] Test-first: strict JSON reading. Tests in `tests/unit/model/test_jsonio.py`:
   - A UTF-8 BOM is accepted.
   - A duplicate key anywhere → `ConfigFileError` naming the key.
   - `NaN`/`Infinity` are rejected.
