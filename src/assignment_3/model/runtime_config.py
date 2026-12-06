@@ -211,15 +211,18 @@ def _key_violations(data: Any, sections: Mapping[str, Mapping[str, Any]]) -> lis
     return found
 
 
-def _merge(defaults: Any, user: Mapping[str, Any]) -> dict[str, Any]:
-    """Overlay ``user`` on ``defaults`` section by section; neither input is changed."""
-    merged: dict[str, Any] = {}
-    if isinstance(defaults, Mapping):
-        for name, section in defaults.items():
-            merged[name] = dict(section) if isinstance(section, Mapping) else section
+def _merge(
+    defaults: Mapping[str, Mapping[str, Any]], user: Mapping[str, Mapping[str, Any]]
+) -> dict[str, Any]:
+    """Overlay ``user`` on ``defaults`` section by section; neither input is changed.
+
+    Both are already checked: the defaults passed the schema (every section is an object) and the
+    user's data has only known sections, each an object.
+    """
+    merged: dict[str, Any] = {name: dict(section) for name, section in defaults.items()}
     for name, section in user.items():
-        base = merged.get(name)
-        merged[name] = {**(base if isinstance(base, Mapping) else {}), **section}
+        # .get: still safe if a future schema adds an optional section.
+        merged[name] = {**merged.get(name, {}), **section}
     return merged
 
 

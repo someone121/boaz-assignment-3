@@ -135,6 +135,24 @@ def test_inconsistent_direct_construction_is_rejected() -> None:
         Floors(FloorsForm.RANGE, 5, 0)
 
 
+@pytest.mark.parametrize("listed", [(5, 0), (0, 0, 5), (0, 3, 3, 5)])
+def test_direct_list_must_be_ascending_without_repeats(listed: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match="ascending"):
+        Floors(FloorsForm.LIST, 0, 5, _listed=listed)
+
+
+def test_direct_list_bounds_must_match_the_listed_floors() -> None:
+    with pytest.raises(ValueError, match="bounds"):
+        Floors(FloorsForm.LIST, 0, 9, _listed=(0, 3, 5))
+
+
+def test_direct_list_builds_its_lookup() -> None:
+    floors = Floors(FloorsForm.LIST, 0, 5, _listed=(0, 3, 5))
+    assert 3 in floors
+    assert 4 not in floors
+    assert floors == Floors.from_list([5, 0, 3])
+
+
 def test_issubset_false_when_list_has_gaps_inside_the_bounds() -> None:
     assert not Floors.from_range(0, 5).issubset(Floors.from_list([0, 5]))
     assert not Floors.from_range(0, 2).issubset(Floors.from_list([0, 2, 5]))
