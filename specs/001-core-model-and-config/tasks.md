@@ -203,7 +203,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
 
 **Independent Test**: the example building checked against valid and invalid requests and responses (spec US3 scenarios).
 
-- [ ] T018 [US3] Test-first: rules 6 and 8. Test classes added to `tests/contract/test_semantic_rules.py`, each case asserting the rule number and path:
+- [X] T018 [US3] Test-first: rules 6 and 8. Test classes added to `tests/contract/test_semantic_rules.py`, each case asserting the rule number and path:
   - Rule 6 rejects: 3→3; a destination that no elevator serves (25); a building floor that no elevator stops at. 0→15 is accepted.
   - Rule 8: response E2 for 0→5 is rejected and E1 is accepted.
   - An unknown elevator id is rejected.

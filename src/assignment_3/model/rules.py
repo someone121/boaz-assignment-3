@@ -5,17 +5,20 @@ objects are built, so each violation carries a JSON path. To avoid follow-on err
 skip an elevator whose own floor range failed rule 4, and rules 2 and 7 skip checks against a
 building range that failed rule 4. Integer fields are converted with ``int()``: the schema already
 requires JSON integers, which may only be whole-number floats such as ``10.0``. Rules 6 and 8
-(run-time messages) are added in a later task.
+check run-time messages (Request, Response) against a built Building.
 """
 
 from collections.abc import Iterable, Iterator, Mapping
 from itertools import chain, islice
 from typing import Any
 
+from assignment_3.model.building import Building
 from assignment_3.model.errors import Violation
 from assignment_3.model.floors import Floors, FloorsForm
+from assignment_3.model.messages import Request, Response
 
 MAX_LISTED_FLOORS = 10
+NO_RULE_LAST = 1_000  # sorts violations without a rule number after every numbered rule
 
 
 def _violation(rule: int, path: str, message: str) -> Violation:
@@ -26,6 +29,12 @@ def _path_key(path: str) -> tuple[tuple[int, int | str], ...]:
     """Sort key that orders list indices numerically (``/2`` before ``/10``)."""
     parts = path.split("/")[1:]
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
+
+
+def _sort_key(violation: Violation) -> tuple[int, tuple[tuple[int, int | str], ...]]:
+    """Sort by rule number (unnumbered last), then by path with numeric list indices."""
+    rule = NO_RULE_LAST if violation.rule is None else violation.rule
+    return (rule, _path_key(violation.path))
 
 
 def _floors_or_reversed(data: Any, path: str) -> tuple[Floors | None, Violation | None]:
@@ -120,4 +129,71 @@ def config_rule_violations(data: Mapping[str, Any]) -> tuple[Violation, ...]:
         message = f"lobby_floor {lobby} is not a building floor"
         found.append(_violation(7, "/building/metadata/lobby_floor", message))
 
-    return tuple(sorted(found, key=lambda v: (v.rule or 0, _path_key(v.path))))
+    return tuple(sorted(found, key=_sort_key))
+
+
+def request_violations(request: Request, building: Building) -> tuple[Violation, ...]:
+    """Check rule 6: ``src != dst`` and at least one elevator stops at both floors.
+
+    Paths are relative to the Request message: ``/src`` or ``/dst`` when no elevator stops at that
+    floor, the root ``""`` when each floor is served but no single elevator serves both.
+
+    Args:
+        request: The request to check.
+        building: The building it is made in.
+
+    Returns:
+        The violations, sorted by path; empty when the request can be served.
+    """
+    found: list[Violation] = []
+    if request.src == request.dst:
+        found.append(_violation(6, "/dst", f"src and dst are the same floor {request.dst}"))
+    ends = [("src", request.src)]
+    if request.dst != request.src:  # one floor is checked once, not reported twice
+        ends.append(("dst", request.dst))
+    unserved = [
+        (name, floor)
+        for name, floor in ends
+        if not any(elevator.stops_at(floor) for elevator in building.elevators)
+    ]
+    for name, floor in unserved:
+        found.append(_violation(6, f"/{name}", f"no elevator stops at floor {floor}"))
+    if not unserved and not building.eligible_elevators(request.src, request.dst):
+        message = f"no single elevator stops at both {request.src} and {request.dst}"
+        found.append(_violation(6, "", message))
+    return tuple(sorted(found, key=_sort_key))
+
+
+def response_violations(
+    response: Response, request: Request, building: Building
+) -> tuple[Violation, ...]:
+    """Check rule 8 for a dispatcher's answer, plus that it answers this request.
+
+    Rule 8: the assigned elevator exists and stops at both ``src`` and ``dst`` (path
+    ``/elevator_id``). A ``request_id`` that differs from the request's is reported without a
+    rule number (path ``/request_id``). Paths are relative to the Response message.
+
+    Args:
+        response: The dispatcher's answer.
+        request: The request it answers.
+        building: The building.
+
+    Returns:
+        The violations, rule 8 first; empty when the response is acceptable.
+    """
+    found: list[Violation] = []
+    if not building.has_elevator(response.elevator_id):
+        message = f"unknown elevator id {response.elevator_id!r}"
+        found.append(_violation(8, "/elevator_id", message))
+    elif not building.elevator(response.elevator_id).serves(request.src, request.dst):
+        message = (
+            f"elevator {response.elevator_id!r} does not stop at both "
+            f"{request.src} and {request.dst}"
+        )
+        found.append(_violation(8, "/elevator_id", message))
+    if response.request_id != request.request_id:
+        message = (
+            f"response is for {response.request_id!r}, but the request is {request.request_id!r}"
+        )
+        found.append(Violation("semantic", None, "/request_id", message))
+    return tuple(sorted(found, key=_sort_key))

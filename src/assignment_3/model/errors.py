@@ -15,7 +15,10 @@ class Violation:
     Attributes:
         source: Which stage found it: ``parse``, ``schema``, ``semantic`` or ``runtime``.
         rule: Contract section 13 rule number (1-8) for semantic violations, else ``None``.
-        path: JSON-pointer-like location of the offending value, ``""`` for the document root.
+        path: JSON pointer to the offending value, ``""`` for the document root. Config
+            violations point from the ``config.json`` root (``/building/...``); message
+            violations (rules 6 and 8, single-message schema checks) point from the root of
+            that message (``/src``, ``/elevator_id``).
         message: Human-readable reason.
     """
 

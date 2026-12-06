@@ -2,7 +2,9 @@
 
 import pytest
 
-from assignment_3.model.rules import config_rule_violations
+from assignment_3.model.building import SimulationConfig
+from assignment_3.model.messages import Request, Response
+from assignment_3.model.rules import config_rule_violations, request_violations, response_violations
 
 E0 = "/building/elevators/0"
 E1 = "/building/elevators/1"
@@ -208,3 +210,86 @@ def test_list_building_compliant(example_config_dict: dict, mutate) -> None:
     data = mutate(data, f"{E0}/floors", {"min": -2, "max": 0})
     data = mutate(data, f"{E1}/floors", [0, 10, 20])
     assert config_rule_violations(data) == ()
+
+
+# --- T018: rules 6 and 8 on run-time messages -------------------------------------------------
+
+
+@pytest.fixture
+def building(example_config_dict: dict):
+    return SimulationConfig.from_contract(example_config_dict).building
+
+
+@pytest.fixture
+def gap_building(example_config_dict: dict, mutate):
+    """Building -2..20 where floor 7 is a building floor that no elevator stops at."""
+    data = mutate(example_config_dict, f"{E0}/floors", [-2, -1, 0, 1, 2, 3, 4, 5, 6])
+    return SimulationConfig.from_contract(data).building
+
+
+def _msg_rules(violations) -> list[tuple[int | None, str]]:
+    return [(v.rule, v.path) for v in violations]
+
+
+class TestRule6RequestServable:
+    def test_served_request_complies(self, building) -> None:
+        assert request_violations(Request("R1", 0.0, 0, 15), building) == ()
+
+    def test_same_floor_is_rejected(self, building) -> None:
+        violations = request_violations(Request("R1", 0.0, 3, 3), building)
+        assert _msg_rules(violations) == [(6, "/dst")]
+        assert violations[0].source == "semantic"
+
+    def test_destination_no_elevator_serves(self, building) -> None:
+        violations = request_violations(Request("R1", 0.0, 0, 25), building)
+        assert _msg_rules(violations) == [(6, "/dst")]
+        assert "25" in violations[0].message
+
+    def test_source_no_elevator_serves(self, building) -> None:
+        assert _msg_rules(request_violations(Request("R1", 0.0, -5, 0), building)) == [(6, "/src")]
+
+    def test_building_floor_no_elevator_stops_at(self, gap_building) -> None:
+        violations = request_violations(Request("R1", 0.0, 7, 0), gap_building)
+        assert _msg_rules(violations) == [(6, "/src")]
+
+    def test_floors_served_separately_but_by_no_single_elevator(self, gap_building) -> None:
+        violations = request_violations(Request("R1", 0.0, 3, 15), gap_building)
+        assert _msg_rules(violations) == [(6, "")]
+
+    def test_same_unserved_floor_reports_both_problems(self, building) -> None:
+        violations = request_violations(Request("R1", 0.0, 25, 25), building)
+        assert _msg_rules(violations) == [(6, "/dst"), (6, "/src")]
+
+
+class TestRule8ResponseServesRequest:
+    def test_elevator_that_stops_at_both_floors_complies(self, building) -> None:
+        request = Request("R1", 0.0, 0, 5)
+        assert response_violations(Response("R1", "E1"), request, building) == ()
+
+    def test_elevator_missing_a_floor_is_rejected(self, building) -> None:
+        request = Request("R1", 0.0, 0, 5)
+        violations = response_violations(Response("R1", "E2"), request, building)
+        assert _msg_rules(violations) == [(8, "/elevator_id")]
+        assert "E2" in violations[0].message and "5" in violations[0].message
+
+    def test_unknown_elevator_is_rejected(self, building) -> None:
+        request = Request("R1", 0.0, 0, 15)
+        violations = response_violations(Response("R1", "E9"), request, building)
+        assert _msg_rules(violations) == [(8, "/elevator_id")]
+        assert "E9" in violations[0].message
+
+    def test_mismatched_request_id_is_rejected(self, building) -> None:
+        request = Request("R1", 0.0, 0, 15)
+        violations = response_violations(Response("R2", "E1"), request, building)
+        assert _msg_rules(violations) == [(None, "/request_id")]
+        assert violations[0].source == "semantic"
+
+    def test_both_problems_are_reported_rule_first(self, building) -> None:
+        request = Request("R1", 0.0, 0, 5)
+        violations = response_violations(Response("R2", "E2"), request, building)
+        assert _msg_rules(violations) == [(8, "/elevator_id"), (None, "/request_id")]
+
+    def test_re_request_ids_must_match_exactly(self, building) -> None:
+        request = Request("R1-2", 0.0, 0, 15)
+        assert response_violations(Response("R1-2", "E2"), request, building) == ()
+        assert response_violations(Response("R1", "E2"), request, building) != ()
