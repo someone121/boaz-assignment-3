@@ -45,3 +45,12 @@ US2_EXPORTS = ["Request", "Response", "ElevatorState", "Passenger", "Stop"]
 def test_us2_name_is_exported(name: str) -> None:
     assert name in model.__all__
     assert getattr(model, name) is not None
+
+
+US3_EXPORTS = ["request_violations", "response_violations"]
+
+
+@pytest.mark.parametrize("name", US3_EXPORTS)
+def test_us3_name_is_exported(name: str) -> None:
+    assert name in model.__all__
+    assert callable(getattr(model, name))

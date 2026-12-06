@@ -210,7 +210,7 @@ rejected with the right rule or key (SC-001); quickstart §2–§3.
   - A response whose `request_id` differs from its request's is rejected.
 
   Implementation in `src/assignment_3/model/rules.py`: `request_violations(request, building)` and `response_violations(response, request, building)` (data-model.md Request.src, Request.dst, Response.elevator_id), using `Building.eligible_elevators` and `Elevator.serves`.
-- [ ] T019 [US3] Export `request_violations` and `response_violations` from `src/assignment_3/model/__init__.py`.
+- [X] T019 [US3] Export `request_violations` and `response_violations` from `src/assignment_3/model/__init__.py`.
 
 **Checkpoint**: all 8 contract rules are enforced, each with its own tests (constitution I).
 

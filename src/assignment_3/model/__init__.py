@@ -26,7 +26,11 @@ from assignment_3.model.errors import (
 from assignment_3.model.floors import Floors, FloorsForm
 from assignment_3.model.messages import ElevatorState, Request, Response
 from assignment_3.model.passenger import Passenger, Stop
-from assignment_3.model.rules import config_rule_violations
+from assignment_3.model.rules import (
+    config_rule_violations,
+    request_violations,
+    response_violations,
+)
 
 __all__ = [
     "BoardingTimeParams",
@@ -51,6 +55,8 @@ __all__ = [
     "config_rule_violations",
     "load_simulation_config",
     "parse_simulation_config",
+    "request_violations",
+    "response_violations",
     "schema_violations",
     "validate_message",
 ]
