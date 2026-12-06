@@ -1,0 +1,96 @@
+# Handoff — feature 001-core-model-and-config
+
+Last updated: 2026-12-06. Branch `001-core-model-and-config`, pushed to origin at the commit that added this note.
+Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD + code review per task).
+
+## What is built (Phases 1–4 of 8, T001–T017 done)
+
+Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 371 tests, ruff clean,
+99% branch coverage on `assignment_3.model`.
+
+| Module | Contents |
+|---|---|
+| `errors.py` | `Violation(source, rule, path, message)`, `ConfigError` + `ConfigFileError`, `ContractValidationError`, `RuntimeConfigError` (carry all violations; pickle-safe) |
+| `jsonio.py` | strict `read_json` / `parse_json_text`: BOM ok; duplicate keys, NaN/Infinity, `1e999`, huge ints, deep nesting → `ConfigFileError` |
+| `contract.py` | `MessageKind`, cached validators over the frozen contract, `schema_violations` (sorted by RFC 6901 path, message), `validate_message` |
+| `floors.py` | immutable `Floors` (range or list form, O(1) membership, huge ranges never expanded) |
+| `building.py` | `BoardingTimeParams`, `Elevator`, `BuildingType`, `BuildingMetadata`, `Building` (`elevator`, `has_elevator`, `index_of`, `eligible_elevators`, `lobby_floor`), `SimulationConfig`; `from_contract` / `to_contract` |
+| `rules.py` | `config_rule_violations` — rules 1–5, 7 on the raw dict, follow-on errors skipped |
+| `config_loader.py` | `load_simulation_config` / `parse_simulation_config`: read → schema → rules → model |
+| `messages.py` | `Request`, `Response`, `ElevatorState` (validated on read, fixed key order on write) |
+| `passenger.py` | `Passenger` (`current_request_id`, `retry`, `to_request`), `Stop` |
+
+Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/`),
+`tests/unit/model/test_no_global_random.py`, `tests/unit/model/test_no_file_writes.py` (AST scans).
+
+## Where we are
+
+- Current phase: **Phase 5 — User Story 3** (validate requests and responses against the building).
+- Next task: **T018** — rules 6 and 8 (`request_violations`, `response_violations`) in `rules.py`,
+  tests added to `tests/contract/test_semantic_rules.py`. Then T019 (exports).
+- Remaining after that: Phase 6 (T020–T023 runtime config), Phase 7 (T024–T025 keyed RNG),
+  Phase 8 (T026–T030 polish). See `specs/001-core-model-and-config/tasks.md`.
+- No pull request is open. Open one only when the user asks.
+
+## Decisions and reasons
+
+**Clarify (spec.md, session 2026-12-03)**
+- Q1 boarding time = keyed on (seed, original request id), one z per passenger, the serving elevator's
+  mean/std/min, same value for boarding and alighting — results must not depend on draw order or on which
+  elevator a dispatcher picks.
+- Q2 tie-break = first elevator in config.json order; ids are never compared as text — "E10" vs "E2" text
+  order is surprising and the config order is explicit. Constitution, CLAUDE.md and `docs/spec-source.md`
+  were amended to match.
+- Q3 passenger weight = Normal clamped to [min, max], defaults 75/15/40/150 — simple and bounded.
+- Q4 runtime config = all keys optional, defaults from a committed default file, resolved values recorded
+  per run — runs stay reproducible without a full file.
+
+**Plan (plan.md, research.md)**
+- OQ-2: randomness wording changed to "keyed on the original request id" (matches Q1).
+- OQ-3: Dispatcher gets `configure(config: SimulationConfig)` before `assign(...)`, matching the contract's
+  message order; `assign` before `configure` is an error (constitution 1.1.0, CLAUDE.md).
+- OQ-4: the engine always fills `persons` and `load_kg` in ElevatorState (needed for capacity checks).
+- R2 Floors keeps its contract form; R3 frozen slots dataclasses + tuples; R4 strict JSON; R5 validate
+  single messages with a wrapper schema over the contract's `$defs` (never copy the contract);
+  R6 rules 1–5, 7 on the raw dict (keeps JSON paths), rules 6, 8 on model objects.
+
+**Analyze**
+- Run 1 (9 fixes applied): C1 merge each test task with its implementation (constitution: every task ends
+  green); M1 define "truncated at min" as censoring `max(min, x)`; M2 add CSV-row message tests;
+  M3 add write-safety tests; M4 mark shared files [S]; L1–L4 small wording fixes.
+- Run 2: F1 quickstart §2 needs `eligible_elevators`, so T013 runs a reduced §2 and T017 the full one;
+  U1 add the AST no-write guard; I1 align the plan's test tree. F2 (shared ownership) not changed in files —
+  the user notes it in the PR.
+
+**Made during implementation (all after an ECC review)**
+- `Floors.to_contract()` returns a list ascending (equality by value); range/list form is kept.
+- Real-valued fields come back as floats (`1000` → `1000.0`): equal values, not byte-identical JSON text.
+- Messages reject non-finite `time_s`/`load_kg` (Python `json` accepts `Infinity`; the schema allows it).
+- Whole-number floats in integer fields become `int`; non-whole floats and bools are rejected.
+- The no-write guard cannot catch `Path.replace` (indistinguishable from `str.replace`); `os.replace` is caught.
+- Default schema path is the repo's `contracts/` (R5); pass `schema_path` for other layouts.
+
+## Waiting for the partner (raise in the feature 001 PR)
+
+1. **OQ-1** — the `runtime_config.json` five-section layout and key names
+   (`specs/001-core-model-and-config/contracts/runtime_config.schema.json`) are a new shared interface.
+2. **Constitution 1.1.0** — MINOR bump (not PATCH): tie-break by config order, keyed randomness wording,
+   Dispatcher `configure` before `assign`, engine always fills `persons`/`load_kg`. Needs both partners.
+3. **Shared model files [S]** — every `assignment_3.model` module except `passenger.py` ([A], Track A) is
+   shared and editable by both tracks (analyze finding F2).
+
+## Working rules (from CLAUDE.md)
+
+Commit after every task; push at the end of every phase and when the user stops for the day; PR only on
+request. Never edit `contracts/`. Ask before touching the other track's files. Windows/PowerShell.
+
+## Prompt to continue
+
+```text
+/speckit-implement Continue feature 001-core-model-and-config from T018 (Phase 5). Read docs/HANDOFF.md
+and CLAUDE.md first. Work through tasks.md in order. For each task: write the failing test first (ECC TDD
+workflow), implement the minimum to pass, run `uv run pytest` and `uv run ruff check`, then run the ECC
+code-review agent on the diff and fix its findings. Tick the task in tasks.md and commit with a
+conventional commit message. Push at the end of each phase. Stop after each phase of tasks.md and
+summarize what was done and what is next.
+```
