@@ -82,7 +82,7 @@ a fake engine (plan OQ-1, research R11). Then prepare the test configuration.
   - an AST scan shows `api.py` imports only the standard library and `assignment_3.model`.
 
   After the commit, **push the branch at once** and tell the user the partner can start (research R11).
-- [ ] T002 Update `pyproject.toml`:
+- [X] T002 Update `pyproject.toml`:
   - extend `[tool.coverage.run] source` to `assignment_3.model`, `assignment_3.dispatch` and `assignment_3.engine`;
   - register a `slow` pytest marker and exclude it by default (`addopts` gains `-m "not slow"`, so
     `uv run pytest -m slow …` runs only those tests);

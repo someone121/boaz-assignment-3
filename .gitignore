@@ -13,6 +13,7 @@ htmlcov/
 
 # Generated simulation output
 data/*.csv
+data/*.json
 
 # ESP32 / PlatformIO
 firmware/esp32/.pio/
