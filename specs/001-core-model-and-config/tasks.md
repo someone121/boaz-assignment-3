@@ -264,7 +264,7 @@ Can run in parallel with US1–US3 after Phase 2.
 
 **Independent Test**: spec US5 scenarios 1–7, SC-003, SC-004; quickstart §5.
 
-- [ ] T024 [US5] Test-first: keyed randomness. Tests in `tests/unit/model/test_rng.py`:
+- [X] T024 [US5] Test-first: keyed randomness. Tests in `tests/unit/model/test_rng.py`:
   - **Same value regardless of order and process:** `keyed_normal` gives the same value for the same (seed, purpose, key) whether computed forward or in reverse order over 10,000 keys, and in a separate process started with `subprocess.run([sys.executable, "-c", …])`.
   - **Seeds:** a different seed gives a different sequence; negative and very large seeds work.
   - **Boarding time** with (mean 1.2, std 0.3, min 0.3) over 10,000 passengers: the minimum is ≥ 0.3, and the sample mean is within 0.05 s of E[max(min, X)], X ~ N(mean, std). Values below `min` are replaced by `min`, not redrawn; the test computes this expected value in closed form with `statistics.NormalDist` (cdf/pdf).
