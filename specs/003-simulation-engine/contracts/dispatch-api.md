@@ -70,7 +70,8 @@ Selection rule (spec FR-011, clarify Q2, research R7):
    An empty queue gives `state.time_s`. Boarding times are not counted.
 3. **Room**: `persons < max_persons` and `load_kg < max_weight_kg`.
 4. Pick the eligible elevator with room that has the smallest free time. Ties go to the one listed first in
-   `config.json`, and ids are never compared. If none has room, apply the same rule to all eligible elevators.
+   `config.json`, and ids are never compared. If none has room, apply the same rule to all eligible elevators
+   (a recorded deviation from constitution IV; see plan.md, Complexity Tracking).
 
 ## Motion helpers (shared by the engine and every dispatcher)
 

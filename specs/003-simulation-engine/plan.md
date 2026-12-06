@@ -86,12 +86,12 @@ public names, and one test module per source module.
 | I. Contract first | `contracts/` is only read. `requests.csv` and `output.csv` follow §§11–12 exactly. Rule 6 is checked on every request and rule 8 on every answer, using feature 001's checks. No field is added to `config.json` | PASS | PASS ([files.md](contracts/files.md); quickstart §7 `git diff`) |
 | II. Determinism | Single thread. Event-exact time with no re-basing at step boundaries (R2). Fixed order at equal times (R2.1). Keyed weight and boarding time on the original id. `fsum` for averages. Fixed number formats and sort keys. Configuration order for every tie | PASS | PASS (R2, R3, R9, R10; SC-001 test at 4 step sizes) |
 | III. Separation of layers | Dependencies run `engine → dispatch → model`. The GUI only uses `assignment_3.engine` public names. The engine sees only the `Dispatcher` protocol; the name-to-class choice is in the registry | PASS | PASS (R1, R11) |
-| IV. Dispatcher strategy | `configure(SimulationConfig)` is called before the first `assign` and on every reset; `assign` before `configure` raises. `ElevatorState` is sent for every elevator before each request, with `persons` and `load_kg` filled and the queue in serving order. FCFS uses only contract messages, so it can be ported (parity in feature 004) | PASS | PASS (R7; [dispatch-api.md](contracts/dispatch-api.md)). Note: "has room" for a contract-only dispatcher is `persons < max_persons` and `load_kg < max_weight_kg`, because a Request carries no weight (OQ-3) |
+| IV. Dispatcher strategy | `configure(SimulationConfig)` is called before the first `assign` and on every reset; `assign` before `configure` raises. `ElevatorState` is sent for every elevator before each request, with `persons` and `load_kg` filled and the queue in serving order. FCFS uses only contract messages, so it can be ported (parity in feature 004) | PASS | PASS with one recorded deviation (R7; [dispatch-api.md](contracts/dispatch-api.md)). "Has room" for a contract-only dispatcher is `persons < max_persons` and `load_kg < max_weight_kg`, because a Request carries no weight (OQ-3, confirmed). When no eligible elevator has room, FCFS still has to answer: see Complexity Tracking |
 | V. Test-first | Every task starts with a failing test. Covers the mandatory areas of this feature: acceleration/deceleration physics, door timing, capacity and the full re-request flow, FCFS logic, golden files, post-run invariants. Coverage ≥ 80% | PASS | PASS (R16; quickstart §1, §4, §5) |
 | VI. Traceability | Items listed above; every FR maps to an item (table below) | PASS | PASS |
 | VII. Simplicity | No new dependencies. No Phase 2 fields. One event loop with no framework. FCFS is a deliberate stand-in, not speculative work | PASS | PASS |
 
-No violations, so Complexity Tracking is empty.
+One justified deviation (Principle IV, FCFS fallback), recorded in Complexity Tracking.
 
 ### Requirement → item traceability
 
@@ -191,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> int: ...                     # co
 ```
 
 Internal (not part of any contract): `Car`, `CarState`, `PassengerRun`, `PassengerStatus`, `EventLog`,
-`EventRecord`, `FailedAttempt`, `LiveCounters`, `plan_route`; see [data-model.md](data-model.md).
+`EventRecord`, `FailedAttempt`, `plan_route`, `parse_request_rows`; see [data-model.md](data-model.md).
 
 ## Project Structure
 
@@ -230,7 +230,7 @@ src/assignment_3/
     ├── route.py              # plan_route (collective sweep), departure direction
     ├── car.py                # Car, CarState, motion and door phases
     ├── engine.py             # SimulationEngine, load_engine, event loop, assignment, capacity
-    ├── metrics.py            # LiveCounters, TimeStats/MetricsSummary building, nearest rank
+    ├── metrics.py            # TimeStats/MetricsSummary and LiveMetrics building, nearest rank
     ├── writers.py            # output.csv, failed_requests.csv, metrics.json; atomic write
     └── cli.py                # argparse front end, summary printing, exit codes
 
@@ -261,13 +261,14 @@ tests/
   Track A. The actual split is by feature: the user owns 002, 003, 004 and 006, and the partner owns 005. This
   feature does not conflict with either reading, because the user owns both new packages. A PATCH amendment
   (1.1.1) could restate the tracks by feature in a later PR, approved by both partners.
-- **OQ-3 (user, feature 004)**: a contract-only dispatcher cannot know the new passenger's weight, so "has room"
-  (constitution IV) is defined as `persons < max_persons` and `load_kg < max_weight_kg`. If nobody has room, FCFS
-  picks among all eligible elevators and the passenger may fail and retry. Confirm, or refine, when SCAN and
-  CostInsertion are designed.
+- **OQ-3 (confirmed by the user on 2026-12-06)**: a contract-only dispatcher cannot know the new passenger's
+  weight, so "has room" (constitution IV) is defined as `persons < max_persons` and `load_kg < max_weight_kg`. If
+  nobody has room, FCFS picks among all eligible elevators and the passenger may fail and retry.
 - **Risk**: this branch is based on `001-core-model-and-config`, which is still in review. If review changes
   `assignment_3.model`, rebase this branch before implementation starts.
 
 ## Complexity Tracking
 
-No constitution violations to justify.
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| Principle IV ("only choose an elevator that … has room under both limits"): when **no** eligible elevator has room, FCFS picks among all eligible elevators (OQ-3, confirmed by the user on 2026-12-06) | The contract (§10) requires a `Response` naming an elevator for every `Request`; there is no "no elevator" answer, and a dispatcher only knows `persons`/`load_kg` at assignment time, not the load when the car arrives. The engine stays safe: capacity is enforced at boarding (FR-012), the passenger fails, re-requests and is reassigned later (FR-013), so no limit is ever exceeded (SC-002) | Holding the request inside the dispatcher until a car has room needs a "retry later" message the frozen contract does not have; raising an error would stop the run although the situation is normal at peak traffic |

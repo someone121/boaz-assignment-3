@@ -166,7 +166,7 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
       this is the best check a contract-only dispatcher can make.
     - It picks the minimum free time among eligible elevators with room. Ties go to configuration order. If no
       eligible elevator has room, it picks among all eligible elevators the same way; the passenger then fails and
-      retries (R6).
+      retries (R6). This fallback is a recorded deviation from constitution IV (plan, Complexity Tracking).
 - **Rationale**: a Protocol lets feature 004's classes and test doubles conform without inheriting from anything.
   Estimating only from the contract messages keeps FCFS portable to the ESP32 (item 11 parity).
 - **Alternatives**: an abstract base class (rejected: forces inheritance; not needed); letting FCFS read engine
@@ -186,7 +186,10 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
   - rows are sorted by `(time_s, request_id)`, with ids compared as text as in the contract §11 example;
   - reserved ids (R6) are rejected.
   Rule 6 and the too-heavy check need the building and runtime settings, so they run when the engine is built or
-  reset, still before anything is simulated. A blank last line is ignored.
+  reset, still before anything is simulated. To report **every** problem at once (FR-019), the loader uses an
+  internal lenient parse, `parse_request_rows(path) -> (well-formed requests with their line numbers, problems)`,
+  runs rule 6 and too-heavy on the well-formed rows, and raises one `RequestFileError` with both lists merged and
+  sorted by line. The public `read_requests` raises on the row checks alone. A blank last line is ignored.
 - **Rationale**: one pass, all problems at once, with line numbers, as feature 001 does for JSON paths.
 
 ## R9. Output files
@@ -218,7 +221,9 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
     decimals, written with `json.dumps(..., indent=2)` plus a final `\n`, in UTF-8.
   - The traffic profile is `runtime.traffic.profile`, the generator setting of the run. The engine cannot check
     that the request file was really generated with it.
-  - Live metrics (FR-022) are kept as running sums updated at events, so a snapshot does not rescan the passengers.
+  - Live metrics (FR-022) are computed when a snapshot is built, by one pass over the passengers of the run. With at
+    most a few hundred passengers in the system this is cheap (SC-005), and it avoids a second set of counters that
+    could drift from the passenger records. The snapshot is cached until the next event (R15).
 - **Rationale**: fixed key order and rounding give byte-identical files. Nearest-rank needs no interpolation and is
   easy to recompute by hand (SC-006).
 

@@ -24,7 +24,6 @@ One simulation from time 0 to the end. It is created by `SimulationEngine(...)` 
 | `passengers` | `dict[str, PassengerRun]` | by original request id; insertion order = call order (never iterated for decisions without an explicit sort key) |
 | `manual_counter` | `int` | next manual number (`M{n}`), 1 after load or reset |
 | `events` | `EventLog` | ASSIGN/PICKUP/DROPOFF records and failed attempts |
-| `live` | `LiveCounters` | running sums for `LiveMetrics` |
 | `failed` | `DispatcherAnswerError \| None` | set by an invalid dispatcher answer, cleared by reset (research R12) |
 | `end_time_s` | `float \| None` | the moment the run last became finished (R14) |
 
@@ -141,8 +140,9 @@ class FailedAttempt:          # one failed_requests.csv row
 
 ## Metrics (public types in engine-api.md)
 
-- `LiveCounters` (internal): `wait_sum` and `wait_n` over pickups, `total_sum` and `total_n` over deliveries,
-  `waiting`, `riding`, `delivered`, `failed_attempts`. Updated at events; read by `snapshot()` → `LiveMetrics`.
+- `LiveMetrics` (public): computed by `snapshot()` in one pass over the passengers. `avg_wait_s` is over those
+  with `pickup_s` set, `avg_total_s` over `DELIVERED`, and the counts are by `PassengerRun.status`.
+  `failed_attempts` is the number of `FailedAttempt` records.
 - `MetricsSummary` / `TimeStats` (public): computed from the delivered `PassengerRun`s:
   - wait = `pickup_s − original_time_s`;
   - ride = `dropoff_s − pickup_s`;
