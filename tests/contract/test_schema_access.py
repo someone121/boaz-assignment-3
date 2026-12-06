@@ -10,7 +10,7 @@ import pytest
 from assignment_3.model.contract import (
     DEFAULT_SCHEMA_PATH,
     MessageKind,
-    _pointer_from_parts,
+    json_pointer,
     load_contract_schema,
     schema_violations,
     validate_message,
@@ -195,7 +195,7 @@ def test_kind_may_be_given_as_plain_string() -> None:
     ],
 )
 def test_pointer_escapes_slash_and_tilde(parts: list, pointer: str) -> None:
-    assert _pointer_from_parts(parts) == pointer
+    assert json_pointer(parts) == pointer
 
 
 @pytest.mark.parametrize("missing", ["$schema", "$defs"])

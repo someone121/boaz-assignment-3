@@ -229,7 +229,7 @@ Can run in parallel with US1–US3 after Phase 2.
   - `dispatcher.name`, `dispatcher.alpha`, `dispatcher.fallback`
   - `esp32.host`, `esp32.port`, `esp32.timeout_ms`
   - `gui.speed_factor`
-- [ ] T021 [US4] Test-first: runtime config. Tests in `tests/unit/model/test_runtime_config.py`:
+- [X] T021 [US4] Test-first: runtime config. Tests in `tests/unit/model/test_runtime_config.py`:
   - No path, and `{}`, both give values equal to `config/runtime_config.default.json`, and the default file is itself complete and valid.
   - A partial file overrides only the keys it gives, inside a section.
   - Unknown top-level and in-section keys are rejected and named.

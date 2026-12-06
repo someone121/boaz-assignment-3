@@ -69,7 +69,7 @@ def _validator(schema_file: str, kind: MessageKind) -> Draft202012Validator:
     return Draft202012Validator(wrapper)
 
 
-def _pointer_from_parts(parts: Iterable[str | int]) -> str:
+def json_pointer(parts: Iterable[str | int]) -> str:
     """Format path parts as an RFC 6901 JSON pointer (``~`` -> ``~0``, ``/`` -> ``~1``)."""
     return "".join("/" + str(part).replace("~", "~0").replace("/", "~1") for part in parts)
 
@@ -107,7 +107,7 @@ def schema_violations(
     for error in validator.iter_errors(data):
         specific = _most_specific(error)
         found.append(
-            Violation("schema", None, _pointer_from_parts(specific.absolute_path), specific.message)
+            Violation("schema", None, json_pointer(specific.absolute_path), specific.message)
         )
     return tuple(sorted(found, key=lambda violation: (violation.path, violation.message)))
 
