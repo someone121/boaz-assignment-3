@@ -77,7 +77,7 @@ what was rejected.
 - **Decision**: One `SimulationRandom(seed)` object is created from `config.seed` and passed explicitly.
   Per-passenger values use a keyed standard-normal value:
   `digest = SHA-256(f"{seed}|{purpose}|{original_request_id}")`, `k = first 8 bytes as big-endian
-  unsigned >> 11` (53 bits), `u = (k + 0.5) / 2**53` (strictly inside (0, 1)),
+  unsigned >> 11` (53 bits), `u = min((k + 0.5) / 2**53, 1 - 2**-53)` (strictly inside (0, 1)),
   `z = statistics.NormalDist().inv_cdf(u)`. Purposes are `"boarding"` and `"weight"`, so the two values are
   independent. Boarding time = `max(min, mean + std * z_boarding)`, which equals `mean` exactly when `std == 0`.
   Weight = `min(max, max(min, mean + std * z_weight))`. For sequential needs of later features (e.g.
@@ -90,7 +90,10 @@ what was rejected.
 - **Alternatives rejected**: one shared sequential `random.Random` (depends on order, rejected in Q1);
   `random.Random(str)` seeding (stable in CPython, but depends on a CPython detail); Box–Muller (needs
   two uniforms and trig functions; the inverse CDF is monotone and needs only one).
-- **Note**: arguments to `inv_cdf` stay within [2⁻⁵⁴, 1 − 2⁻⁵⁴], so |z| < ~8.3, which is finite.
+- **Note**: arguments to `inv_cdf` stay within [2⁻⁵⁴, 1 − 2⁻⁵³], so |z| < ~8.3, which is finite. The cap is
+  needed for one value only: for `k = 2**53 - 1`, `k + 0.5` needs 54 bits and rounds up to `2**53` in a
+  float, which would give `u = 1.0` and make `inv_cdf` fail. Every other `k` gives exactly
+  `(k + 0.5) / 2**53`. (Found in the T024 review; implemented in `rng._uniform_from_bits`.)
 
 ## R8. Original request id of a re-request
 

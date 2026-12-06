@@ -91,7 +91,7 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 - `contract._pointer_from_parts` became public `json_pointer` (reused by the runtime loader).
 - Keyed randomness follows R7 exactly, with one fix: for the single top 53-bit value,
   `(2**53 - 1) + 0.5` rounds to `2**53` in a float, so u would be 1.0 and `inv_cdf` would fail; u is capped
-  at `1 - 2**-53` (`rng._uniform_from_bits`). research.md R7 still shows the uncapped formula.
+  at `1 - 2**-53` (`rng._uniform_from_bits`). research.md R7 was amended to the capped formula.
 - `keyed_normal` rejects a `purpose` containing `|` or equal to `"stream"` (reserved for `stream(name)`),
   so no two inputs hash the same text. Seeds must be `int` (not bool); keys must be `str`.
 - Golden values pinned in `test_rng.py` (seed 42: weight z for R17 = -1.7388273312798717) catch drift
