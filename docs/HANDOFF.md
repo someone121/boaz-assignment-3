@@ -57,7 +57,11 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 **Analyze**
 - Run 1 (9 fixes applied): C1 merge each test task with its implementation (constitution: every task ends
   green); M1 define "truncated at min" as censoring `max(min, x)`; M2 add CSV-row message tests;
-  M3 add write-safety tests; M4 mark shared files [S]; L1–L4 small wording fixes.
+  M3 add write-safety tests; M4 mark shared files [S].
+  L1: the plan's FR-016 check names the hash guard (T008) plus the git diff check (plan.md).
+  L2: Violation has no built-in sort order; code sorts with explicit keys (T004).
+  L3: the cross-process randomness test runs sys.executable, not uv run (T024).
+  L4: the SC-006 timing test warms up first, then times only parse_simulation_config (T012).
 - Run 2: F1 quickstart §2 needs `eligible_elevators`, so T013 runs a reduced §2 and T017 the full one;
   U1 add the AST no-write guard; I1 align the plan's test tree. F2 (shared ownership) not changed in files —
   the user notes it in the PR.
