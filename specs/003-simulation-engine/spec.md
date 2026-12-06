@@ -30,6 +30,26 @@ Three consumers depend on it:
   spec therefore fixes a stable public engine interface that the GUI can be written against before the engine
   is finished.
 
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: In what order does a car serve the stops of the passengers assigned to it? → A: A collective sweep with
+  direction-aware boarding: the car keeps its direction while it has stops ahead, then reverses. A passenger boards
+  only when the car will leave their floor in their direction, or is idle there (FR-006).
+- Q: How does the built-in FCFS dispatcher decide which elevator becomes free first? → A: The time the car
+  would finish its current planned stops: travel by the motion model plus door open and close times at each stop,
+  without boarding times. An idle car is free now; ties go to the elevator listed first in `config.json` (FR-011).
+- Q: What do the ids of manual requests added from the GUI look like? → A: `M1`, `M2`, … in creation order,
+  restarting at `M1` on reset; a request file that already uses an id of the form `M<n>` is rejected at load
+  (FR-019, FR-028).
+- Q: What happens when the GUI adds a manual request after the run has finished? → A: It is allowed; the run
+  becomes unfinished again until that passenger is delivered. Advancing a finished run is allowed and only moves
+  time forward. Output files contain everything up to the moment they are written (FR-026–FR-028).
+- Q: What format and name does the metrics file have? → A: `metrics.json`, one JSON object with a fixed key order:
+  counts, end time, `wait`/`ride`/`total` each with `avg`, `max`, `p95` (2 decimals, `null` when nobody was
+  delivered), the dispatcher name, the seed and the traffic profile name (FR-021).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Run a headless simulation and get output.csv (Priority: P1)
@@ -160,9 +180,9 @@ reset). Check the snapshots against the headless run of the same inputs.
    - the passengers waiting on each floor;
    - live metrics.
    Changing anything in the snapshot, or advancing the engine further, never alters a snapshot already taken.
-3. **Given** a running engine, **When** the GUI adds a manual request from floor 3 to floor 9, **Then** it gets a
-   new unique request id (one that cannot clash with file ids). The request is assigned at the current
-   simulated time and appears in later snapshots and in `output.csv` like any other.
+3. **Given** a running engine, **When** the GUI adds a manual request from floor 3 to floor 9, **Then** it gets the
+   next manual id (`M1` for the first one, then `M2`, …), which cannot clash with file ids. The request is
+   assigned at the current simulated time and appears in later snapshots and in `output.csv` like any other.
 4. **Given** a manual request that breaks the request rules (same floor, or no elevator serving both floors),
    **When** the GUI submits it, **Then** it is refused with the reason, and the engine state does not change.
 5. **Given** a running engine, **When** the GUI resets it with a configuration that has a different list of
@@ -224,13 +244,16 @@ is listed separately so that it is tested explicitly, not assumed.
 - **Bad dispatcher answer:** a dispatcher returns an elevator that does not exist or does not serve both floors
   (rule 8). The run stops with an error naming the request and the answer. The engine never silently reassigns.
 - **No requests:** the run ends at time 0 with header-only output files and empty metrics, shown as "no data", not
-  zero.
+  zero (`null` in `metrics.json`).
 - **Requests after the last arrival:** the run continues until every passenger is delivered, not until the last
   call time.
 - **Zero door times:** a car whose door times are 0 opens and closes instantly; events still happen in the documented
   order.
 - **Snapshot during a move:** a snapshot taken while a car is moving between floors shows a fractional position.
   The reported floor (for `ElevatorState`) is the last floor passed.
+- **Manual request after the end:** the GUI adds a manual request after every passenger has been delivered. It
+  is accepted like any other; the run is unfinished again until that passenger is delivered. Advancing a finished
+  run only moves simulated time forward; nothing else happens.
 - **Reset while advancing:** a reset requested while the GUI is advancing takes effect between two advances, never
   in the middle of one.
 
@@ -280,8 +303,10 @@ is listed separately so that it is tested explicitly, not assumed.
   (`configure`, `assign`) and MUST NOT depend on which one it is.
 - **FR-011**: Until feature 004 delivers the real dispatchers, the engine MUST come with a simple built-in FCFS
   dispatcher behind the same interface. It picks the elevator expected to become free first, among those that stop
-  at both floors and have room; ties go to the elevator listed first in `config.json`. It MUST be selectable by
-  name and clearly marked as temporary.
+  at both floors and have room; ties go to the elevator listed first in `config.json`. "Free" is the time the car
+  would finish its current planned stops: travel between them with the FR-003 motion model, plus `door_open_s` and
+  `door_close_s` at each stop; boarding times are not counted, and an idle car is free now. It MUST be selectable
+  by name and clearly marked as temporary.
 
 **Capacity and re-requests**
 
@@ -311,7 +336,8 @@ is listed separately so that it is tested explicitly, not assumed.
   then request id. Numbers MUST be written in one fixed format, so that identical runs give byte-identical files.
 - **FR-019**: The engine MUST read `requests.csv` in the contract format: exact header `request_id,time_s,src,dst`,
   sorted by `time_s`, then `request_id`. It MUST check every row (format, duplicate ids, sort order, rule 6), and
-  report every problem with its line number before simulating anything.
+  report every problem with its line number before simulating anything. An id of the form `M<n>` (`M` followed by
+  digits) MUST be rejected, because that form is reserved for manual requests (FR-028).
 
 **Metrics (items 8, 12)**
 
@@ -325,7 +351,10 @@ is listed separately so that it is tested explicitly, not assumed.
   - delivered passengers;
   - failed boarding attempts;
   - simulated end time.
-  It MUST write the same figures to a metrics file.
+  It MUST write the same figures to `metrics.json`: one JSON object with a fixed key order, holding the counts,
+  the simulated end time, `wait`, `ride` and `total` each with `avg`, `max` and `p95`, the dispatcher name, the
+  seed and the traffic profile name (`traffic.profile` from the runtime settings). Times use 2 decimals; a figure
+  with no delivered passenger is `null`.
 - **FR-022**: Live metrics MUST be available at any moment of a run:
   - average wait over passengers picked up so far;
   - average total over passengers delivered so far;
@@ -335,7 +364,7 @@ is listed separately so that it is tested explicitly, not assumed.
 
 - **FR-023**: A single command MUST run a full simulation without a GUI. It takes the paths of `config.json`,
   `requests.csv` and, optionally, `runtime_config.json`, plus an output folder. It writes `output.csv`,
-  `failed_requests.csv` and the metrics file into that folder, then prints the metrics summary.
+  `failed_requests.csv` and `metrics.json` into that folder, then prints the metrics summary.
 - **FR-024**: The dispatcher used MUST be the one named in `runtime_config.json`. A name whose implementation does
   not exist yet MUST fail with a clear message listing the available ones.
 - **FR-025**: The command MUST exit with a non-zero status and a readable message when:
@@ -361,11 +390,15 @@ is listed separately so that it is tested explicitly, not assumed.
     destination) and current persons and load;
   - per floor: the waiting passengers (request id, destination, assigned elevator);
   - the live metrics;
-  - whether the run is finished.
+  - whether the run is finished: the request list is used up and every passenger so far has been delivered.
+    This is the current state, not a permanent one (FR-028).
   Taking a snapshot MUST NOT change the engine state.
-- **FR-028**: A manual request MUST get an id from a separate, deterministic sequence that cannot clash with ids
-  from the request file. It MUST be checked with rule 6, then assigned at the current simulated time. If refused,
-  the reason MUST be returned and nothing changes.
+- **FR-028**: A manual request MUST get the id `M1`, `M2`, … in creation order; the counter restarts at `M1` on
+  every reset. These ids cannot clash with ids from the request file (FR-019). Its re-requests use the usual
+  suffix (`M3-2`). It MUST be checked with rule 6, then assigned at the current simulated time. If refused,
+  the reason MUST be returned and nothing changes. A manual request is accepted after the run has finished too;
+  the run is then unfinished until that passenger is delivered. Advancing a finished run MUST be allowed and only
+  moves simulated time forward. Written output files contain everything up to the moment they are written.
 - **FR-029**: A reset MUST validate the new configuration (feature 001), then:
   - discard all run state;
   - return time to 0;
@@ -455,7 +488,7 @@ is listed separately so that it is tested explicitly, not assumed.
 - The 95th percentile uses the nearest-rank method: the value at position ⌈0.95·n⌉ in ascending order.
 - Output files go to the folder given on the command line. When none is given, they go to `data/`, matching the
   `data/failed_requests.csv` location in CLAUDE.md.
-- The metrics file is a small project-owned summary for item 12. It is not part of the class contract.
+- `metrics.json` is a small project-owned summary for item 12. It is not part of the class contract.
 - The GUI calls the engine from its own single thread (tkinter's event loop), so the engine needs no locking. Pause
   and speed are the GUI's business: it simply calls advance with larger or smaller intervals, or not at all.
 - A request list is finite. A run ends when the request list is exhausted and every passenger has been delivered.
