@@ -112,7 +112,7 @@ start feature 005.
   - `ValueError` when the floor is inside the stopping distance (with the `1e-9` tolerance) or `distance <= 0`;
   - `distance_at` and `speed_at` are continuous at phase boundaries, clamped outside `[0, duration]`, and reach
     exactly `distance` and `0.0` at the end.
-- [ ] T004 [P] Implement the `Dispatcher` protocol and `DispatcherNotConfiguredError` in
+- [X] T004 [P] Implement the `Dispatcher` protocol and `DispatcherNotConfiguredError` in
   `src/assignment_3/dispatch/base.py` ([dispatch-api.md](contracts/dispatch-api.md), research R7).
 
   Tests first, in `tests/dispatch/test_protocol.py`:
