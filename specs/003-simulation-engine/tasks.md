@@ -101,7 +101,7 @@ start feature 005.
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T003 [P] Implement the motion helpers in `src/assignment_3/dispatch/motion.py`: `MotionProfile`,
+- [X] T003 [P] Implement the motion helpers in `src/assignment_3/dispatch/motion.py`: `MotionProfile`,
   `plan_motion`, `travel_time`, `stopping_distance` ([dispatch-api.md](contracts/dispatch-api.md), research R3).
 
   Tests first, in `tests/dispatch/test_motion.py`:
