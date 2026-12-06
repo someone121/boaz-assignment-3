@@ -246,7 +246,7 @@ Can run in parallel with US1–US3 after Phase 2.
   - Errors are raised as `RuntimeConfigError`.
 
   Depends on T005, T020.
-- [ ] T022 [P] [US4] Document the runtime file (FR-020, SC-007) in `docs/runtime-config.md`:
+- [X] T022 [P] [US4] Document the runtime file (FR-020, SC-007) in `docs/runtime-config.md`:
   - every key, with its meaning, type and range, default, and the feature that consumes it;
   - how defaults and overrides work;
   - that `runtime_config.py` is a shared [S] module;
