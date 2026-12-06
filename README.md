@@ -1,0 +1,87 @@
+# Elevators or Not to Be — smart elevator dispatch
+
+I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
+interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
+
+**Status:** only the core model (feature 001, `assignment_3.model`) is implemented. The simulator,
+dispatchers, GUI and firmware are later features.
+
+- **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
+  [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
+  (FR-001).
+- **Class contract** (frozen, never edited): [contracts/elevator-contract.schema.json](contracts/elevator-contract.schema.json),
+  documented in [docs/CONTRACT.md](docs/CONTRACT.md).
+- **Runtime parameters** (everything that is not in `config.json`): [docs/runtime-config.md](docs/runtime-config.md).
+
+## The `assignment_3.model` package (feature 001)
+
+The shared foundation for the simulator, the dispatchers and the GUI.
+The data model is immutable, validated on input, and deterministic. The full API is in
+[specs/001-core-model-and-config/contracts/python-api.md](specs/001-core-model-and-config/contracts/python-api.md).
+
+| Area | What it gives you |
+|---|---|
+| Building model | `Floors`, `Elevator`, `Building`, `SimulationConfig`: which elevators serve which floors, in `config.json` order |
+| `config.json` | `load_simulation_config`: strict JSON, then the contract schema, then contract semantic rules 1–5 and 7. Every violation is reported at once, with its JSON path |
+| Messages | `Request`, `Response`, `ElevatorState` (contract sections 8–10), plus rules 6 and 8 (`request_violations`, `response_violations`) |
+| Run-time domain | `Passenger` (keeps its original request id across re-requests), `Stop` |
+| `runtime_config.json` | `load_runtime_config`: optional user file merged over `config/runtime_config.default.json` |
+| Randomness | `SimulationRandom(seed)`, `boarding_time`, `passenger_weight`: values keyed on (seed, original request id), independent of call order; named sub-streams for sequential needs |
+
+```python
+from assignment_3.model import SimulationRandom, load_runtime_config, load_simulation_config
+
+config = load_simulation_config("contracts/example.config.json")
+runtime = load_runtime_config()                     # or load_runtime_config("runtime_config.json")
+rng = SimulationRandom(config.seed)
+config.building.eligible_elevators(0, 15)           # elevators that stop at both floors
+```
+
+## Setup
+
+Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root (Windows PowerShell):
+
+```powershell
+uv sync
+```
+
+## Quickstart
+
+Full guide: [specs/001-core-model-and-config/quickstart.md](specs/001-core-model-and-config/quickstart.md).
+
+```powershell
+# Tests, coverage, lint
+uv run pytest
+uv run pytest --cov=assignment_3.model --cov-report=term-missing
+uv run ruff check .
+uv run ruff format --check .
+
+# Load the contract example: prints 42 Ariel Tower ['E1', 'E2'] ['E1']
+uv run python -c "from assignment_3.model import load_simulation_config as L; c = L('contracts/example.config.json'); print(c.seed, c.building.name, [e.id for e in c.building.eligible_elevators(0, 15)], [e.id for e in c.building.eligible_elevators(0, 5)])"
+
+# Resolved runtime defaults: prints config/runtime_config.default.json
+uv run python -c "from assignment_3.model import load_runtime_config as R; import json; print(json.dumps(R().to_dict(), indent=2))"
+
+# Keyed randomness: the same two numbers in every run; seed 43 gives different ones
+uv run python -c "from assignment_3.model import *; r=SimulationRandom(42); c=load_simulation_config('contracts/example.config.json'); w=load_runtime_config().passenger_weight_kg; print(boarding_time(r,'R17',c.building.elevator('E1').boarding_time_s), passenger_weight(r,'R17',w))"
+
+# The frozen contract is untouched (needs a local main branch): no output, exit code 0
+git diff --exit-code main -- contracts/
+```
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `src/assignment_3/model/` | the domain model, loaders, validation and randomness (feature 001) |
+| `tests/` | `unit/` per module, `contract/` for the schema, the semantic rules and the frozen-contract guard |
+| `contracts/` | the frozen class contract and its example config |
+| `config/` | runtime config schema and committed defaults |
+| `specs/NNN-name/` | one Spec Kit folder per feature: spec, plan, research, data model, tasks |
+| `docs/` | assignment, design source, contract and runtime-config docs, handoff note |
+| `firmware/` | ESP32 dispatcher (PlatformIO, later feature) |
+
+## How we work
+
+Planning goes through Spec Kit (`/speckit-specify` … `/speckit-implement`). Implementation is test-first
+with a code review per task: one feature per branch, a commit after every task. See [CLAUDE.md](CLAUDE.md).

@@ -288,7 +288,7 @@ Can run in parallel with US1–US3 after Phase 2.
 - [X] T026 [P] Add a test in `tests/unit/model/test_public_api.py` that checks, for every name in `specs/001-core-model-and-config/contracts/python-api.md`:
   - it can be imported from `assignment_3.model` and has a docstring;
   - every public function and method has complete type hints (`inspect.signature` / `typing.get_type_hints`).
-- [ ] T027 [P] Update `README.md` with:
+- [X] T027 [P] Update `README.md` with:
   - a short overview of the `assignment_3.model` package;
   - links to the Problem Definition in `specs/001-core-model-and-config/spec.md` (FR-001, item 2) and to `docs/runtime-config.md`;
   - the quickstart commands.
