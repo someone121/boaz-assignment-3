@@ -3,33 +3,36 @@
 Last updated: 2026-12-06. Branch `001-core-model-and-config`, pushed to origin at the commit that added this note.
 Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD + code review per task).
 
-## What is built (Phases 1–4 of 8, T001–T017 done)
+## What is built (Phases 1–6 of 8, T001–T023 done)
 
-Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 371 tests, ruff clean,
+Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 465 tests, ruff clean,
 99% branch coverage on `assignment_3.model`.
 
 | Module | Contents |
 |---|---|
 | `errors.py` | `Violation(source, rule, path, message)`, `ConfigError` + `ConfigFileError`, `ContractValidationError`, `RuntimeConfigError` (carry all violations; pickle-safe) |
 | `jsonio.py` | strict `read_json` / `parse_json_text`: BOM ok; duplicate keys, NaN/Infinity, `1e999`, huge ints, deep nesting → `ConfigFileError` |
-| `contract.py` | `MessageKind`, cached validators over the frozen contract, `schema_violations` (sorted by RFC 6901 path, message), `validate_message` |
+| `contract.py` | `MessageKind`, cached validators over the frozen contract, `schema_violations` (sorted by RFC 6901 path, message), `validate_message`, `json_pointer` |
 | `floors.py` | immutable `Floors` (range or list form, O(1) membership, huge ranges never expanded) |
 | `building.py` | `BoardingTimeParams`, `Elevator`, `BuildingType`, `BuildingMetadata`, `Building` (`elevator`, `has_elevator`, `index_of`, `eligible_elevators`, `lobby_floor`), `SimulationConfig`; `from_contract` / `to_contract` |
-| `rules.py` | `config_rule_violations` — rules 1–5, 7 on the raw dict, follow-on errors skipped |
+| `rules.py` | `config_rule_violations` — rules 1–5, 7 on the raw dict, follow-on errors skipped; `request_violations` (rule 6), `response_violations` (rule 8 + request_id match) |
 | `config_loader.py` | `load_simulation_config` / `parse_simulation_config`: read → schema → rules → model |
 | `messages.py` | `Request`, `Response`, `ElevatorState` (validated on read, fixed key order on write) |
 | `passenger.py` | `Passenger` (`current_request_id`, `retry`, `to_request`), `Stop` |
+| `runtime_config.py` | `TrafficProfile`, `DispatcherName`, `TrafficParams`, `WeightDistribution`, `DispatcherParams`, `Esp32Params`, `GuiParams`, `RuntimeConfig.to_dict`; `load_runtime_config` / `parse_runtime_config` (R9 merge over defaults) |
+
+Runtime files: `config/runtime_config.schema.json` (byte copy of the plan's draft),
+`config/runtime_config.default.json`; documented in `docs/runtime-config.md`.
 
 Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/`),
 `tests/unit/model/test_no_global_random.py`, `tests/unit/model/test_no_file_writes.py` (AST scans).
 
 ## Where we are
 
-- Current phase: **Phase 5 — User Story 3** (validate requests and responses against the building).
-- Next task: **T018** — rules 6 and 8 (`request_violations`, `response_violations`) in `rules.py`,
-  tests added to `tests/contract/test_semantic_rules.py`. Then T019 (exports).
-- Remaining after that: Phase 6 (T020–T023 runtime config), Phase 7 (T024–T025 keyed RNG),
-  Phase 8 (T026–T030 polish). See `specs/001-core-model-and-config/tasks.md`.
+- Current phase: **Phase 7 — User Story 5** (reproducible keyed random values).
+- Next task: **T024** — keyed randomness test-first in `tests/unit/model/test_rng.py`, then `rng.py`
+  (`SimulationRandom`, `boarding_time`, `passenger_weight`). Then T025 (exports + quickstart §5 twice).
+- Remaining after that: Phase 8 (T026–T030 polish). See `specs/001-core-model-and-config/tasks.md`.
 - No pull request is open. Open one only when the user asks.
 
 ## Decisions and reasons
@@ -73,11 +76,23 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 - Whole-number floats in integer fields become `int`; non-whole floats and bools are rejected.
 - The no-write guard cannot catch `Path.replace` (indistinguishable from `str.replace`); `os.replace` is caught.
 - Default schema path is the repo's `contracts/` (R5); pass `schema_path` for other layouts.
+- Rules 6/8 return paths relative to the message (`/src`, `/dst`, `/elevator_id`, `""`); config violations
+  stay absolute (`/building/...`). A Response for another request_id is reported with `rule=None`.
+  All rule results use one sort key: rule number (unnumbered last), then numeric path.
+- Request rule 6: `src == dst` → `/dst`; a floor no elevator stops at → `/src` or `/dst` (checked once
+  when equal); each floor served but no single elevator for both → `""`.
+- Runtime config: errors come in three rounds (keys, then values, then weight `min ≤ mean ≤ max`), all
+  `Violation("runtime", None, path, …)`; the defaults file is validated on its own first and its errors
+  name the defaults file. A file holding JSON `null` is rejected (not "no file"). NaN/inf from Python
+  callers are rejected. Numbers keep their JSON type so `to_dict()` of the defaults prints the default
+  file exactly (quickstart §4 verified); `port`/`timeout_ms` become ints. `DispatcherParams` itself
+  rejects a `Remote` fallback.
+- `contract._pointer_from_parts` became public `json_pointer` (reused by the runtime loader).
 
 ## Waiting for the partner (raise in the feature 001 PR)
 
 1. **OQ-1** — the `runtime_config.json` five-section layout and key names
-   (`specs/001-core-model-and-config/contracts/runtime_config.schema.json`) are a new shared interface.
+   (`config/runtime_config.schema.json`, `docs/runtime-config.md`) are a new shared interface.
 2. **Constitution 1.1.0** — MINOR bump (not PATCH): tie-break by config order, keyed randomness wording,
    Dispatcher `configure` before `assign`, engine always fills `persons`/`load_kg`. Needs both partners.
 3. **Shared model files [S]** — every `assignment_3.model` module except `passenger.py` ([A], Track A) is
@@ -91,7 +106,7 @@ request. Never edit `contracts/`. Ask before touching the other track's files. W
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 001-core-model-and-config from T018 (Phase 5). Read docs/HANDOFF.md
+/speckit-implement Continue feature 001-core-model-and-config from T024 (Phase 7). Read docs/HANDOFF.md
 and CLAUDE.md first. Work through tasks.md in order. For each task: write the failing test first (ECC TDD
 workflow), implement the minimum to pass, run `uv run pytest` and `uv run ruff check`, then run the ECC
 code-review agent on the diff and fix its findings. Tick the task in tasks.md and commit with a
