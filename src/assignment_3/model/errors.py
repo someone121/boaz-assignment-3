@@ -14,7 +14,8 @@ class Violation:
 
     Attributes:
         source: Which stage found it: ``parse``, ``schema``, ``semantic`` or ``runtime``.
-        rule: Contract section 13 rule number (1-8) for semantic violations, else ``None``.
+        rule: Contract section 13 rule number (1-8) when a contract rule is broken, else ``None``
+            (e.g. a Response whose ``request_id`` does not match its Request).
         path: JSON pointer to the offending value, ``""`` for the document root. Config
             violations point from the ``config.json`` root (``/building/...``); message
             violations (rules 6 and 8, single-message schema checks) point from the root of
