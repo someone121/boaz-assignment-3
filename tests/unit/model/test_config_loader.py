@@ -145,3 +145,40 @@ def test_large_config_parses_in_under_a_second() -> None:
         timings.append(time.perf_counter() - start)
     assert len(config.building.elevators) == 100
     assert min(timings) < 1.0, f"took {min(timings):.3f} s"
+
+
+# --- T029 review: non-finite numbers from Python callers (the schema allows inf) -----------------
+
+
+@pytest.mark.parametrize(
+    ("value", "phrase"),
+    [
+        (float("inf"), "finite"),
+        (float("nan"), "finite"),
+        (float("-inf"), "minimum"),  # the schema's own minimum already rejects it
+    ],
+)
+def test_non_finite_number_from_python_is_rejected(
+    example_config_dict: dict, mutate, value: float, phrase: str
+) -> None:
+    data = mutate(example_config_dict, f"{E0}/max_speed_floors_per_s", value)
+    with pytest.raises(ContractValidationError) as info:
+        parse_simulation_config(data)
+    [violation] = info.value.violations
+    assert (violation.source, violation.rule) == ("schema", None)
+    assert violation.path == f"{E0}/max_speed_floors_per_s"
+    assert phrase in violation.message
+
+
+def test_every_non_finite_number_is_reported_before_the_rules(
+    example_config_dict: dict, mutate
+) -> None:
+    data = mutate(example_config_dict, f"{E1}/max_weight_kg", float("nan"))
+    data = mutate(data, f"{E0}/boarding_time_s/mean", float("inf"))
+    data = mutate(data, f"{E1}/id", "E1")  # rule 1, not reached
+    with pytest.raises(ContractValidationError) as info:
+        parse_simulation_config(data)
+    assert [violation.path for violation in info.value.violations] == [
+        f"{E0}/boarding_time_s/mean",
+        f"{E1}/max_weight_kg",
+    ]

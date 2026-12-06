@@ -293,7 +293,7 @@ Can run in parallel with US1–US3 after Phase 2.
   - links to the Problem Definition in `specs/001-core-model-and-config/spec.md` (FR-001, item 2) and to `docs/runtime-config.md`;
   - the quickstart commands.
 - [X] T028 Run coverage with `uv run pytest --cov=assignment_3.model --cov-report=term-missing`. Add missing tests in `tests/unit/model/` or `tests/contract/` until line coverage of `src/assignment_3/model/` is ≥ 80% (constitution V).
-- [ ] T029 Final review pass over `src/assignment_3/model/` with the ECC python-reviewer and code-reviewer agents:
+- [X] T029 Final review pass over `src/assignment_3/model/` with the ECC python-reviewer and code-reviewer agents:
   - fix CRITICAL and HIGH findings;
   - confirm no module exceeds 800 lines and no function exceeds 50 lines.
 - [ ] T030 Run the full `quickstart.md` validation (§1–§6), including `git diff --exit-code main -- contracts/`, and record the results in the PR description.
