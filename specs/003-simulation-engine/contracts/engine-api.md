@@ -163,6 +163,9 @@ class DispatcherAnswerError(EngineError):
     response: Response
     violations: tuple[Violation, ...]
 
+# RequestFileError and RequestRejectedError need at least one problem / reason (ValueError otherwise).
+# Every error survives pickling with its attributes.
+
 class EngineFailedError(EngineError):
     """advance/add_request/run_to_completion after a DispatcherAnswerError; call reset() first."""
 

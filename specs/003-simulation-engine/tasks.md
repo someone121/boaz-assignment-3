@@ -58,7 +58,7 @@ Single project, `src/` layout:
 **Purpose**: deliver the shared engine interface before anything else, so the partner can build feature 005 against
 a fake engine (plan OQ-1, research R11). Then prepare the test configuration.
 
-- [ ] T001 Implement the GUI-facing interface module `src/assignment_3/engine/api.py`, exactly as
+- [X] T001 Implement the GUI-facing interface module `src/assignment_3/engine/api.py`, exactly as
   [contracts/engine-api.md](contracts/engine-api.md) defines it (everything except `SimulationEngine` and
   `load_engine`):
   - the enums `Direction` and `DoorState`;
