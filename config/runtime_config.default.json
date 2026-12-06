@@ -1,0 +1,26 @@
+{
+  "traffic": {
+    "profile": "up_peak",
+    "arrival_rate_per_s": 0.2,
+    "duration_s": 3600
+  },
+  "passenger_weight_kg": {
+    "mean": 75,
+    "std": 15,
+    "min": 40,
+    "max": 150
+  },
+  "dispatcher": {
+    "name": "CostInsertion",
+    "alpha": 1.0,
+    "fallback": "CostInsertion"
+  },
+  "esp32": {
+    "host": "192.168.4.1",
+    "port": 5000,
+    "timeout_ms": 200
+  },
+  "gui": {
+    "speed_factor": 1.0
+  }
+}

@@ -26,10 +26,14 @@ interoperability and grading.
   byte-identical `output.csv` (and `failed_requests.csv`, `requests.csv`).
 - All randomness MUST come from one seeded RNG that is created once and passed in explicitly.
   Module-level/global `random`, time-of-day, hash-order or iteration-order dependence is forbidden.
-- Derived random values are reproducible by construction: `boarding_time_s` is drawn from the
-  seeded RNG as Normal(mean, std) truncated at `min`; passenger weight is drawn deterministically
-  from `(seed, request_id)`.
-- Every tie-break MUST be explicit and stable (for example: lowest elevator id, then request_id).
+- Per-passenger random values are reproducible by construction and independent of draw order: they
+  are derived from the seed, keyed on `(seed, original request_id)` (a re-request `<original>-k`
+  uses its original id), never taken from a shared sequential stream. `boarding_time_s` =
+  Normal(mean, std) of the serving elevator, truncated at `min`; passenger weight = Normal(mean, std)
+  of the runtime weight distribution, clamped to `[min, max]`.
+- Every tie-break MUST be explicit and stable (for example: the elevator listed first in `config.json`,
+  then request_id). Elevator ids are never compared as text or numbers; configuration order is the
+  canonical elevator order.
 
 Rationale: reproducible runs are required for fair algorithm comparison (item 12), golden-file
 tests (item 9) and ESP32 parity (item 11).
@@ -49,12 +53,17 @@ fast headless experiments and the visual demo (item 8).
 
 ### IV. Dispatcher as a Deterministic Strategy (Python ↔ ESP32 Parity)
 
-- Every allocation algorithm implements the same `Dispatcher` interface:
-  `assign(request, elevator_states) -> Response(request_id, elevator_id)`.
-  Implementations: FCFS, SCAN, CostInsertion (main), RemoteDispatcher (ESP32 with timeout and
+- Every allocation algorithm implements the same `Dispatcher` interface, mirroring the contract's
+  message order (SimulationConfig first, then ElevatorState and Request):
+  `configure(config: SimulationConfig) -> None`, called once at the start of every run (and again
+  on every simulation reset) before any other message, which (re)initializes the internal model; and
+  `assign(request, elevator_states) -> Response(request_id, elevator_id)`. Calling `assign` before
+  `configure` is an error. Implementations: FCFS, SCAN, CostInsertion (main), RemoteDispatcher (ESP32 with timeout and
   fallback to a local dispatcher).
 - A dispatcher keeps an internal model of the elevators (contract sections 8 and 10), updated only
-  from the message stream. Before every Request, the ElevatorState of every elevator is sent.
+  from the message stream. Before every Request, the ElevatorState of every elevator is sent, and
+  the engine always fills the optional `persons` and `load_kg` fields so the capacity check is
+  possible.
 - A dispatcher MUST only choose an elevator that stops at both `src` and `dst` and has room under
   both `max_persons` and `max_weight_kg`.
 - The same message sequence (SimulationConfig, ElevatorState*, Request) MUST yield identical
@@ -115,7 +124,7 @@ Rationale: a finished, correct core is worth more than a partially built bonus.
   request is removed from `output.csv` and written to `data/failed_requests.csv` with header
   `request_id,time_s,src,dst,elevator_id,fail_time_s,reason,new_request_id`
   (reason `FULL_PERSONS` or `FULL_WEIGHT`).
-- **Baseline rules**: FCFS picks the elevator that becomes free first (tie: lowest id). SCAN picks an
+- **Baseline rules**: FCFS picks the elevator that becomes free first (tie: the elevator listed first in `config.json`). SCAN picks an
   elevator already moving toward `src` that has not passed it, otherwise the nearest one.
 - The development machine is Windows (PowerShell); scripts and instructions MUST work there.
 
@@ -149,4 +158,17 @@ Rationale: a finished, correct core is worth more than a partially built bonus.
   pull request review verifies compliance. Any justified deviation is recorded in the plan's
   Complexity Tracking section.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+
+<!-- Amendment log
+1.1.0 (2026-12-03, MINOR): Principle II wording: per-passenger random values keyed on
+(seed, original request_id), independent of draw order (PATCH-level clarification, plan 001 OQ-2).
+Principle IV: Dispatcher interface gains configure(config: SimulationConfig) before assign(...),
+matching the contract message order (plan 001 OQ-3, interface expansion => MINOR); the engine always
+sends ElevatorState.persons and load_kg (plan 001 OQ-4). Source: specs/001-core-model-and-config/plan.md.
+To be approved by both partners in the feature 001 pull request.
+1.0.1 (2026-12-03, PATCH): clarified that "lowest elevator id" in tie-breaks means the elevator listed
+first in config.json (ids are never compared as text or numbers). Source: specs/001-core-model-and-config
+clarification. To be approved by both partners in the feature 001 pull request.
+-->
+
