@@ -296,7 +296,7 @@ Can run in parallel with US1–US3 after Phase 2.
 - [X] T029 Final review pass over `src/assignment_3/model/` with the ECC python-reviewer and code-reviewer agents:
   - fix CRITICAL and HIGH findings;
   - confirm no module exceeds 800 lines and no function exceeds 50 lines.
-- [ ] T030 Run the full `quickstart.md` validation (§1–§6), including `git diff --exit-code main -- contracts/`, and record the results in the PR description.
+- [X] T030 Run the full `quickstart.md` validation (§1–§6), including `git diff --exit-code main -- contracts/`, and record the results in the PR description.
 
 ---
 

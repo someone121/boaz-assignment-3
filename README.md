@@ -32,9 +32,9 @@ The data model is immutable, validated on input, and deterministic. The full API
 from assignment_3.model import SimulationRandom, load_runtime_config, load_simulation_config
 
 config = load_simulation_config("contracts/example.config.json")
-runtime = load_runtime_config()                     # or load_runtime_config("runtime_config.json")
+runtime = load_runtime_config()  # or load_runtime_config("runtime_config.json")
 rng = SimulationRandom(config.seed)
-config.building.eligible_elevators(0, 15)           # elevators that stop at both floors
+config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 ```
 
 ## Setup

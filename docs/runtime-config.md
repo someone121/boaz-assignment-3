@@ -70,7 +70,7 @@ default file, never in code.
 ```python
 from assignment_3.model import load_runtime_config
 
-config = load_runtime_config("runtime_config.json")   # or load_runtime_config() for defaults only
+config = load_runtime_config("runtime_config.json")  # or load_runtime_config() for defaults only
 config.traffic.arrival_rate_per_s, config.dispatcher.name, config.to_dict()
 ```
 
