@@ -3,7 +3,7 @@
 Last updated: 2026-12-06. Branch `001-core-model-and-config`, pushed to origin at the commit that added this note.
 Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD + code review per task).
 
-## What is built (all phases; T001–T029 done, T030 left)
+## What is built (feature complete: T001–T030 done)
 
 Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 731 tests, ruff clean,
 100% line and branch coverage on `assignment_3.model`.
@@ -30,12 +30,12 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 
 ## Where we are
 
-- Current phase: **Phase 8 — Polish**, everything done except the last task.
-- Next task: **T030** — run the full `quickstart.md` validation (§1–§6), including
-  `git diff --exit-code main -- contracts/`, and record the results in the PR description. It needs the
-  feature PR, so it waits until the user asks for the PR. §4 and §5 were already run (T023, T025).
-- After T030 the feature is complete; the PR must also raise the partner items below.
-- No pull request is open. Open one only when the user asks.
+- Feature 001 is complete: all 30 tasks are ticked. T030 ran quickstart §1–§6, all passing
+  (results in `docs/pr-001.md`).
+- Next step: open the pull request into `main` with `docs/pr-001.md` as its description, and get the
+  partner's approval on OQ-1, constitution 1.0.1/1.1.0 and the [S] file ownership (F2). Then merge and
+  start the next feature with `/speckit-specify` on a new branch.
+- The PR description is ready in `docs/pr-001.md`; the user opens the PR.
 
 ## Decisions and reasons
 
@@ -122,8 +122,9 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 
 1. **OQ-1** — the `runtime_config.json` five-section layout and key names
    (`config/runtime_config.schema.json`, `docs/runtime-config.md`) are a new shared interface.
-2. **Constitution 1.1.0** — MINOR bump (not PATCH): tie-break by config order, keyed randomness wording,
-   Dispatcher `configure` before `assign`, engine always fills `persons`/`load_kg`. Needs both partners.
+2. **Constitution 1.0.1 + 1.1.0** — 1.0.1 (PATCH): tie-break by config order. 1.1.0 (MINOR): keyed
+   randomness wording, Dispatcher `configure` before `assign`, engine always fills `persons`/`load_kg`.
+   Needs both partners.
 3. **Shared model files [S]** — every `assignment_3.model` module except `passenger.py` ([A], Track A) is
    shared and editable by both tracks (analyze finding F2).
 
