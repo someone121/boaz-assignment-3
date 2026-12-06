@@ -3,10 +3,10 @@
 Last updated: 2026-12-06. Branch `001-core-model-and-config`, pushed to origin at the commit that added this note.
 Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD + code review per task).
 
-## What is built (Phases 1–7 of 8, T001–T025 done)
+## What is built (all phases; T001–T029 done, T030 left)
 
-Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 517 tests, ruff clean,
-99% branch coverage on `assignment_3.model`.
+Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 731 tests, ruff clean,
+100% line and branch coverage on `assignment_3.model`.
 
 | Module | Contents |
 |---|---|
@@ -30,10 +30,11 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 
 ## Where we are
 
-- Current phase: **Phase 8 — Polish** (all five user stories are done).
-- Next task: **T026** — test in `tests/unit/model/test_public_api.py` that every name in
-  `contracts/python-api.md` exists. Then T027 (README), T028 (coverage), T029 (final ECC review pass),
-  T030 (full quickstart §1–§6 incl. `git diff --exit-code main -- contracts/`, results go in the PR).
+- Current phase: **Phase 8 — Polish**, everything done except the last task.
+- Next task: **T030** — run the full `quickstart.md` validation (§1–§6), including
+  `git diff --exit-code main -- contracts/`, and record the results in the PR description. It needs the
+  feature PR, so it waits until the user asks for the PR. §4 and §5 were already run (T023, T025).
+- After T030 the feature is complete; the PR must also raise the partner items below.
 - No pull request is open. Open one only when the user asks.
 
 ## Decisions and reasons
@@ -99,6 +100,23 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
   set to `src` and a different `PYTHONHASHSEED`.
 - Quickstart §5 (seed 42, R17, E1): `0.9412167020030902 48.917590030801925` in two processes;
   seed 43 differs.
+- T026's API test parses the ```python blocks of `contracts/python-api.md` (28 classes, 11 functions,
+  36 methods, exact counts) and checks export, own docstring and complete type hints both ways
+  (every documented name is exported, every export is documented). Update the counts when the doc grows.
+- `README.md` (was empty) now covers the model package, links and quickstart; it says only feature 001
+  is implemented.
+- T028: coverage 99% → 100% (direct `Floors` list checks; `_merge` lost guards that the earlier
+  defaults validation made unreachable).
+- T029 final review (python-reviewer + code-reviewer): no CRITICAL/HIGH; all 8 contract rules match
+  CONTRACT.md §13; size limits met (largest module 329 lines, longest function 33). One MEDIUM fixed:
+  `parse_simulation_config` now rejects NaN/inf from Python callers (the schema allows inf), reported like
+  messages before the rules run.
+- T029 MEDIUM/LOW findings left open on purpose (decide in a later feature if needed):
+  validation happens at the `from_contract` / `parse_*` boundary only — most dataclasses do not
+  re-validate when built directly (exceptions: `Floors`, `Passenger`, `DispatcherParams`);
+  runtime-config numbers keep their JSON type (`int` stays `int`); `read_json` has no file-size cap;
+  `Building._index` is a private mutable dict; `Floors.issubset`/`missing_from` overlap with the rule
+  helpers in `rules.py` (both are public API, so kept).
 
 ## Waiting for the partner (raise in the feature 001 PR)
 
@@ -117,7 +135,7 @@ request. Never edit `contracts/`. Ask before touching the other track's files. W
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 001-core-model-and-config from T026 (Phase 8). Read docs/HANDOFF.md
+/speckit-implement Continue feature 001-core-model-and-config with T030 (Phase 8) once the user asks for the PR. Read docs/HANDOFF.md
 and CLAUDE.md first. Work through tasks.md in order. For each task: write the failing test first (ECC TDD
 workflow), implement the minimum to pass, run `uv run pytest` and `uv run ruff check`, then run the ECC
 code-review agent on the diff and fix its findings. Tick the task in tasks.md and commit with a
