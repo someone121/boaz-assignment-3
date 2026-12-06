@@ -251,7 +251,7 @@ Can run in parallel with US1–US3 after Phase 2.
   - how defaults and overrides work;
   - that `runtime_config.py` is a shared [S] module;
   - that the layout awaits partner approval (plan OQ-1).
-- [ ] T023 [US4] Export the runtime config API from `src/assignment_3/model/__init__.py` and run quickstart §4.
+- [X] T023 [US4] Export the runtime config API from `src/assignment_3/model/__init__.py` and run quickstart §4.
 
 **Checkpoint**: runtime parameters are available with documented defaults.
 

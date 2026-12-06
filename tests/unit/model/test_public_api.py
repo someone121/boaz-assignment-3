@@ -54,3 +54,27 @@ US3_EXPORTS = ["request_violations", "response_violations"]
 def test_us3_name_is_exported(name: str) -> None:
     assert name in model.__all__
     assert callable(getattr(model, name))
+
+
+US4_EXPORTS = [
+    "TrafficProfile",
+    "DispatcherName",
+    "TrafficParams",
+    "WeightDistribution",
+    "DispatcherParams",
+    "Esp32Params",
+    "GuiParams",
+    "RuntimeConfig",
+    "load_runtime_config",
+    "parse_runtime_config",
+]
+
+
+@pytest.mark.parametrize("name", US4_EXPORTS)
+def test_us4_name_is_exported(name: str) -> None:
+    assert name in model.__all__
+    assert getattr(model, name) is not None
+
+
+def test_all_is_sorted() -> None:
+    assert model.__all__ == sorted(model.__all__)
