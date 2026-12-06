@@ -3,9 +3,9 @@
 Last updated: 2026-12-06. Branch `001-core-model-and-config`, pushed to origin at the commit that added this note.
 Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD + code review per task).
 
-## What is built (Phases 1–6 of 8, T001–T023 done)
+## What is built (Phases 1–7 of 8, T001–T025 done)
 
-Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 465 tests, ruff clean,
+Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 517 tests, ruff clean,
 99% branch coverage on `assignment_3.model`.
 
 | Module | Contents |
@@ -19,6 +19,7 @@ Package `src/assignment_3/model/` (Python 3.11, uv, pytest, ruff, jsonschema). 4
 | `config_loader.py` | `load_simulation_config` / `parse_simulation_config`: read → schema → rules → model |
 | `messages.py` | `Request`, `Response`, `ElevatorState` (validated on read, fixed key order on write) |
 | `passenger.py` | `Passenger` (`current_request_id`, `retry`, `to_request`), `Stop` |
+| `rng.py` | `SimulationRandom(seed)` (`keyed_normal(purpose, key)`, `stream(name)`), `boarding_time`, `passenger_weight` — keyed per R7 |
 | `runtime_config.py` | `TrafficProfile`, `DispatcherName`, `TrafficParams`, `WeightDistribution`, `DispatcherParams`, `Esp32Params`, `GuiParams`, `RuntimeConfig.to_dict`; `load_runtime_config` / `parse_runtime_config` (R9 merge over defaults) |
 
 Runtime files: `config/runtime_config.schema.json` (byte copy of the plan's draft),
@@ -29,10 +30,10 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
 
 ## Where we are
 
-- Current phase: **Phase 7 — User Story 5** (reproducible keyed random values).
-- Next task: **T024** — keyed randomness test-first in `tests/unit/model/test_rng.py`, then `rng.py`
-  (`SimulationRandom`, `boarding_time`, `passenger_weight`). Then T025 (exports + quickstart §5 twice).
-- Remaining after that: Phase 8 (T026–T030 polish). See `specs/001-core-model-and-config/tasks.md`.
+- Current phase: **Phase 8 — Polish** (all five user stories are done).
+- Next task: **T026** — test in `tests/unit/model/test_public_api.py` that every name in
+  `contracts/python-api.md` exists. Then T027 (README), T028 (coverage), T029 (final ECC review pass),
+  T030 (full quickstart §1–§6 incl. `git diff --exit-code main -- contracts/`, results go in the PR).
 - No pull request is open. Open one only when the user asks.
 
 ## Decisions and reasons
@@ -88,6 +89,16 @@ Guard tests: `tests/contract/test_contract_untouched.py` (SHA-256 of `contracts/
   file exactly (quickstart §4 verified); `port`/`timeout_ms` become ints. `DispatcherParams` itself
   rejects a `Remote` fallback.
 - `contract._pointer_from_parts` became public `json_pointer` (reused by the runtime loader).
+- Keyed randomness follows R7 exactly, with one fix: for the single top 53-bit value,
+  `(2**53 - 1) + 0.5` rounds to `2**53` in a float, so u would be 1.0 and `inv_cdf` would fail; u is capped
+  at `1 - 2**-53` (`rng._uniform_from_bits`). research.md R7 still shows the uncapped formula.
+- `keyed_normal` rejects a `purpose` containing `|` or equal to `"stream"` (reserved for `stream(name)`),
+  so no two inputs hash the same text. Seeds must be `int` (not bool); keys must be `str`.
+- Golden values pinned in `test_rng.py` (seed 42: weight z for R17 = -1.7388273312798717) catch drift
+  across Python versions or platforms; the cross-process test runs `sys.executable` with `PYTHONPATH`
+  set to `src` and a different `PYTHONHASHSEED`.
+- Quickstart §5 (seed 42, R17, E1): `0.9412167020030902 48.917590030801925` in two processes;
+  seed 43 differs.
 
 ## Waiting for the partner (raise in the feature 001 PR)
 
@@ -106,7 +117,7 @@ request. Never edit `contracts/`. Ask before touching the other track's files. W
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 001-core-model-and-config from T024 (Phase 7). Read docs/HANDOFF.md
+/speckit-implement Continue feature 001-core-model-and-config from T026 (Phase 8). Read docs/HANDOFF.md
 and CLAUDE.md first. Work through tasks.md in order. For each task: write the failing test first (ECC TDD
 workflow), implement the minimum to pass, run `uv run pytest` and `uv run ruff check`, then run the ECC
 code-review agent on the diff and fix its findings. Tick the task in tasks.md and commit with a
