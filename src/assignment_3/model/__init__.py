@@ -26,6 +26,7 @@ from assignment_3.model.errors import (
 from assignment_3.model.floors import Floors, FloorsForm
 from assignment_3.model.messages import ElevatorState, Request, Response
 from assignment_3.model.passenger import Passenger, Stop
+from assignment_3.model.rng import SimulationRandom, boarding_time, passenger_weight
 from assignment_3.model.rules import (
     config_rule_violations,
     request_violations,
@@ -67,16 +68,19 @@ __all__ = [
     "RuntimeConfig",
     "RuntimeConfigError",
     "SimulationConfig",
+    "SimulationRandom",
     "Stop",
     "TrafficParams",
     "TrafficProfile",
     "Violation",
     "WeightDistribution",
+    "boarding_time",
     "config_rule_violations",
     "load_runtime_config",
     "load_simulation_config",
     "parse_runtime_config",
     "parse_simulation_config",
+    "passenger_weight",
     "request_violations",
     "response_violations",
     "schema_violations",

@@ -277,7 +277,7 @@ Can run in parallel with US1–US3 after Phase 2.
   - `SimulationRandom`: `seed`; `keyed_normal` per research.md R7 (SHA-256 → 53-bit uniform → `NormalDist().inv_cdf`); `stream(name)`.
   - `boarding_time` (data-model.md BoardingTimeParams.mean, BoardingTimeParams.std, BoardingTimeParams.min).
   - `passenger_weight` (data-model.md Runtime configuration `passenger_weight_kg.mean`/`std`/`min`/`max`).
-- [ ] T025 [US5] Export `SimulationRandom`, `boarding_time` and `passenger_weight` from `src/assignment_3/model/__init__.py`, then run quickstart §5 twice and confirm the output is identical.
+- [X] T025 [US5] Export `SimulationRandom`, `boarding_time` and `passenger_weight` from `src/assignment_3/model/__init__.py`, then run quickstart §5 twice and confirm the output is identical.
 
 **Checkpoint**: all five user stories complete.
 

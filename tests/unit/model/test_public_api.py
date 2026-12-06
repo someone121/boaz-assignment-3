@@ -78,3 +78,12 @@ def test_us4_name_is_exported(name: str) -> None:
 
 def test_all_is_sorted() -> None:
     assert model.__all__ == sorted(model.__all__)
+
+
+US5_EXPORTS = ["SimulationRandom", "boarding_time", "passenger_weight"]
+
+
+@pytest.mark.parametrize("name", US5_EXPORTS)
+def test_us5_name_is_exported(name: str) -> None:
+    assert name in model.__all__
+    assert callable(getattr(model, name))
