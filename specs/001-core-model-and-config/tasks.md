@@ -223,7 +223,7 @@ Can run in parallel with US1–US3 after Phase 2.
 
 **Independent Test**: no file / empty file / partial / complete / broken files (spec US4 scenarios 1–6); quickstart §4.
 
-- [ ] T020 [P] [US4] Create `config/runtime_config.schema.json`, a copy of `specs/001-core-model-and-config/contracts/runtime_config.schema.json`, and the complete `config/runtime_config.default.json`. Its values come from data-model.md Runtime configuration:
+- [X] T020 [P] [US4] Create `config/runtime_config.schema.json`, a copy of `specs/001-core-model-and-config/contracts/runtime_config.schema.json`, and the complete `config/runtime_config.default.json`. Its values come from data-model.md Runtime configuration:
   - `traffic.profile`, `traffic.arrival_rate_per_s`, `traffic.duration_s`
   - `passenger_weight_kg.mean`, `passenger_weight_kg.std`, `passenger_weight_kg.min`, `passenger_weight_kg.max`
   - `dispatcher.name`, `dispatcher.alpha`, `dispatcher.fallback`
