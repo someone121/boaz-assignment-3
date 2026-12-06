@@ -206,8 +206,9 @@ is listed separately so that it is tested explicitly, not assumed.
 - **Request at the car's floor:** a request arrives while its assigned car is idle at the request's source
   floor. The doors open, and PICKUP is logged when they are fully open.
 - **Doors already open:** a request arrives while its assigned car is already stopped at the source with doors
-  open. The passenger joins without the doors reopening, and PICKUP is logged at the call time. If the doors are
-  already closing, they finish closing and the car serves the passenger later.
+  open and will leave in the passenger's direction (or is idle). The passenger joins without the doors reopening,
+  and PICKUP is logged at the call time. If the doors are already closing, or the car leaves the other way, the
+  car serves the passenger later.
 - **Simultaneous events:** several passengers board and alight at the same stop. Everyone alights first, then
   passengers board one by one in call order (original call time, then request id). Each takes their own
   boarding time.
@@ -259,14 +260,15 @@ is listed separately so that it is tested explicitly, not assumed.
   The car MUST NOT move unless its doors are closed.
 - **FR-005**: An elevator MUST stop only at floors it serves. It MUST pass other floors without stopping. Its
   last-passed floor MUST change by exactly one floor at a time.
-- **FR-006**: The order in which a car serves its stops (pickups and drop-offs of the passengers assigned to it)
-  MUST follow [NEEDS CLARIFICATION: stop-ordering policy of a car — (A) "collective" sweep: keep going in the
-  current direction while stops remain ahead, then reverse, and board a passenger only when the car leaves the
-  floor in that passenger's direction or is idle; (B) the same sweep, but passengers board whenever the car opens
-  at their floor, whatever its direction; or (C) strict assignment order]. A car that is already moving MUST take a
+- **FR-006**: A car MUST serve its stops (pickups and drop-offs of the passengers assigned to it) as a
+  **collective sweep**. It keeps going in its current direction while it has stops ahead in that direction, then
+  reverses; an idle car starts toward its nearest stop (on a tie, the stop of the passenger assigned first). A waiting passenger boards only when the car will leave
+  their floor in the passenger's direction, or when the car is idle there. Otherwise the car does not pick them
+  up on that pass and serves them when it comes back in their direction. A car that is already moving MUST take a
   newly added stop ahead of it on the way only if it can still stop there with its normal deceleration.
 - **FR-007**: At a stop, the doors MUST open fully. Then every passenger whose destination is this floor alights,
-  then waiting passengers assigned to this car board one at a time, in call order. Each passenger takes their
+  then the waiting passengers assigned to this car who may board on this pass (FR-006) board one at a time, in
+  call order. Each passenger takes their
   keyed boarding time to alight and the same time to board. Then the doors close.
 - **FR-008**: Before each request is handed to the dispatcher, the engine MUST send it the current `ElevatorState`
   of every elevator, in configuration order. The states MUST always include `persons` and `load_kg`, and the

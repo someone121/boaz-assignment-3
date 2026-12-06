@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,8 +31,8 @@
 
 ## Notes
 
-- One open marker: FR-006, the order in which a car serves its stops. It changes every metric and the cost model
-  that feature 004 must predict, so it goes to the user instead of being guessed.
+- FR-006 (the order in which a car serves its stops) was asked of the user: answer A, a collective sweep with
+  direction-aware boarding. No markers remain.
 - The engine operations (advance, snapshot, manual request, reset) and the contract names (`ElevatorState`,
   `configure`, `assign`, file headers) are named in the spec on purpose. They are the agreed interface with
   feature 005 and the frozen class contract, not implementation choices. No language, library or code structure
