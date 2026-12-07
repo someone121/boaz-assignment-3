@@ -67,12 +67,16 @@ Single project, `src/` layout:
 
 **Purpose**: make sure 003's dispatch package is on this branch (plan OQ-1), then add the shared test builders.
 
+> **Order note (OQ-1)**: 003's dispatch code (`base.py`, `motion.py`, `fcfs.py`, `registry.py`) and
+> `engine/route.py` were not on this branch yet, so T001 was skipped for now. T002, T018 and T010 need no 003 code
+> and were done first, in that order. T001 is still open and must run before any other task.
+
 - [ ] T001 (items 3, 4) Check the 003 dependency (plan OQ-1). Confirm that `src/assignment_3/dispatch/base.py`,
   `motion.py`, `fcfs.py`, `registry.py` and `src/assignment_3/engine/route.py` exist on `004-dispatchers` and that
   `uv run pytest tests/dispatch` is green. If any of them is missing, **stop and ask the user** whether to merge or
   rebase onto the current `origin/003-simulation-engine`. Never stub a missing 003 file. Record the 003 commit used in
   the commit message (`chore: base 004 on 003 <sha>`), with no code change if nothing was needed.
-- [ ] T002 (items 4, 5) Create the test builders in `tests/dispatch/builders.py` (research R11). They are used by
+- [X] T002 (items 4, 5) Create the test builders in `tests/dispatch/builders.py` (research R11). They are used by
   every later test module.
   - `make_config(elevators=..., floors=...)`: builds a `SimulationConfig` from short per-elevator specs (id, served
     floors, speed, acceleration, door times, boarding mean, `max_persons`, `max_weight_kg`). All defaults are
