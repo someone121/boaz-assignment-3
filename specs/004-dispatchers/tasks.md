@@ -229,7 +229,7 @@ including the designed alpha 0 vs alpha 1 scenario.
     no empty stop (the `data-model.md` StopPlan invariants);
   - `ValueError` for a floor that the elevator does not serve;
   - purity: the same inputs give equal plans twice.
-- [ ] T010 [P] [US2] (items 5, 12) Implement `RememberedPassenger` and `PassengerBook` in
+- [X] T010 [P] [US2] (items 5, 12) Implement `RememberedPassenger` and `PassengerBook` in
   `src/assignment_3/dispatch/cost_insertion.py` (FR-010, FR-016): `data-model.md RememberedPassenger.request_id`,
   `RememberedPassenger.src`, `RememberedPassenger.dst`, `RememberedPassenger.elevator_index`,
   `RememberedPassenger.seq`, `RememberedPassenger.phase` (with its `Phase` enum, `WAITING` / `RIDING`);
@@ -252,6 +252,9 @@ including the designed alpha 0 vs alpha 1 scenario.
   - `assign` reconciles every state in config order, then for each candidate computes the plans before and after,
     and `cost = new_total + alpha × extra_delay`.
   - `observe` reconciles and records the given response.
+  - From the T010 review: add a test that a second request at the same `time_s`, whose states do not yet list the
+    first passenger's stops, does not silently lose the first passenger (or document why that is expected). The
+    book itself is `PassengerBook` (`add`, `reconcile`, `on_elevator`, `passengers`, `clear`).
 
   Tests first, in `tests/dispatch/test_cost_insertion.py`:
   - US2 scenario 1: two idle elevators at different distances → the smaller `new_total`, equal to the cost;
