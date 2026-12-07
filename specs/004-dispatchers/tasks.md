@@ -386,7 +386,7 @@ statistics.
 
 **Independent Test**: drive `RemoteDispatcher` against the scripted fake server in `tests/dispatch/fake_esp32.py`.
 
-- [ ] T018 [P] [US4] (item 11) Write the fake server `tests/dispatch/fake_esp32.py` (research R11): a thread-backed TCP
+- [X] T018 [P] [US4] (item 11) Write the fake server `tests/dispatch/fake_esp32.py` (research R11): a thread-backed TCP
   server on `127.0.0.1:0`, recording every received line, with a per-request script of behaviours: `answer` (a fixed
   elevator or a callable), `delay(ms)`, `late(ms)` (answer after the client's timeout), `garbage`, `wrong_elevator`,
   `other_id`, `close`, `silent` (never answers). It stops cleanly in a fixture teardown.
@@ -424,7 +424,10 @@ statistics.
     `other_id` only → fallback with reason `TIMEOUT` (research R8 note);
   - the connection stays open after a timeout.
 - [ ] T021 [US4] (item 11) Add disconnect and unreachable handling to `src/assignment_3/dispatch/remote.py` (FR-022,
-  FR-023, clarify Q3).
+  FR-023, clarify Q3). From the T018 review (Windows): treat `ConnectionResetError`, `ConnectionAbortedError` and
+  `BrokenPipeError` like EOF (`DISCONNECTED`), since a server close can arrive as WinError 10054. Connect with a short
+  timeout (`timeout_ms`), because a connect to a closed port can take 1–2 s there. Set `TCP_NODELAY` on the client
+  socket, and send the states and the request in one `sendall`.
 
   Tests first, in `tests/dispatch/test_remote.py`:
   - US4 scenario 4: after `close` by the server, the next requests are answered by the fallback with no waiting
