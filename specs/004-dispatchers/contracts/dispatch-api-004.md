@@ -176,7 +176,13 @@ VectorLine = SimulationConfig | ElevatorState | Request | Response | ScoreGap
 def read_vector(path: Path) -> tuple[VectorHeader, tuple[VectorLine, ...]]: ...
 def write_vector(path: Path, header: VectorHeader, lines: Sequence[VectorLine]) -> None: ...
     # byte-stable; ValueError if numbers == "exact" and a contract-line number breaks the number rule
-def replay_vector(path: Path) -> tuple[ReplayResult, ...]: ...
+def replay_vector(
+    path: Path, *, make_dispatcher: Callable[[VectorHeader], Replayable] | None = None
+) -> tuple[ReplayResult, ...]: ...
+    # Replayable: any object with configure(config) and assign(request, elevator_states) -> Response.
+    # make_dispatcher (keyword-only) builds the dispatcher from the header; tests pass a stub.
+    # None -> create_dispatcher from assignment_3.dispatch.registry (003), imported lazily; if that registry is
+    # not importable, DispatcherRegistryMissingError (a RuntimeError) is raised, never a bare ImportError.
 
 @dataclass(frozen=True, slots=True)
 class InputsHeader:              # header of a soak inputs file
@@ -199,7 +205,7 @@ class ReplayResult:              # one per request
     expected: Response
     actual: Response
     recorded_gap: ScoreGap
-    actual_gap: ScoreGap         # from the replayed dispatcher's last_decision()
+    actual_gap: ScoreGap | None  # from the replayed dispatcher's last_decision(); None if it has none
 ```
 
 The file format, the two vector sets, the near-tie rule and the C++ requirements for the firmware are in
