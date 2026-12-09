@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from assignment_3.dispatch.parity import parity_config  # noqa: F401  (re-export)
 from assignment_3.model import (
     ElevatorState,
     Request,

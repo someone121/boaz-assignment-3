@@ -69,8 +69,11 @@ Single project, `src/` layout:
 
 > **Order note (OQ-1)**: 003's dispatch code (`base.py`, `motion.py`, `fcfs.py`, `registry.py`) and
 > `engine/route.py` were not on this branch yet, so T001 was skipped for now. The tasks that need no 003 code were
-> done first, in this order: T002, T018, T010, then T003. T001 is still open and must run before any task that needs
-> 003 code.
+> done first, in this order: T002, T018, T010, T003, then T014. T001 is still open and must run before any task that
+> needs 003 code. Two T014 decisions (user-approved): `replay_vector` takes a keyword-only `make_dispatcher`, so it
+> is tested with a stub dispatcher, and its default path raises `DispatcherRegistryMissingError` while 003's registry
+> is missing (`ReplayResult.actual_gap` is `None` for a dispatcher without `last_decision`). T014's re-export step in
+> `dispatch/__init__.py` (a 003 file) is deferred until after T001, to avoid a merge conflict with 003.
 
 - [ ] T001 (items 3, 4) Check the 003 dependency (plan OQ-1). Confirm that `src/assignment_3/dispatch/base.py`,
   `motion.py`, `fcfs.py`, `registry.py` and `src/assignment_3/engine/route.py` exist on `004-dispatchers` and that
@@ -296,7 +299,7 @@ firmware parity test.
 **Independent Test**: replay every committed vector in-process and in a fresh interpreter; regenerate into a temp
 folder and compare bytes.
 
-- [ ] T014 [US3] (item 11) Implement vector I/O in `src/assignment_3/dispatch/parity.py`
+- [X] T014 [US3] (item 11) Implement vector I/O in `src/assignment_3/dispatch/parity.py`
   ([contracts/parity-vectors.md](contracts/parity-vectors.md), research R9):
   - `VectorHeader` (`data-model.md VectorHeader.parity_vector`, `VectorHeader.algorithm`, `VectorHeader.params`,
     `VectorHeader.scenario`, `VectorHeader.building`, `VectorHeader.numbers`, `VectorHeader.near_ties`);
