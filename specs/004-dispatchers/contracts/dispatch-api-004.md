@@ -55,7 +55,7 @@ class Decision:                  # read-only diagnostic of one assign (data-mode
     near_tie: bool
 
 def make_decision(request_id: str, chosen: str, scores: Sequence[tuple[str, float]]) -> Decision: ...
-    # ValueError if scores is empty or chosen is not among them
+    # ValueError if scores is empty, a score is not finite, or chosen is not among them
 ```
 
 ## Follower protocol (owned by 004, not part of `Dispatcher`)
