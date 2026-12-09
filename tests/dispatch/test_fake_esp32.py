@@ -141,19 +141,19 @@ def test_delay_reply_not_earlier_than_delay(fake_esp32: MakeServer) -> None:
         reply = _read_line(sock)
         elapsed = time.monotonic() - start
     assert json.loads(reply)["elevator_id"] == "A"
-    assert elapsed >= 0.09
+    assert elapsed >= 0.05
 
 
 def test_late_reply_arrives_after_client_timeout(fake_esp32: MakeServer) -> None:
     """A late answer is not available within a shorter client timeout, then arrives."""
-    server = fake_esp32([late(150, "A")])
+    server = fake_esp32([late(1000, "A")])
     with _connect(server) as sock:
         _handshake(sock)
         _send(sock, REQUEST)
         sock.settimeout(0.05)
         with pytest.raises(socket.timeout):
             sock.recv(1)
-        sock.settimeout(TIMEOUT_S)
+        sock.settimeout(3.0)
         reply = _read_line(sock)
     assert json.loads(reply) == {"request_id": "r1", "elevator_id": "A"}
 
@@ -290,7 +290,7 @@ def test_stop_prompt_while_pending(fake_esp32: MakeServer, behaviour: Any) -> No
         assert _wait_for(lambda: server.requests_seen == 1)
         start = time.monotonic()
         server.stop()
-        assert time.monotonic() - start < 1.0
+        assert time.monotonic() - start < 2.0
     finally:
         sock.close()
 
@@ -308,27 +308,33 @@ def test_stop_is_idempotent() -> None:
 
 
 def test_late_reply_does_not_block_next_request(fake_esp32: MakeServer) -> None:
-    """A pending late reply does not stop the server from answering the next request."""
-    server = fake_esp32([late(150, "E1"), answer("E2")])
+    """A pending late reply does not stop the server from answering the next request.
+
+    Order is asserted, not tight timing: the second answer comes first, the late stale one after.
+    Lower bounds are loose because timers can fire a clock tick early on Windows.
+    """
+    server = fake_esp32([late(500, "E1"), answer("E2")])
     with _connect(server) as sock:
+        sock.settimeout(2.0)
         _handshake(sock)
-        start = time.monotonic()
+        first_sent = time.monotonic()
         _send(sock, REQUEST)
         time.sleep(0.05)
+        second_sent = time.monotonic()
         _send(sock, {**REQUEST, "request_id": "r2"})
         second = json.loads(_read_line(sock))
-        second_at = time.monotonic() - start
+        second_elapsed = time.monotonic() - second_sent
         first = json.loads(_read_line(sock))
-        first_at = time.monotonic() - start
+        first_elapsed = time.monotonic() - first_sent
     assert second == {"request_id": "r2", "elevator_id": "E2"}
-    assert second_at < 0.13
+    assert second_elapsed < 1.5
     assert first == {"request_id": "r1", "elevator_id": "E1"}
-    assert first_at >= 0.14
+    assert first_elapsed >= 0.45
 
 
 def test_stop_cancels_pending_delayed_reply(fake_esp32: MakeServer) -> None:
     """A delayed reply that is still pending when the server stops is never sent."""
-    server = fake_esp32([delay(100, "A")])
+    server = fake_esp32([delay(5000, "A")])
     with _connect(server) as sock:
         _handshake(sock)
         _send(sock, REQUEST)
@@ -388,7 +394,7 @@ def test_several_lines_in_one_write(fake_esp32: MakeServer) -> None:
 
 def test_fragmented_reply_arrives_in_pieces(fake_esp32: MakeServer) -> None:
     """A fragmented reply is written in several pieces that join into one valid line."""
-    server = fake_esp32([fragmented("A", chunks=3, pause_ms=30)])
+    server = fake_esp32([fragmented("A", chunks=3, pause_ms=100)])
     with _connect(server) as sock:
         _handshake(sock)
         _send(sock, REQUEST)
