@@ -68,8 +68,9 @@ Single project, `src/` layout:
 **Purpose**: make sure 003's dispatch package is on this branch (plan OQ-1), then add the shared test builders.
 
 > **Order note (OQ-1)**: 003's dispatch code (`base.py`, `motion.py`, `fcfs.py`, `registry.py`) and
-> `engine/route.py` were not on this branch yet, so T001 was skipped for now. T002, T018 and T010 need no 003 code
-> and were done first, in that order. T001 is still open and must run before any other task.
+> `engine/route.py` were not on this branch yet, so T001 was skipped for now. The tasks that need no 003 code were
+> done first, in this order: T002, T018, T010, then T003. T001 is still open and must run before any task that needs
+> 003 code.
 
 - [ ] T001 (items 3, 4) Check the 003 dependency (plan OQ-1). Confirm that `src/assignment_3/dispatch/base.py`,
   `motion.py`, `fcfs.py`, `registry.py` and `src/assignment_3/engine/route.py` exist on `004-dispatchers` and that
@@ -101,7 +102,7 @@ FR-007, research R4, R5).
 
 **⚠️ CRITICAL**: no user story work can begin until this phase is complete.
 
-- [ ] T003 (items 3, 4, 11) Implement the common rules in `src/assignment_3/dispatch/common.py` (FR-002 – FR-007,
+- [X] T003 (items 3, 4, 11) Implement the common rules in `src/assignment_3/dispatch/common.py` (FR-002 – FR-007,
   research R4):
   - `Direction` (`data-model.md Direction` values), `ElevatorStatesMismatchError` (`data-model.md
     ElevatorStatesMismatchError`), `Candidate` (`data-model.md Candidate.elevator`, `Candidate.index`,
