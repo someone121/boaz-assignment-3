@@ -276,7 +276,7 @@ with a golden file (quickstart §2, §3).
     way is not picked up on this pass, zero door times, no requests (end time 0), requests after the last call;
   - an idle car stays where it is;
   - `finished` becomes true only when every car is idle with doors closed.
-- [ ] T014 [P] [US1] Implement final metrics in `src/assignment_3/engine/metrics.py`: wait, ride and total per
+- [X] T014 [P] [US1] Implement final metrics in `src/assignment_3/engine/metrics.py`: wait, ride and total per
   delivered passenger, `TimeStats` (`math.fsum` average, max, nearest-rank `p95`, `None` with no data) and the
   `MetricsSummary` builder (dispatcher, seed, traffic profile, finished, end time, counts). This task touches only
   `metrics.py`; T015 wires it into the engine (FR-020, FR-021; research R10).
