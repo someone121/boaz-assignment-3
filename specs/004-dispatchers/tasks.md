@@ -142,7 +142,7 @@ FR-007, research R4, R5).
 **Independent Test**: call `configure` and `assign` directly with hand-built states from `tests/dispatch/builders.py`
 and compare with hand-worked answers; no engine is needed.
 
-- [ ] T005 [US1] (items 4, 5, 12) Replace 003's temporary FCFS with the final `FcfsDispatcher` in
+- [X] T005 [US1] (items 4, 5, 12) Replace 003's temporary FCFS with the final `FcfsDispatcher` in
   `src/assignment_3/dispatch/fcfs.py` (FR-008, research R3 step 1). Same class name and import path; remove the
   TEMPORARY marker; use `common.py` for state lookup, candidates and `pick_min`; add `observe` (checks only, FCFS keeps
   no passengers) and `last_decision()` (scores = free times). Instance state: `data-model.md Dispatcher instance

@@ -37,7 +37,7 @@ Soak inputs file   ──► InputsHeader + contract messages without Response
 |---|---|---|
 | `request_id` | `str` | the request decided |
 | `chosen` | `str` | the elevator id answered |
-| `scores` | `tuple[tuple[str, float], ...]` | `(elevator_id, score)` of the deciding step, in config order. FCFS: free time; SCAN: `float(abs(floor − src))` of the deciding group; CostInsertion: cost |
+| `scores` | `tuple[tuple[str, float], ...]` | `(elevator_id, score)` of the deciding step, in config order, for the candidate pool only (eligible elevators with room, or all eligible ones if all are full). FCFS: free time; SCAN: `float(abs(floor − src))` of the deciding group; CostInsertion: cost |
 | `best` | `float` | the smallest score |
 | `second` | `float \| None` | the second smallest score (`None` with one candidate); equal to `best` on an exact tie |
 | `relative_gap` | `float \| None` | `(second − best) / max(abs(best), abs(second))`, `0.0` when both are `0.0`, `None` with one candidate |
