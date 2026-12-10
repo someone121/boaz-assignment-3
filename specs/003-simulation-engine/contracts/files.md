@@ -22,8 +22,9 @@ Checked before anything is simulated. Every problem is reported at once, with it
 | Header exactly `request_id,time_s,src,dst` | `line 1: header must be request_id,time_s,src,dst` |
 | 4 fields per row | `line 7: expected 4 fields, found 3` |
 | `request_id` not empty | `line 7: request_id is empty` |
-| `time_s` finite decimal ≥ 0 | `line 9 (R8): time_s 'abc' is not a number` |
-| `src`, `dst` integers, no decimal point | `line 9 (R8): src '7.0' is not an integer` |
+| `request_id` without leading/trailing spaces or control characters | `line 7 ( R1): request_id has leading or trailing spaces` |
+| `time_s` finite decimal ≥ 0 (ASCII digits, optional `-`, no `+`, no exponent) | `line 9 (R8): time_s 'abc' is not a number` |
+| `src`, `dst` integers, no decimal point (ASCII digits, optional `-`, at most 9 digits) | `line 9 (R8): src '7.0' is not an integer` |
 | Unique ids | `line 12 (R3): duplicate request_id, first on line 4` |
 | Sorted by `time_s`, then `request_id` (as text) | `line 15 (R14): out of order after line 14 (R13)` |
 | Reserved `M<digits>` ids | `line 5 (M2): ids of the form M<n> are reserved for manual requests` |
@@ -31,7 +32,10 @@ Checked before anything is simulated. Every problem is reported at once, with it
 | Rule 6 against the building | `line 8 (R7): src and dst are the same floor 4` |
 | Too heavy for every serving elevator | `line 8 (R7): passenger weight 160.00 kg exceeds every elevator serving 0→9` |
 
-A UTF-8 BOM is accepted on input. A blank last line is ignored.
+A UTF-8 BOM is accepted on input. A blank last line is ignored. Line numbers are physical lines (a quoted field
+may span lines). A file that is not UTF-8, or that the CSV reader cannot read, is reported as one problem
+(`file is not valid UTF-8 (byte 27)`, `line 2: cannot read the CSV: ...`). Long values are shortened to 20
+characters in messages.
 
 ## Output: `output.csv` (contract §12)
 

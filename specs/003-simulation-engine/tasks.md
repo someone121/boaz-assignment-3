@@ -204,7 +204,7 @@ with a golden file (quickstart §2, §3).
     The floor-jump check needs positions over time, so T019 adds it from snapshots. Until then, FR-005 is covered at
     the car level by T008. Its own tests are in `tests/engine/test_invariants.py`: each invariant is reported when
     broken on hand-made bad data.
-- [ ] T010 [P] [US1] Implement the internal lenient parser `parse_request_rows(path)` and the public
+- [X] T010 [P] [US1] Implement the internal lenient parser `parse_request_rows(path)` and the public
   `read_requests(path)` in `src/assignment_3/engine/requests_io.py` (research R8). The parser returns the
   well-formed requests with their line numbers plus every row problem. `read_requests` raises one
   `RequestFileError` if there is any problem. Together they apply every row check of the
