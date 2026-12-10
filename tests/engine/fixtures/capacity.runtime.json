@@ -1,0 +1,13 @@
+{
+  "passenger_weight_kg": {
+    "mean": 75,
+    "std": 0,
+    "min": 40,
+    "max": 150
+  },
+  "dispatcher": {
+    "name": "FCFS",
+    "alpha": 1.0,
+    "fallback": "FCFS"
+  }
+}

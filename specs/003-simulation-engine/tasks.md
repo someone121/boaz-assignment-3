@@ -328,7 +328,7 @@ attempt moves from `output.csv` to `failed_requests.csv`.
 **Independent Test**: a one-person elevator with two passengers at the same floor gives the re-request chain in both
 files (quickstart §5).
 
-- [ ] T017 [P] [US2] Create the capacity test data in `tests/engine/fixtures/`:
+- [X] T017 [P] [US2] Create the capacity test data in `tests/engine/fixtures/`:
   - `one_person.config.json` (`max_persons=1`);
   - `light_car.config.json` (room for persons but a low `max_weight_kg`);
   - a runtime file with `passenger_weight_kg.std = 0`, so every weight equals the mean and the hand calculation is
