@@ -133,13 +133,14 @@ start feature 005.
   - ties go to configuration order even when the ids sort the other way (`"E10"` listed before `"E2"`);
   - a second `configure` with a different building replaces the internal model;
   - the response's `request_id` echoes the request.
-- [ ] T006 Implement the registry in `src/assignment_3/dispatch/registry.py`: `available_dispatchers`,
+- [X] T006 Implement the registry in `src/assignment_3/dispatch/registry.py`: `available_dispatchers`,
   `create_dispatcher`, `UnknownDispatcherError`. Export every [dispatch-api.md](contracts/dispatch-api.md) name from
   `src/assignment_3/dispatch/__init__.py` (FR-024).
 
   Tests first, in `tests/dispatch/test_registry.py`:
   - `available_dispatchers() == (DispatcherName.FCFS,)`;
   - `create_dispatcher` returns a new, unconfigured `FcfsDispatcher` on each call;
+  - `create_dispatcher(params, esp32=...)` is accepted and FCFS ignores it; `esp32` is keyword-only;
   - `SCAN`, `CostInsertion` and `Remote` each raise `UnknownDispatcherError` with `name` and `available` set, and the
     message `dispatcher 'SCAN' is not available yet; available: FCFS`.
 - [ ] T007 [P] Implement the collective-sweep planner `plan_route` and the departure-direction rule in

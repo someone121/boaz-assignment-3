@@ -152,9 +152,9 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
   - `Dispatcher` is a `typing.Protocol` (runtime-checkable) with `configure(config: SimulationConfig) -> None` and
     `assign(request: Request, elevator_states: Sequence[ElevatorState]) -> Response`.
   - Calling `assign` before `configure` raises `DispatcherNotConfiguredError` (constitution IV).
-  - `create_dispatcher(params: DispatcherParams) -> Dispatcher` builds one by `DispatcherName`. A name with no
-    implementation yet (SCAN, CostInsertion, Remote) raises `UnknownDispatcherError`, which lists the available
-    names (FR-024).
+  - `create_dispatcher(params: DispatcherParams, *, esp32: Esp32Params | None = None) -> Dispatcher` builds one by
+    `DispatcherName`; `esp32` is used only by Remote (feature 004). A name with no implementation yet (SCAN,
+    CostInsertion, Remote) raises `UnknownDispatcherError`, which lists the available names (FR-024).
   - **FCFS** (temporary, clarify Q2):
     - Its internal model is only the `SimulationConfig` it was configured with and the states it receives
       (constitution IV).

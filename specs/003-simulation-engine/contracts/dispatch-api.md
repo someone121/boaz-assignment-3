@@ -45,10 +45,14 @@ class UnknownDispatcherError(ValueError):
     # str(error) == "dispatcher 'SCAN' is not available yet; available: FCFS"
 
 def available_dispatchers() -> tuple[DispatcherName, ...]: ...      # feature 003: (DispatcherName.FCFS,)
-def create_dispatcher(params: DispatcherParams) -> Dispatcher: ...   # a new, unconfigured instance
+def create_dispatcher(
+    params: DispatcherParams, *, esp32: Esp32Params | None = None
+) -> Dispatcher: ...                                                # a new, unconfigured instance
 ```
 
-`create_dispatcher` is called by `load_engine` and the command line with `runtime.dispatcher`. Feature 004 adds its
+`create_dispatcher` is called by `load_engine` and the command line with
+`create_dispatcher(runtime.dispatcher, esp32=runtime.esp32)`. `esp32` is keyword-only and optional; it is used only
+by the Remote dispatcher (feature 004), and every other dispatcher ignores it. Feature 004 adds its
 classes to the same registry; `params.alpha` and `params.fallback` are passed to dispatchers that use them.
 
 ## Temporary FCFS
