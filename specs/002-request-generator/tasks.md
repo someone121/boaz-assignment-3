@@ -76,7 +76,8 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
   (research R10; contracts/generator-api.md command table; FR-015, FR-016). Tests first in
   `tests/generator/test_cli.py`: `main([...])` writes the file and prints `wrote <n> requests (<profile>) to <path>`
   (exit 0); no `--runtime` uses the defaults (`up_peak`); two runs give byte-identical files; missing/invalid config
-  or runtime → exit 1 with `error:` lines and no file; generation error → exit 1, an existing output file unchanged;
+  or runtime → exit 1 with `error:` lines and no file; generation error → exit 1, an existing output file unchanged; a write failure (output path is a folder, or a
+  monkeypatched replace) → exit 1; a tiny `rate × duration` writes the header only and reports `0 requests`;
   missing `--config` → exit 2; one subprocess run of `python -m assignment_3.generator` (exit 0).
 
 **Checkpoint**: MVP — real `requests.csv` files for feature 004.
@@ -92,7 +93,9 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 - [ ] T006 [US2] Statistical and fallback tests in `tests/generator/test_profiles.py` (fixed seeds, deterministic),
   fixing `generate.py` / `trips.py` if any fail: for `up_peak`, `down_peak`, `lunch` on the example building with
   `duration` chosen for ≥ 2000 requests, each kind's share within 3 points of the table (SC-003); `inter_floor`
-  covers every servable pair of a small fixture and no pair exceeds twice its uniform share; `up_peak` on the
+  covers every servable pair of a fixture with at most 30 servable pairs (e.g. a new
+  `tests/generator/fixtures/small_inter.config.json`, floors 0–5, one car) and no pair exceeds twice its uniform
+  share in ≥ 2000 requests (spec US2 scenario 4); `up_peak` on the
   lobby-unserved fixture never uses the lobby and still produces only servable pairs (renormalized kinds, R6);
   the no-metadata fixture uses floor 1 as the lobby and `zero_floor` uses 0 (FR-007).
 

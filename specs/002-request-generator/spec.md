@@ -67,8 +67,9 @@ trips from the lobby, to the lobby, and between other floors.
    within 3 percentage points of 85%.
 3. **Given** profile `lunch`, **When** the same is done, **Then** trips from the lobby and trips to the lobby are
    each within 3 percentage points of 45%.
-4. **Given** profile `inter_floor`, **When** the same is done, **Then** every servable (src, dst) pair can appear and
-   no pair's share is more than twice its uniform share (uniform choice over servable pairs).
+4. **Given** profile `inter_floor` and a building with at most 30 servable (src, dst) pairs, **When** a file of at
+   least 2000 requests is generated, **Then** every servable pair appears and no pair's share is more than twice
+   its uniform share (uniform choice over servable pairs).
 
 ---
 
@@ -223,6 +224,8 @@ still produces usable files, so this is after the format and the patterns.
 - "Uniform over servable pairs" means every `(src, dst)` pair of the chosen kind that at least one elevator serves
   has the same chance; pairs served by more elevators are not favored.
 - The default output folder `data/` matches the simulator's default; the generator does not run the simulator.
+- Rates above 100 requests/s cannot be written as strictly increasing two-decimal times; FR-005 then spaces calls
+  0.01 s apart, so the effective rate is at most 100/s. Real elevator loads are far below this (default 0.2/s).
 - Two decimal places are enough: at the default rate two calls fall within the same hundredth of a second about
   once per 500 calls, and FR-005 keeps them strictly ordered.
 - Per-passenger weight and boarding time stay keyed on the request id in the simulator (constitution II); the
