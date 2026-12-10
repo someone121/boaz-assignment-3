@@ -276,7 +276,7 @@ including the designed alpha 0 vs alpha 1 scenario.
   - `create_dispatcher(DispatcherParams(CostInsertion, alpha=0.25, ...)).alpha == 0.25`;
   - US2 scenario 7: a runtime config without `alpha`, loaded through feature 001's runtime loader, gives the
     default from `config/runtime_config.default.json` (1.0) — no default in the dispatch code.
-- [ ] T013 [P] [US2] (items 5, 12) Add the estimator-vs-engine cross-check in `tests/dispatch/test_sweep_vs_engine.py`
+- [X] T013 [P] [US2] (items 5, 12) Add the estimator-vs-engine cross-check in `tests/dispatch/test_sweep_vs_engine.py`
   (SC-004, research R2): at least 10 scenarios with stopped or idle cars, each built once and fed to both
   `sweep.estimate_plan` and `assignment_3.engine.route.plan_route` (imported in the test only); the estimator's stop
   floors equal the engine's planned queue. Skip the module with a clear reason if `assignment_3.engine.route` cannot
