@@ -23,7 +23,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-- [ ] T001 Create the package skeleton and test folder: `src/assignment_3/generator/__init__.py` (module docstring
+- [X] T001 Create the package skeleton and test folder: `src/assignment_3/generator/__init__.py` (module docstring
   citing item 7 and the layer rule; empty `__all__` for now), `tests/generator/fixtures/` with small hand-made
   configs: `lobby_unserved.config.json` (no elevator stops at the metadata lobby), `no_metadata.config.json` (floors
   1–6, no metadata, so the lobby falls back to the lowest floor), `zero_floor.config.json` (floors -1–5, no metadata,

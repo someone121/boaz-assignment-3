@@ -30,7 +30,7 @@ testpaths = ["tests"]
 addopts = "--import-mode=importlib"
 
 [tool.coverage.run]
-source = ["assignment_3.model"]
+source = ["assignment_3.model", "assignment_3.generator"]
 branch = true
 
 [tool.ruff]
