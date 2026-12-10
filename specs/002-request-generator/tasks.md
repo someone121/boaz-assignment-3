@@ -46,7 +46,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
   served only by E1, none with `src = dst`); every listed pair cross-checked against `Building.eligible_elevators`
   and every servable pair present; lists sorted; the lobby-unserved and no-pairs fixtures; each profile's shares sum
   to 1 and keep the order `FROM_LOBBY, TO_LOBBY, BETWEEN`.
-- [ ] T003 [P] Implement `src/assignment_3/generator/csv_io.py`: `requests_csv_text` and `write_requests_csv`
+- [X] T003 [P] Implement `src/assignment_3/generator/csv_io.py`: `requests_csv_text` and `write_requests_csv`
   (research R9; contracts/generator-api.md). Tests first in `tests/generator/test_csv_io.py`: exact bytes for a
   2-row example (header, `3.10`, negative floor, LF, final newline, no BOM); header-only for no requests; missing
   parent folders created; an existing file replaced; a failure during the write (monkeypatched `os.replace` or

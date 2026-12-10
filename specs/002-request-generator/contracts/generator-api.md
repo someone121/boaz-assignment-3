@@ -30,7 +30,7 @@ PROFILE_SHARES: Final[Mapping[TrafficProfile, tuple[tuple[TripKind, float], ...]
 
 The metadata's `lobby_floor` if given; else `0` if it is a building floor; else the lowest building floor.
 
-### `@dataclass(frozen=True) class TripTable`
+### `@dataclass(frozen=True, eq=False) class TripTable`
 
 ```python
 lobby: int
@@ -62,13 +62,15 @@ Raises `RequestGenerationError` when `traffic.arrival_rate_per_s * traffic.durat
 ### `def requests_csv_text(requests: Sequence[Request]) -> str`
 
 The full file text: header `request_id,time_s,src,dst`, one row per request in the given order,
-`time_s` as `f"{time_s:.2f}"`, `\n` line endings, final newline. Does not sort or validate.
+`time_s` as `f"{time_s:.2f}"`, `\n` line endings, final newline. Does not sort. Raises `ValueError` for a row
+that cannot be written plainly: an empty `request_id` or one with a comma, quote or line break, or a negative or
+non-finite `time_s` (the contract allows any non-empty `request_id`).
 
 ### `def write_requests_csv(path: Path | str, requests: Sequence[Request]) -> Path`
 
 Creates missing parent folders, writes `requests_csv_text(requests)` as UTF-8 (no BOM) atomically (temporary file
-in the same folder + replace), returns the path written. On failure raises `OSError`; no partial file is left and an
-existing file is unchanged.
+in the same folder + replace), returns the path written. Raises `ValueError` (from the text, before anything is
+created) or `OSError`; no partial file is left and an existing file is unchanged.
 
 ## Command line
 
