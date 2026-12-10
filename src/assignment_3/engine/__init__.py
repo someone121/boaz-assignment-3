@@ -1,4 +1,4 @@
-"""Simulation engine (feature 003): the GUI-facing interface and, later, the engine itself.
+"""Simulation engine (feature 003): the GUI-facing interface and the engine.
 
 Import from here only; every other module of this package is internal. The shared interface
 with the GUI (feature 005) is documented in
@@ -26,6 +26,7 @@ from assignment_3.engine.api import (
     TimeStats,
     WaitingView,
 )
+from assignment_3.engine.engine import SimulationEngine, load_engine
 
 __all__ = [
     "Direction",
@@ -44,7 +45,9 @@ __all__ = [
     "RequestRejectedError",
     "RiderView",
     "RowProblem",
+    "SimulationEngine",
     "Snapshot",
     "TimeStats",
     "WaitingView",
+    "load_engine",
 ]

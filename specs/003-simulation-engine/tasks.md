@@ -219,7 +219,7 @@ with a golden file (quickstart §2, §3).
   - a valid file gives `Request`s in file order;
   - `parse_request_rows` on a file with bad and good rows returns the good rows with their line numbers and the
     problems of the bad ones.
-- [ ] T011 [US1] Implement loading in `src/assignment_3/engine/engine.py`: `SimulationEngine.__init__`, `load_engine`
+- [X] T011 [US1] Implement loading in `src/assignment_3/engine/engine.py`: `SimulationEngine.__init__`, `load_engine`
   and the `config` property. Before anything is simulated, they check every request against the building (rule 6
   through `request_violations`) and reject passengers too heavy for every serving elevator. They create
   `SimulationRandom(config.seed)` once, build the cars at `initial_floor` with doors closed, and call

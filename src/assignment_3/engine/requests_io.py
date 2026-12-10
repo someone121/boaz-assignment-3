@@ -11,6 +11,7 @@ import csv
 import io
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -190,6 +191,35 @@ def parse_request_rows(
     _check_re_request_clashes(state)
     problems = sorted(state.problems, key=lambda problem: problem.line)  # stable within a line
     return tuple(state.rows), tuple(problems)
+
+
+def request_sequence_problems(requests: Sequence[Request]) -> tuple[RowProblem, ...]:
+    """Apply the id, time and order checks of ``parse_request_rows`` to requests built in code.
+
+    Each request gets the line it would have in ``requests.csv`` (index + 2, after the header),
+    so the messages read the same as for a file.
+
+    Args:
+        requests: The requests, in run order.
+
+    Returns:
+        Every problem found, sorted by line; empty when the sequence is valid.
+    """
+    state = _Parse()
+    for line, request in enumerate(requests, start=2):
+        id_problem = _id_problem(request.request_id)
+        if id_problem is not None:
+            state.problem(line, request.request_id or None, id_problem)
+            continue
+        _register_id(state, line, request.request_id)
+        if not math.isfinite(request.time_s):
+            state.problem(line, request.request_id, f"time_s {request.time_s} is not a number")
+        elif request.time_s < 0:
+            state.problem(line, request.request_id, f"time_s {request.time_s} is negative")
+        else:
+            _check_order(state, line, request)
+    _check_re_request_clashes(state)
+    return tuple(sorted(state.problems, key=lambda problem: problem.line))
 
 
 def read_requests(path: Path) -> tuple[Request, ...]:
