@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "runtime_config.schema.json",
+  "title": "Elevators or Not to Be - runtime configuration (project-owned, NOT part of the class contract)",
+  "description": "Fully resolved runtime parameters. User files may omit keys; omitted keys are filled from config/runtime_config.default.json before this schema is applied. Cross-field rules checked in code: passenger_weight_kg.min <= mean <= max.",
+  "type": "object",
+  "properties": {
+    "traffic": {
+      "type": "object",
+      "properties": {
+        "profile": { "enum": ["up_peak", "down_peak", "lunch", "inter_floor"] },
+        "arrival_rate_per_s": { "type": "number", "exclusiveMinimum": 0 },
+        "duration_s": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["profile", "arrival_rate_per_s", "duration_s"],
+      "additionalProperties": false
+    },
+    "passenger_weight_kg": {
+      "type": "object",
+      "properties": {
+        "mean": { "type": "number", "exclusiveMinimum": 0 },
+        "std": { "type": "number", "minimum": 0 },
+        "min": { "type": "number", "exclusiveMinimum": 0 },
+        "max": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["mean", "std", "min", "max"],
+      "additionalProperties": false
+    },
+    "dispatcher": {
+      "type": "object",
+      "properties": {
+        "name": { "enum": ["FCFS", "SCAN", "CostInsertion", "Remote"] },
+        "alpha": { "type": "number", "minimum": 0 },
+        "fallback": { "enum": ["FCFS", "SCAN", "CostInsertion"] }
+      },
+      "required": ["name", "alpha", "fallback"],
+      "additionalProperties": false
+    },
+    "esp32": {
+      "type": "object",
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "timeout_ms": { "type": "integer", "exclusiveMinimum": 0 }
+      },
+      "required": ["host", "port", "timeout_ms"],
+      "additionalProperties": false
+    },
+    "gui": {
+      "type": "object",
+      "properties": {
+        "speed_factor": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "required": ["speed_factor"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["traffic", "passenger_weight_kg", "dispatcher", "esp32", "gui"],
+  "additionalProperties": false
+}
