@@ -1,9 +1,10 @@
 """Cross-check of the dispatch stop estimator against the engine route planner (T013, SC-004).
 
 Each scenario is plain data (stopped or idle car) fed to both ``estimate_plan`` and
-``plan_route``; the estimator's stop floors must equal the engine's planned queue. Seq order
-is the engine's call order (assignment order). The engine is imported only here, so the
-dispatch package itself stays free of engine imports (see test_layering).
+``plan_route``; the estimator's stop floors must equal the engine's planned queue. Riders are
+given in boarding order to both; waiting passengers in seq order, the engine's call order.
+The engine is imported only here, so the dispatch package itself stays free of engine imports
+(see test_layering).
 """
 
 from dataclasses import dataclass
@@ -50,14 +51,14 @@ def _estimator_stops(scenario: Scenario) -> tuple[int, ...]:
         scenario.floor,
         Direction(scenario.direction),
         0.0,
-        sorted(scenario.riders),
+        scenario.riders,
         sorted(scenario.waiting),
     )
     return tuple(stop.floor for stop in plan.stops)
 
 
 def _engine_stops(scenario: Scenario) -> tuple[int, ...]:
-    riders = [dst for _, dst in sorted(scenario.riders)]
+    riders = [dst for _, dst in scenario.riders]  # boarding order, as given
     calls = [route.Call(src, dst) for _, src, dst in sorted(scenario.waiting)]
     return route.plan_route(
         float(scenario.floor), engine_api.Direction(scenario.direction), riders, calls
@@ -91,6 +92,18 @@ AGREEING = [
         riders=((0, 5), (1, 5)),
         waiting=((2, 5, 9), (3, 2, 5)),
     ),
+    # Idle ties (both stops 4 floors away): riders first, then waiting, each in seq order.
+    Scenario("idle tie rider beats waiting", 5, "none", riders=((1, 9),), waiting=((0, 1, 0),)),
+    Scenario("idle tie between riders", 5, "none", riders=((0, 1), (1, 9))),
+    Scenario("idle tie riders in boarding order", 5, "none", riders=((1, 9), (0, 1))),
+    Scenario("idle tie between waiting", 5, "none", waiting=((0, 9, 10), (1, 1, 0))),
+    Scenario(
+        "idle tie later rider beats earlier waiting",
+        5,
+        "none",
+        riders=((2, 1),),
+        waiting=((0, 9, 10), (1, 1, 0)),
+    ),
 ]
 
 
@@ -105,26 +118,3 @@ def test_estimator_stops_equal_engine_queue(scenario: Scenario) -> None:
     expected = _engine_stops(scenario)
     assert expected  # a scenario with no stops would prove nothing
     assert _estimator_stops(scenario) == expected
-
-
-#: Idle at 5; waiting seq 0 at floor 1 (going to 0) and rider seq 1 for floor 9 are both 4 away.
-IDLE_TIE = Scenario("idle tie", 5, "none", riders=((1, 9),), waiting=((0, 1, 0),))
-
-
-def test_idle_tie_each_side_as_known() -> None:
-    """Pin both sides of the known difference, so neither can drift behind the xfail below."""
-    assert _estimator_stops(IDLE_TIE) == (1, 0, 9)  # lowest seq first (spec FR-012)
-    assert _engine_stops(IDLE_TIE) == (9, 1, 0)  # engine: riders first
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known difference: idle tie-break by lowest seq (spec FR-012) vs engine riders-first; "
-        "reported to the user, Track A decision"
-    ),
-)
-def test_idle_tie_between_waiting_and_rider_follows_lowest_seq() -> None:
-    """The engine should also serve the passenger assigned first (FR-012)."""
-    assert _estimator_stops(IDLE_TIE) == _engine_stops(IDLE_TIE)

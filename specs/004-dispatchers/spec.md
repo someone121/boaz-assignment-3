@@ -224,7 +224,7 @@ It uses the ESP32's `Response` as the answer. If the device is slow, disconnecte
 - **FR-012**: The stop order of the plan MUST follow the same collective-sweep rule as the engine (003 FR-006 and its research R5):
   - keep the current direction while any stop lies ahead in it, then reverse;
   - a waiting passenger is picked up only when the car leaves their floor in their direction, or is idle there;
-  - an idle car starts toward its nearest stop. On a tie it takes the stop of the passenger assigned first. If it is idle at a floor where passengers wait, it takes the direction of the first of them in assignment order.
+  - an idle car starts toward its nearest stop. On a tie, as in the engine's route planner, a rider's destination wins over a waiting passenger's source; among riders the one who boarded first wins, among waiting passengers the one assigned first. The contract does not report boarding order, so CostInsertion passes its riders in assignment order; its estimate can differ from the engine only in an exact idle tie between two riders who boarded in another order. If it is idle at a floor where passengers wait, it takes the direction of the first of them in assignment order.
 - **FR-013**: The times of the plan MUST use the shared `travel_time` helper between consecutive stops, from rest to rest. Pickups and drop-offs at a stop happen at its door-open time: arrival + `door_open_s`.
 - **FR-014**: The car leaves a stop after its dwell plus `door_close_s`. The dwell is the elevator's `boarding_time_s.mean` times the number of passengers who alight or board there in the plan. Times MUST be accumulated in plan order.
 - **FR-015**: For each candidate elevator:

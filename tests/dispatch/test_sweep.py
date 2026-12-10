@@ -168,26 +168,46 @@ def test_idle_start_goes_to_nearest_stop_first() -> None:
     ("riders", "expected"),
     [([(0, 9), (1, 1)], [9, 1]), ([(0, 1), (1, 9)], [1, 9])],
 )
-def test_idle_tie_goes_to_lowest_seq(riders: list[tuple[int, int]], expected: list[int]) -> None:
-    # At 5 both 9 and 1 are 4 floors away; the lower seq decides the direction.
+def test_idle_tie_between_riders_goes_to_lowest_seq(
+    riders: list[tuple[int, int]], expected: list[int]
+) -> None:
+    # At 5 both 9 and 1 are 4 floors away; the lower-seq rider decides the direction.
     plan = estimate_plan(_elevator(), 5, NONE, 0.0, riders, [])
     assert _floors(plan) == expected
     _check_invariants(plan, riders, [])
 
 
-def test_idle_tie_between_waiting_and_rider_uses_seq_not_kind() -> None:
+def test_idle_tie_between_riders_keeps_the_given_boarding_order() -> None:
+    # Riders are taken in the order given (boarding order, as the engine), not re-sorted by seq:
+    # seq 1 (for 9) boarded before seq 0 (for 1), so the tie goes up to 9 first.
+    riders = [(1, 9), (0, 1)]
+    plan = estimate_plan(_elevator(), 5, NONE, 0.0, riders, [])
+    assert _floors(plan) == [9, 1]
+    assert plan.dropoff_s[0][0] == 0  # drop-offs are still listed by seq
+    _check_invariants(plan, riders, [])
+
+
+def test_idle_tie_between_waiting_passengers_goes_to_lowest_seq() -> None:
+    # At 5 waiting seq 0 at 9 (going to 10) and seq 1 at 1 (going to 0) are both 4 away.
+    waiting = [(0, 9, 10), (1, 1, 0)]
+    plan = estimate_plan(_elevator(), 5, NONE, 0.0, [], waiting)
+    assert _floors(plan) == [9, 10, 1, 0]
+    _check_invariants(plan, [], waiting)
+
+
+def test_idle_tie_between_waiting_and_rider_goes_to_the_rider() -> None:
     # At 5 idle: waiting seq 0 at floor 1 (d=4, going down) ties with rider seq 1 for 9 (d=4).
-    # The lower seq (the waiting one) wins, so the car goes down first.
-    # Stop 1: arrive 4.0, open 5.0, 5.5, depart 6.5.
-    # Stop 0 (d=1): arrive 8.5, open 9.5, depart 11.0.
-    # Then up to 9 (d=9, 6.5): arrive 17.5, open 18.5, depart 20.0.
+    # Riders come before waiting passengers (as engine/route.py), so the car goes up first.
+    # Stop 9 (d=4, 4.0): arrive 4.0, open 5.0, 5.5, depart 6.5.
+    # Stop 1 (d=8, 6.0): arrive 12.5, open 13.5, 14.0, depart 15.0.
+    # Stop 0 (d=1, 2.0): arrive 17.0, open 18.0, 18.5, depart 19.5.
     riders, waiting = [(1, 9)], [(0, 1, 0)]
     plan = estimate_plan(_elevator(), 5, NONE, 0.0, riders, waiting)
-    assert _floors(plan) == [1, 0, 9]
+    assert _floors(plan) == [9, 1, 0]
     assert [(s.arrive_s, s.open_s, s.depart_s) for s in plan.stops] == [
         (4.0, 5.0, 6.5),
-        (8.5, 9.5, 11.0),
-        (17.5, 18.5, 20.0),
+        (12.5, 13.5, 15.0),
+        (17.0, 18.0, 19.5),
     ]
     _check_invariants(plan, riders, waiting)
 

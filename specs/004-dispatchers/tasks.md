@@ -221,8 +221,8 @@ including the designed alpha 0 vs alpha 1 scenario.
   - drop-offs ahead are served in sweep order; the car reverses only when nothing lies ahead;
   - a same-direction pickup ahead is a stop on this pass; an opposite-direction pickup is passed and is the turning
     point only when it is the farthest stop;
-  - idle start: nearest stop first; on a tie, the stop of the lowest seq; idle at a floor with waiting passengers →
-    direction of the first of them;
+  - idle start: nearest stop first; on a tie, riders (in the given boarding order) before waiting passengers (lowest
+    seq first); idle at a floor with waiting passengers → direction of the first of them;
   - a passenger whose `src` equals the start floor boards at the first stop with `travel_time(0)` = 0.0;
   - dwell = `mean × (alighting + boarding)` at each stop; times never decrease; each passenger dropped exactly once;
     no empty stop (the `data-model.md` StopPlan invariants);

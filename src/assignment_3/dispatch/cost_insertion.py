@@ -170,7 +170,11 @@ class PassengerBook:
 
 
 def _plan(candidate: Candidate, passengers: Sequence[RememberedPassenger]) -> StopPlan:
-    """Estimate the plan of one elevator for the given remembered passengers (FR-011)."""
+    """Estimate the plan of one elevator for the given remembered passengers (FR-011).
+
+    Riders are passed in seq order: the contract does not report boarding order, so assignment
+    order is the dispatcher's best estimate of it (spec FR-012).
+    """
     riders = [(p.seq, p.dst) for p in passengers if p.phase is Phase.RIDING]
     waiting = [(p.seq, p.src, p.dst) for p in passengers if p.phase is Phase.WAITING]
     state = candidate.state
