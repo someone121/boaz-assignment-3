@@ -361,7 +361,7 @@ folder and compare bytes.
     `near_ties`.
   - Add `parity/README.md`: what the two sets are, the format link, how to regenerate and re-capture, how the firmware
     replays them and reads near-ties, and a pointer to the C++ requirements in parity-vectors.md.
-- [ ] T017 [US3] (item 11) Add `tests/dispatch/test_parity_vectors.py` (SC-003, US3 scenarios 1–3):
+- [x] T017 [US3] (item 11) Add `tests/dispatch/test_parity_vectors.py` (SC-003, US3 scenarios 1–3):
   - replay every `parity/vectors/*.jsonl` and assert every answer matches, and that each recorded `ScoreGap` equals
     the replayed one (`best`, `second` and `near_tie`, exact float equality);
   - replay twice in one process and once with `subprocess.run([sys.executable, "-c", ...])` in a fresh interpreter,
