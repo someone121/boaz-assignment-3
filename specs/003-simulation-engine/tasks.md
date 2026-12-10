@@ -237,7 +237,7 @@ with a golden file (quickstart §2, §3).
   - `load_engine` with no runtime path uses the defaults, and with `dispatcher=None` creates the runtime's
     dispatcher;
   - an unknown dispatcher name raises `UnknownDispatcherError`.
-- [ ] T012 [US1] Implement the event loop and assignment in `src/assignment_3/engine/engine.py`.
+- [X] T012 [US1] Implement the event loop and assignment in `src/assignment_3/engine/engine.py`.
   - `advance(dt_s)` follows research R2 and the order at one instant of R2.1. It raises `ValueError` for `dt_s <= 0`,
     NaN or infinity, with nothing changed.
   - For each request: build the `ElevatorState` of every car in configuration order, call `assign`, check the

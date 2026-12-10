@@ -7,15 +7,23 @@ whatever the step sizes passed to ``advance``.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from assignment_3.dispatch import Dispatcher, create_dispatcher
-from assignment_3.engine.api import RequestFileError, RowProblem
-from assignment_3.engine.car import Car
+from assignment_3.engine.api import (
+    DispatcherAnswerError,
+    EngineFailedError,
+    RequestFileError,
+    RowProblem,
+)
+from assignment_3.engine.car import Car, CarState
+from assignment_3.engine.records import EventKind, EventLog, PassengerRun, PassengerStatus
 from assignment_3.engine.requests_io import parse_request_rows, request_sequence_problems
 from assignment_3.model import (
     Building,
+    Passenger,
     Request,
     RuntimeConfig,
     SimulationConfig,
@@ -26,7 +34,11 @@ from assignment_3.model import (
     parse_simulation_config,
     passenger_weight,
     request_violations,
+    response_violations,
 )
+
+# Phase ends at one instant are bounded in a valid run; this only stops a bug from hanging.
+_MAX_STEPS_PER_INSTANT = 100_000
 
 
 def _building_problems(
@@ -121,12 +133,152 @@ class SimulationEngine:
             Car(elevator, index) for index, elevator in enumerate(self._config.building.elevators)
         )
         self._manual_counter = 1
+        self._passengers: dict[str, PassengerRun] = {}
+        self._events = EventLog()
+        self._failed: DispatcherAnswerError | None = None
+        self._end_time_s: float | None = None
         self._dispatcher.configure(self._config)
+        self._update_finished(0.0)
 
     @property
     def config(self) -> SimulationConfig:
         """The configuration of the current run (read-only)."""
         return self._config
+
+    # --- time ---------------------------------------------------------------------------------
+
+    def advance(self, dt_s: float) -> None:
+        """Move simulated time forward by exactly ``dt_s``, handling every event on the way.
+
+        Events are processed at their exact times (R2), so the run does not depend on how time
+        is split into calls.
+
+        Args:
+            dt_s: The step in seconds, finite and > 0.
+
+        Raises:
+            ValueError: If ``dt_s`` is not finite and > 0; nothing changes.
+            EngineFailedError: If an earlier dispatcher answer was invalid.
+            DispatcherAnswerError: If the dispatcher answers invalidly now; the engine is then
+                failed at that instant.
+        """
+        if not (math.isfinite(dt_s) and dt_s > 0):
+            raise ValueError(f"dt_s must be finite and > 0, got {dt_s}")
+        self._check_not_failed()
+        self._advance_to(self._time_s + dt_s)
+
+    def _check_not_failed(self) -> None:
+        if self._failed is not None:
+            raise EngineFailedError()
+
+    def _advance_to(self, target: float) -> None:
+        """Process every event up to and including ``target``, then set the time to it."""
+        while (event_time := self._next_event_time()) is not None and event_time <= target:
+            self._time_s = event_time
+            self._process_instant(event_time)
+        self._time_s = max(self._time_s, target)  # a dt below float resolution moves nothing
+
+    def _next_event_time(self) -> float | None:
+        """The earliest pending event: a car's phase end or the next file request's call."""
+        times = [car.phase_end_s for car in self._cars if car.phase_end_s is not None]
+        if self._next_request < len(self._requests):
+            times.append(self._requests[self._next_request].time_s)
+        return min(times, default=None)
+
+    def _process_instant(self, t: float) -> None:
+        """Handle everything due at ``t`` in the order of R2.1, until nothing is left at ``t``.
+
+        One event at a time, always the most urgent first, so an event created at ``t`` (a zero
+        door time, a car re-planned by a call) is handled before anything of lower priority:
+
+        1. a car phase ending at ``t``, the first car in configuration order;
+        2. (T018) re-requests, in the order they were created;
+        3. the next file request due at ``t``, in file order.
+
+        Raises:
+            RuntimeError: If events at one instant never run out. This is a bug, not an input
+                error; the engine is then unusable and must be reset.
+        """
+        for _ in range(_MAX_STEPS_PER_INSTANT):
+            car = self._first_due_car(t)
+            if car is not None:
+                self._end_phase(car, t)
+            elif self._file_request_due(t):
+                request = self._requests[self._next_request]
+                self._call(self._new_passenger(request), t)
+                self._next_request += 1  # consumed only once it was assigned
+            else:
+                self._update_finished(t)
+                return
+        raise RuntimeError(f"events at t={t} never ran out")
+
+    def _first_due_car(self, t: float) -> Car | None:
+        """The first car, in configuration order, whose phase ends at or before ``t``."""
+        for car in self._cars:
+            if car.phase_end_s is not None and car.phase_end_s <= t:
+                return car
+        return None
+
+    def _file_request_due(self, t: float) -> bool:
+        """Whether the next file request's call time has come."""
+        return (
+            self._next_request < len(self._requests)
+            and self._requests[self._next_request].time_s <= t
+        )
+
+    def _end_phase(self, car: Car, t: float) -> None:
+        """End the car's current phase at ``t`` (T013 adds the stop: alighting and boarding)."""
+        car.finish_phase(t)
+
+    # --- requests -----------------------------------------------------------------------------
+
+    def _new_passenger(self, request: Request, *, manual: bool = False) -> PassengerRun:
+        """The run record of a new call, with its keyed weight."""
+        weight = passenger_weight(self._rng, request.request_id, self._runtime.passenger_weight_kg)
+        passenger = Passenger(request.request_id, request.time_s, request.src, request.dst, weight)
+        return PassengerRun(passenger, request.time_s, manual=manual)
+
+    def _call(self, run: PassengerRun, t: float) -> None:
+        """Assign the passenger's current call through the dispatcher at ``t`` (R2.1, R12).
+
+        Every car's ``ElevatorState`` is sent first, in configuration order (FR-009). The answer
+        is checked (rule 8); a valid one is recorded (ASSIGN), and the car re-plans.
+
+        Raises:
+            DispatcherAnswerError: If the answer is invalid; the passenger is not added and the
+                engine is failed.
+        """
+        request = run.to_request()
+        states = tuple(car.to_state(t) for car in self._cars)
+        response = self._dispatcher.assign(request, states)
+        building = self._config.building
+        violations = response_violations(response, request, building)
+        if violations:
+            self._failed = DispatcherAnswerError(request, response, violations)
+            raise self._failed
+        car = self._cars[building.index_of(response.elevator_id)]
+        run.elevator_id = response.elevator_id
+        self._passengers[run.original_request_id] = run
+        self._events.record(run, EventKind.ASSIGN, run.call_time_s, run.src)
+        car.add_waiting(run)
+        car.replan(t)
+
+    # --- end of the run -----------------------------------------------------------------------
+
+    def _is_finished(self) -> bool:
+        """No file request to come, nobody waiting or riding, every car idle (R14)."""
+        return (
+            self._next_request == len(self._requests)
+            and all(run.status is PassengerStatus.DELIVERED for run in self._passengers.values())
+            and all(car.state is CarState.IDLE for car in self._cars)
+        )
+
+    def _update_finished(self, t: float) -> None:
+        """Record ``t`` as the end time when the run has just become finished."""
+        if not self._is_finished():
+            self._end_time_s = None
+        elif self._end_time_s is None:
+            self._end_time_s = t
 
 
 def load_engine(
