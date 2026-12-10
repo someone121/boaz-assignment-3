@@ -16,13 +16,17 @@ from assignment_3.engine.api import (
     Direction,
     DispatcherAnswerError,
     EngineFailedError,
+    MetricsSummary,
+    OutputFiles,
     RequestFileError,
     RowProblem,
 )
 from assignment_3.engine.car import Car, CarState
+from assignment_3.engine.metrics import Journey, build_summary
 from assignment_3.engine.records import EventKind, EventLog, PassengerRun, PassengerStatus
 from assignment_3.engine.requests_io import parse_request_rows, request_sequence_problems
 from assignment_3.engine.route import Call
+from assignment_3.engine.writers import write_output_files
 from assignment_3.model import (
     Building,
     Passenger,
@@ -338,10 +342,14 @@ class SimulationEngine:
 
     # --- end of the run -----------------------------------------------------------------------
 
-    def run_to_completion(self) -> None:
-        """Advance until the run is finished; the current time is then the end time (R14).
+    def run_to_completion(self) -> MetricsSummary:
+        """Advance until the run is finished and return the final metrics (R14).
 
-        A finished run is left as it is.
+        The current time is then the end time. A finished run is left as it is, so calling this
+        again returns the same summary.
+
+        Returns:
+            The final metrics.
 
         Raises:
             EngineFailedError: If an earlier dispatcher answer was invalid.
@@ -353,6 +361,52 @@ class SimulationEngine:
             if event_time is None:
                 raise RuntimeError("the run cannot finish: nothing is pending")
             self._advance_to(event_time)
+        return self._summary()
+
+    def write_outputs(self, folder: Path | str) -> OutputFiles:
+        """Write ``output.csv``, ``failed_requests.csv`` and ``metrics.json`` into ``folder``.
+
+        Works at any time, also on a failed engine: the files hold everything so far, and a
+        waiting passenger has only an ASSIGN row. All three are replaced together, or none is.
+
+        Args:
+            folder: The output folder; created if missing.
+
+        Returns:
+            The paths of the three files.
+
+        Raises:
+            OutputWriteError: If a file cannot be written (no partial files are left).
+        """
+        return write_output_files(
+            Path(folder), self._events.rows(), self._events.failed, self._summary()
+        )
+
+    def _dispatcher_name(self) -> str:
+        """The dispatcher's own ``name`` when it has one, else the runtime's dispatcher name."""
+        name = getattr(self._dispatcher, "name", None)
+        return str(name) if name is not None else self._runtime.dispatcher.name.value
+
+    def _summary(self) -> MetricsSummary:
+        """The metrics of the run so far (the end time is the current time if unfinished)."""
+        finished = self._is_finished()
+        end_time_s = self._end_time_s if finished and self._end_time_s is not None else self._time_s
+        journeys = [
+            Journey(run.original_time_s, run.pickup_s, run.dropoff_s)
+            for run in self._passengers.values()
+            if run.pickup_s is not None and run.dropoff_s is not None
+        ]
+        return build_summary(
+            dispatcher=self._dispatcher_name(),
+            seed=self._config.seed,
+            traffic_profile=self._runtime.traffic.profile.value,
+            finished=finished,
+            end_time_s=end_time_s,
+            requests=len(self._requests),
+            manual_requests=self._manual_counter - 1,  # counts M1..Mn (T020)
+            failed_attempts=len(self._events.failed),
+            journeys=journeys,
+        )
 
     def _is_finished(self) -> bool:
         """No file request to come, nobody waiting or riding, every car idle (R14)."""

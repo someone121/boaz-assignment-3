@@ -287,7 +287,7 @@ with a golden file (quickstart §2, §3).
   - an empty run gives all `None`;
   - wait and total are measured from the original call time;
   - the counts.
-- [ ] T015 [US1] Implement the writers in `src/assignment_3/engine/writers.py` and `SimulationEngine.write_outputs`,
+- [X] T015 [US1] Implement the writers in `src/assignment_3/engine/writers.py` and `SimulationEngine.write_outputs`,
   and make `run_to_completion()` return the T014 `MetricsSummary`. Depends on T013 and T014. Follow
   [files.md](contracts/files.md) and research R9:
   - `output.csv` rows grouped per request, sorted by exact ASSIGN time then id, times as `%.2f`;

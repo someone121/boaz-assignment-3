@@ -1,7 +1,7 @@
 """T013: stops, boarding and the end of the run (FR-003–FR-007, FR-017; R4, R5, R14; SC-003).
 
-Every run here is checked with the post-run invariant checker. Until the writers exist (T015),
-the rows are written with a small local helper in the output.csv format of files.md.
+Every run here is checked with the post-run invariant checker. The files are the engine's own
+``write_outputs`` (T015).
 """
 
 from __future__ import annotations
@@ -38,17 +38,8 @@ def _engine(config, *requests: Request) -> SimulationEngine:  # type: ignore[no-
 
 
 def _write_rows(engine: SimulationEngine, folder: Path) -> tuple[Path, Path]:
-    output, failed = folder / "output.csv", folder / "failed_requests.csv"
-    lines = [OUTPUT_HEADER] + [
-        f"{r.request_id},{r.time_s:.2f},{r.src},{r.dst},{r.elevator_id},{r.event},{r.floor}"
-        for r in engine._events.rows()
-    ]
-    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    failed.write_text(
-        "request_id,time_s,src,dst,elevator_id,fail_time_s,reason,new_request_id\n",
-        encoding="utf-8",
-    )
-    return output, failed
+    files = engine.write_outputs(folder)
+    return files.output_csv, files.failed_requests_csv
 
 
 def _check(engine: SimulationEngine, folder: Path) -> None:
@@ -79,7 +70,8 @@ def test_golden_outputs_match(config: str, requests: str, tmp_path: Path) -> Non
     engine = load_engine(
         FIXTURES / f"{config}.config.json", FIXTURES / f"{requests}.csv", FCFS_RUNTIME
     )
-    assert engine.run_to_completion() is None
+    summary = engine.run_to_completion()
+    assert summary.finished and summary.delivered == len(engine._requests)
     output, _ = _write_rows(engine, tmp_path)
     with (GOLDEN / f"{config}.{requests}.output.csv").open(encoding="utf-8", newline="") as f:
         expected = list(csv.DictReader(f))
