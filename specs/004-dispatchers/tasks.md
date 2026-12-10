@@ -192,9 +192,10 @@ and compare with hand-worked answers; no engine is needed.
   **User decision (2026-12-10)**: edit only the failing assertions, in a commit of their own, and flag each edit as a
   Track A change for partner approval in the PR. Its exact `__all__` check was already relaxed this way (to "contains
   003's names") when T014's re-exports were added.
-- [ ] T008 [US1] (items 4, 5) Add the rule-8 sweep for the baselines in `tests/dispatch/test_rule8_all_pairs.py`
+- [X] T008 [US1] (items 4, 5) Add the rule-8 sweep for the baselines in `tests/dispatch/test_rule8_all_pairs.py`
   (SC-001, research R11): parametrize over every ordered floor pair `src ≠ dst` of `contracts/example.config.json`
-  that at least one elevator serves × `FCFS`, `SCAN` × three state variations (all idle, some moving, all full); every
+  that at least one elevator serves × `FCFS`, `SCAN` × three state variations (all idle, some moving, all full; the review added "crossing" and
+  "half_full"); every
   answer satisfies `response_violations(...) == []`. Test-only task (no production code).
 
 **Checkpoint**: FCFS and SCAN are final, selectable by name, and rule 8 holds for every pair. MVP done.
