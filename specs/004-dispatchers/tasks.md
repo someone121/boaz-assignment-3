@@ -241,7 +241,7 @@ including the designed alpha 0 vs alpha 1 scenario.
   - persons cap: 3 riders remembered, `persons == 1` → the two earliest seqs are dropped; `persons` missing → no cap;
   - passengers on other elevators are untouched by a state of elevator E;
   - iteration is in seq order; request ids are never parsed (`"R17-2"` is just a new passenger).
-- [ ] T011 [US2] (items 5, 12) Implement `CostInsertionDispatcher` in `src/assignment_3/dispatch/cost_insertion.py`
+- [X] T011 [US2] (items 5, 12) Implement `CostInsertionDispatcher` in `src/assignment_3/dispatch/cost_insertion.py`
   (FR-010 – FR-017, research R3 steps 4–5). Instance state: `data-model.md Dispatcher instance state`
   (`CostInsertionDispatcher.config`, `CostInsertionDispatcher.alpha`, `CostInsertionDispatcher.book`,
   `CostInsertionDispatcher.next_seq`, `CostInsertionDispatcher.last`).
