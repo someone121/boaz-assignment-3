@@ -173,7 +173,7 @@ and compare with hand-worked answers; no engine is needed.
   - a down-moving elevator with `src < floor` counts; with `src > floor` it does not;
   - full elevators are skipped while another has room; all full → rule applied to all eligible;
   - before-`configure`, bad-states, `observe` and `last_decision()` checks as in T005.
-- [ ] T007 [US1] (items 3, 4) Extend the registry in `src/assignment_3/dispatch/registry.py` (FR-018, FR-019,
+- [X] T007 [US1] (items 3, 4) Extend the registry in `src/assignment_3/dispatch/registry.py` (FR-018, FR-019,
   research R10): register `SCAN`; add the keyword `create_dispatcher(params, *, esp32: Esp32Params | None = None)` and
   `Esp32SettingsMissingError(ValueError)` with the R10 message. Until US4, `Remote` with `esp32` given still raises
   `UnknownDispatcherError`. Re-export `Direction`, `ElevatorStatesMismatchError`, `Decision`, `NEAR_TIE_REL`,
