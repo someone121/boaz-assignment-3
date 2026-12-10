@@ -12,9 +12,10 @@ Sweep rules:
    the farthest opposite-direction source ahead (the turning point).
 2. At a stop, riders for that floor alight, the departure direction is fixed, and waiting
    passengers there whose direction equals it board.
-3. When nothing lies ahead, reverse. An idle car goes toward its nearest stop (the passenger
-   with the lowest seq wins a tie); idle at a floor where passengers wait, it takes the
-   direction of the first of them.
+3. When nothing lies ahead, reverse. An idle car goes toward its nearest stop; on a tie the
+   riders win over the waiting passengers, and within each group the lowest seq wins (as
+   ``engine/route.py``). Idle at a floor where passengers wait, it takes the direction of the
+   first of them.
 """
 
 from collections.abc import Sequence
@@ -87,16 +88,19 @@ def _has_stop_toward(
 
 
 def _idle_direction(floor: int, riders: Sequence[_Rider], waiting: Sequence[_Waiting]) -> Direction:
-    """Direction of an idle car at ``floor``: first waiting passenger here, else nearest stop."""
-    here = [(seq, dst) for seq, src, dst in waiting if src == floor]
-    if here:
-        seq, dst = min(here)
-        return _direction_of(floor, dst)
-    targets = [(abs(dst - floor), seq, dst) for seq, dst in riders if dst != floor]
-    targets += [(abs(src - floor), seq, src) for seq, src, _ in waiting]
+    """Direction of an idle car at ``floor``: first waiting passenger here, else nearest stop.
+
+    Mirrors ``engine/route.py``: on a distance tie the riders come first, then the waiting
+    passengers, each group in the order held: riders in boarding order (as given, then boarders
+    appended), waiting passengers in seq order.
+    """
+    for _, src, dst in waiting:
+        if src == floor:
+            return _direction_of(floor, dst)
+    targets = [dst for _, dst in riders if dst != floor] + [src for _, src, _ in waiting]
     if not targets:
         return Direction.NONE
-    _, _, nearest = min(targets)
+    nearest = min(targets, key=lambda target: abs(target - floor))  # first wins ties
     return Direction.UP if nearest > floor else Direction.DOWN
 
 
@@ -243,7 +247,8 @@ def estimate_plan(
         start_floor: The floor the car is at (``ElevatorState.floor``).
         start_dir: Its direction (FR-007); ``NONE`` when idle.
         start_time: ``ElevatorState.time_s``.
-        riders: ``(seq, dst)`` of the passengers on board, ascending seq.
+        riders: ``(seq, dst)`` of the passengers on board, in boarding order (kept as given,
+            like the engine's riders; it decides idle ties between riders).
         waiting: ``(seq, src, dst)`` of the passengers still to be picked up, ascending seq.
 
     Returns:
@@ -255,5 +260,5 @@ def estimate_plan(
             floor may be one the elevator passes without serving.
     """
     _check_floors(elevator, riders, waiting)
-    order = _order_stops(start_floor, start_dir, sorted(riders), sorted(waiting))
+    order = _order_stops(start_floor, start_dir, list(riders), sorted(waiting))
     return _time_stops(elevator, start_floor, start_time, order)

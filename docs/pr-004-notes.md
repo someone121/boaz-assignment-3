@@ -29,13 +29,5 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
 
 ## Other notes for the PR
 
-- **Engine vs estimator, idle tie-break (Track A decision).** When an idle car has two stops at the same distance in
-  opposite directions, 004's estimator (`dispatch/sweep.py`) goes to the stop of the passenger assigned first, as
-  spec FR-012 says. 003's `engine/route.py` (`_idle_direction`) takes riders before waiting passengers. Example:
-  idle at 5, waiting passenger (seq 0) at floor 1, rider (seq 1) for floor 9: the estimator plans `1, 0, 9`, the
-  engine `9, 1, 0`. The two only differ in this tie. `tests/dispatch/test_sweep_vs_engine.py` pins both sides and
-  has a strict xfail that will flag when the engine changes. Partner: keep the engine as it is (then FR-012 should
-  say riders first and the estimator follows), or change `_idle_direction`.
-
 - The commit `chore: base 004 on 003 9eb69f3 (T001)` names the 003 commit 004 was first based on. 004 has since
   been rebased onto a newer 003 (`1cf5179`, T017); every commit was re-tested on that base.

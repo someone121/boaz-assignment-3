@@ -25,8 +25,10 @@ gives what was chosen, why, and what was rejected.
   - a stop is a rider's destination, a waiting passenger's source when that passenger goes the current way, or the
     farthest opposite-direction pickup (the turning point);
   - at each stop, drop riders and pick up the passengers whose direction equals the departure direction;
-  - when nothing lies ahead, reverse; an idle car takes the direction of its nearest stop (on a tie, the passenger
-    assigned first), and if it is idle at a floor where passengers wait, it takes the direction of the first of them.
+  - when nothing lies ahead, reverse; an idle car takes the direction of its nearest stop (on a tie, riders before
+    waiting passengers; riders in boarding order, waiting passengers in assignment order, as 003's
+    `engine/route.py`), and if it is idle at a floor where passengers wait, it takes the direction of the first
+    of them.
   Its inputs are only contract data (`floor`, direction per FR-007) and the passenger book.
 - **Rationale**:
   - Constitution III forbids `dispatch → engine`.

@@ -110,7 +110,7 @@ def estimate_plan(
     start_floor: int,
     start_dir: Direction,
     start_time: float,
-    riders: Sequence[tuple[int, int]],              # (seq, dst), ascending seq
+    riders: Sequence[tuple[int, int]],              # (seq, dst), boarding order (kept)
     waiting: Sequence[tuple[int, int, int]],        # (seq, src, dst), ascending seq
 ) -> StopPlan: ...
 ```

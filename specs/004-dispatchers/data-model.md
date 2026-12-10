@@ -121,8 +121,8 @@ through a dict or set.
 
 The arithmetic order is research R3. The stop-order rule is spec FR-012 and research R2.
 
-The new passenger gets the seq `next_seq` in the "after" plan, so ties in the idle-start rule ("the passenger
-assigned first") treat them as the latest.
+The new passenger gets the seq `next_seq` in the "after" plan. In the idle-start tie rule (riders before waiting
+passengers, then the passenger assigned first) the new passenger is therefore the last waiting passenger.
 
 ## Remote link (`remote.py`)
 
