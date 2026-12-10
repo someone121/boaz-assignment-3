@@ -67,14 +67,6 @@ Single project, `src/` layout:
 
 **Purpose**: make sure 003's dispatch package is on this branch (plan OQ-1), then add the shared test builders.
 
-> **Order note (OQ-1)**: 003's dispatch code (`base.py`, `motion.py`, `fcfs.py`, `registry.py`) and
-> `engine/route.py` were not on this branch yet, so T001 was skipped for now. The tasks that need no 003 code were
-> done first, in this order: T002, T018, T010, T003, then T014. T001 is still open and must run before any task that
-> needs 003 code. Two T014 decisions (user-approved): `replay_vector` takes a keyword-only `make_dispatcher`, so it
-> is tested with a stub dispatcher, and its default path raises `DispatcherRegistryMissingError` while 003's registry
-> is missing (`ReplayResult.actual_gap` is `None` for a dispatcher without `last_decision`). T014's re-export step in
-> `dispatch/__init__.py` (a 003 file) is deferred until after T001, to avoid a merge conflict with 003.
-
 - [X] T001 (items 3, 4) Check the 003 dependency (plan OQ-1). Confirm that `src/assignment_3/dispatch/base.py`,
   `motion.py`, `fcfs.py`, `registry.py` and `src/assignment_3/engine/route.py` exist on `004-dispatchers` and that
   `uv run pytest tests/dispatch` is green. If any of them is missing, **stop and ask the user** whether to merge or
@@ -196,8 +188,10 @@ and compare with hand-worked answers; no engine is needed.
     `esp32`.
 
   003's `tests/dispatch/test_registry.py` asserts `available_dispatchers() == (FCFS,)` and that `SCAN` is
-  unavailable; those assertions become false here (plan SI-2, "Known conflict"). That file is owned by Track A:
-  **stop and ask the user** how to handle it (partner updates it, or approves an edit in the PR) before changing it.
+  unavailable; those assertions become false here (plan SI-2, "Known conflict"). That file is owned by Track A.
+  **User decision (2026-12-10)**: edit only the failing assertions, in a commit of their own, and flag each edit as a
+  Track A change for partner approval in the PR. Its exact `__all__` check was already relaxed this way (to "contains
+  003's names") when T014's re-exports were added.
 - [ ] T008 [US1] (items 4, 5) Add the rule-8 sweep for the baselines in `tests/dispatch/test_rule8_all_pairs.py`
   (SC-001, research R11): parametrize over every ordered floor pair `src ≠ dst` of `contracts/example.config.json`
   that at least one elevator serves × `FCFS`, `SCAN` × three state variations (all idle, some moving, all full); every
