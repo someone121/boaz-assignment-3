@@ -209,7 +209,7 @@ and compare with hand-worked answers; no engine is needed.
 **Independent Test**: hand-built scenarios through `configure`/`assign` with estimated times worked out by hand,
 including the designed alpha 0 vs alpha 1 scenario.
 
-- [ ] T009 [US2] (items 5, 12) Implement the stop-plan estimator in `src/assignment_3/dispatch/sweep.py` (FR-011 –
+- [X] T009 [US2] (items 5, 12) Implement the stop-plan estimator in `src/assignment_3/dispatch/sweep.py` (FR-011 –
   FR-014, research R2, R3 step 3): `PlannedStop` (`data-model.md PlannedStop.floor`, `PlannedStop.arrive_s`,
   `PlannedStop.open_s`, `PlannedStop.depart_s`, `PlannedStop.alighting`, `PlannedStop.boarding`), `StopPlan`
   (`data-model.md StopPlan.stops`, `StopPlan.dropoff_s`) and `estimate_plan(...)` with the signature in
