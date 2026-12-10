@@ -123,7 +123,7 @@ FR-007, research R4, R5).
   Also in this task, the layer boundary test `tests/dispatch/test_layering.py` (FR-001, constitution III): in a fresh
   interpreter (`subprocess.run([sys.executable, "-c", ...])`), import `assignment_3.dispatch` and every one of its
   modules, then assert that no key of `sys.modules` starts with `assignment_3.engine`.
-- [ ] T004 [P] (items 3, 11) Implement the `Follower` protocol in `src/assignment_3/dispatch/follower.py` (research R5,
+- [X] T004 [P] (items 3, 11) Implement the `Follower` protocol in `src/assignment_3/dispatch/follower.py` (research R5,
   [contracts/dispatch-api-004.md](contracts/dispatch-api-004.md) "Follower protocol"). It is `runtime_checkable` and
   has the single method `observe(request, elevator_states, response) -> None`.
 
