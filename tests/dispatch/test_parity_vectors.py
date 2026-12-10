@@ -4,7 +4,14 @@ The vectors are written by ``scripts/regenerate_parity_vectors.py``. These tests
 replay them through ``parity.read_vector`` and ``parity.replay_vector`` only.
 """
 
+import json
+import os
+import re
+import subprocess
+import sys
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,6 +21,25 @@ from assignment_3.model import DispatcherName, Request, Response
 
 ROOT = Path(__file__).resolve().parents[2]
 VECTORS = ROOT / "parity" / "vectors"
+SCRIPT = ROOT / "scripts" / "regenerate_parity_vectors.py"
+DOC = ROOT / "specs" / "004-dispatchers" / "contracts" / "parity-vectors.md"
+CHILD_TIMEOUT_S = 300
+
+
+def _run_fresh(code: str, *args: str) -> str:
+    """Run ``code`` in a fresh interpreter (UTF-8 I/O); return its stdout, or fail with stderr."""
+    done = subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", code, *args],
+        capture_output=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        cwd=ROOT,
+        timeout=CHILD_TIMEOUT_S,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
 
 #: The scenario table of parity-vectors.md: name -> (algorithm, alpha, building).
 TABLE = {
@@ -94,3 +120,147 @@ def test_the_edge_file_drives_one_car_past_the_hard_cap_and_the_cap_decides(
         r.expected.request_id: r.actual.elevator_id for r in results if r.actual != r.expected
     }
     assert flipped == {"CAPX": "B"}
+
+
+# ------------------------------------------------------------------------------ T017: replay
+
+
+def _all_answers() -> dict[str, list[tuple[str, str]]]:
+    """Replay every vector in this process: name -> [(request_id, elevator_id), ...]."""
+    return {
+        name: [(r.actual.request_id, r.actual.elevator_id) for r in replay_vector(_path(name))]
+        for name in sorted(TABLE)
+    }
+
+
+def _all_gaps() -> dict[str, list[ScoreGap | None]]:
+    """Replay every vector in this process: name -> the replayed score gaps, in order."""
+    return {name: [r.actual_gap for r in replay_vector(_path(name))] for name in sorted(TABLE)}
+
+
+_FRESH_REPLAY = """
+import json, sys
+from pathlib import Path
+from assignment_3.dispatch.parity import replay_vector
+out = {}
+for path in sorted(Path(sys.argv[1]).glob("*.jsonl")):
+    out[path.stem] = [[r.actual.request_id, r.actual.elevator_id] for r in replay_vector(path)]
+print(json.dumps(out))
+"""
+
+
+@pytest.mark.parametrize("name", sorted(TABLE))
+def test_replay_gives_every_recorded_answer_and_score_gap(name: str) -> None:
+    results = replay_vector(_path(name))
+    assert results
+    for result in results:
+        assert result.actual == result.expected, result.expected.request_id
+        actual = result.actual_gap
+        recorded = result.recorded_gap
+        assert actual is not None, recorded.request_id
+        # Exact float equality: the gap is part of the golden data.
+        assert (actual.best, actual.second, actual.near_tie) == (
+            recorded.best,
+            recorded.second,
+            recorded.near_tie,
+        ), recorded.request_id
+        assert actual == recorded
+
+
+def test_replay_is_the_same_twice_in_process_and_in_a_fresh_interpreter() -> None:
+    first, second = _all_answers(), _all_answers()
+    assert first == second
+    assert _all_gaps() == _all_gaps()
+    stdout = _run_fresh(_FRESH_REPLAY, str(VECTORS))
+    fresh = {name: [tuple(pair) for pair in pairs] for name, pairs in json.loads(stdout).items()}
+    assert fresh == first
+
+
+# ------------------------------------------------------------------------------ T017: regeneration
+
+_FRESH_REGENERATE = """
+import runpy, sys
+script, out = sys.argv[1], sys.argv[2]
+sys.argv = [script, "--out", out]
+try:
+    runpy.run_path(script, run_name="__main__")
+except SystemExit as stop:
+    if stop.code:
+        raise
+print("ENGINE_LOADED", any(m == "assignment_3.engine" or m.startswith("assignment_3.engine.")
+                           for m in sys.modules))
+"""
+
+
+def test_regeneration_is_byte_identical_and_never_loads_the_engine(tmp_path: Path) -> None:
+    stdout = _run_fresh(_FRESH_REGENERATE, str(SCRIPT), str(tmp_path))
+    assert stdout.strip().splitlines()[-1] == "ENGINE_LOADED False"
+    fresh = sorted(p.name for p in tmp_path.glob("*.jsonl"))
+    assert fresh == sorted(p.name for p in VECTORS.glob("*.jsonl"))
+    for name in fresh:
+        assert (tmp_path / name).read_bytes() == (VECTORS / name).read_bytes(), name
+
+
+# ------------------------------------------------------------------------------ T017: the table
+
+
+def _doc_table() -> dict[str, str]:
+    """The "Scenario names" table of parity-vectors.md: file name -> ``strict`` or ``real``."""
+    text = DOC.read_text(encoding="utf-8")
+    section = text.split("## Scenario names", 1)[1].split("\n## ", 1)[0]
+    names: dict[str, str] = {}
+    for row in section.splitlines():
+        cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+        if len(cells) < 3 or not cells[0].startswith("`"):
+            continue
+        kind = cells[1].split()[0]
+        for name in re.findall(r"`([a-z0-9_]+)`", cells[0]):
+            names[name] = kind
+    return names
+
+
+def test_the_scenario_names_are_the_table_of_parity_vectors_md() -> None:
+    doc = _doc_table()
+    assert doc == {name: ("real" if name in REAL else "strict") for name in TABLE}
+    assert sorted(doc.values()).count("strict") == 11
+    assert sorted(doc.values()).count("real") == 4
+
+
+# ------------------------------------------------------------------------------ T017: numbers
+
+
+class _Number(str):
+    """The text of a JSON number with a fraction or exponent, as written in the file."""
+
+
+def _number_texts(value: Any) -> list[str]:
+    """Every non-integer number text inside a parsed JSON value."""
+    if isinstance(value, _Number):
+        return [str(value)]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _number_texts(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _number_texts(item)]
+    return []
+
+
+@pytest.mark.parametrize("name", STRICT)
+def test_every_number_of_a_strict_file_is_exact(name: str) -> None:
+    rows = _path(name).read_text(encoding="utf-8").splitlines()[1:]
+    contract = [json.loads(row, parse_float=_Number) for row in rows]
+    # score_gap lines are diagnostics, not contract messages: the rule does not cover them.
+    contract = [row for row in contract if "score_gap" not in row]
+    texts = [text for row in contract for text in _number_texts(row)]
+    assert texts, "a strict file without any fraction proves nothing about numbers"
+    for text in texts:
+        exact = Decimal(text)
+        assert exact == Decimal(float(text)), text
+        assert (exact * 1024) == (exact * 1024).to_integral_value(), text
+        assert abs(exact) < 16384, text
+
+
+@pytest.mark.parametrize("name", sorted(TABLE))
+def test_near_ties_in_the_header_count_the_flagged_lines(name: str) -> None:
+    rows = [json.loads(row) for row in _path(name).read_text(encoding="utf-8").splitlines()]
+    flagged = sum(1 for row in rows[1:] if row.get("score_gap", {}).get("near_tie") is True)
+    assert rows[0]["near_ties"] == flagged
