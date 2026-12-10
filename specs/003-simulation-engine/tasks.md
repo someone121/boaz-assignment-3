@@ -143,7 +143,7 @@ start feature 005.
   - `create_dispatcher(params, esp32=...)` is accepted and FCFS ignores it; `esp32` is keyword-only;
   - `SCAN`, `CostInsertion` and `Remote` each raise `UnknownDispatcherError` with `name` and `available` set, and the
     message `dispatcher 'SCAN' is not available yet; available: FCFS`.
-- [ ] T007 [P] Implement the collective-sweep planner `plan_route` and the departure-direction rule in
+- [X] T007 [P] Implement the collective-sweep planner `plan_route` and the departure-direction rule in
   `src/assignment_3/engine/route.py` (FR-006, FR-007, FR-008; research R5).
 
   Tests first, in `tests/engine/test_route.py`:
@@ -154,7 +154,8 @@ start feature 005.
   - an idle car goes to its nearest stop, and on a tie to the stop of the passenger assigned first;
   - an idle car at the floor takes the direction of the first waiting passenger;
   - a floor inside the stopping distance is not offered while moving (it comes back on a later pass);
-  - consecutive duplicate floors are removed from the returned queue;
+  - the returned queue never has the same floor twice in a row;
+  - a moving car with no stop at or beyond its reachable floor is rejected;
   - the result is a pure function: same inputs, same list.
 - [ ] T008 Implement `Car` and `CarState` in `src/assignment_3/engine/car.py`: motion and door phases, `position(t)`,
   `velocity(t)`, `last_floor(t)`, `door_state`, `persons` and `load_kg`, and `to_state(t) -> ElevatorState`. Follow

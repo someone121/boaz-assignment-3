@@ -102,7 +102,8 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
 - **Decision**: a pure function `plan_route(...)` in `assignment_3.engine.route`. Its inputs are the car's position,
   direction, nearest reachable floor in that direction, riders' destinations, and its assigned waiting passengers
   `(src, dst)`. It returns the ordered list of planned stops. The engine drives the car to the first stop, and the
-  same list (consecutive duplicates removed) is the `ElevatorState.queue` (FR-008).
+  same list (never the same floor twice in a row) is the `ElevatorState.queue` (FR-008). A moving car always has a
+  stop at or beyond its nearest reachable floor (it is heading to one); the planner rejects any other input.
   - It simulates the sweep symbolically:
     1. While any stop lies ahead in the current direction, go to the nearest one. A stop is a rider's
        destination, a waiting passenger's source when that passenger goes the same way, or the farthest
@@ -111,7 +112,8 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
        destinations.
     3. Then reverse.
   - **Departure direction at a stop**: keep the current direction if any stop is still ahead in it, else reverse if
-    any stop is behind, else `none`. An idle car takes the direction of its nearest stop. On a tie it takes the stop
+    any stop is behind, else `none`. A waiting passenger at this floor going the current direction counts as a stop
+    ahead (their destination lies ahead; the car stopped there for them). An idle car takes the direction of its nearest stop. On a tie it takes the stop
     of the passenger assigned first. If it is idle at the floor itself, it takes the direction of the first waiting
     passenger there in call order.
   - A waiting passenger boards only if their direction equals the departure direction. Otherwise the car serves
