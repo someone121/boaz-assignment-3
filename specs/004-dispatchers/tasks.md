@@ -266,7 +266,7 @@ including the designed alpha 0 vs alpha 1 scenario.
   - `CostInsertionDispatcher()` without `alpha` is a `TypeError`; negative or NaN alpha is a `ValueError`;
   - `observe` appends the passenger to `response.elevator_id`, not to the dispatcher's own choice;
   - before-`configure`, bad-states and rule-8 checks as in T005.
-- [ ] T012 [US2] (items 3, 4, 5, 12) Register `CostInsertion` in `src/assignment_3/dispatch/registry.py` and re-export
+- [X] T012 [US2] (items 3, 4, 5, 12) Register `CostInsertion` in `src/assignment_3/dispatch/registry.py` and re-export
   `CostInsertionDispatcher`, `RememberedPassenger`, `Phase`, `estimate_plan`, `StopPlan`, `PlannedStop` from
   `src/assignment_3/dispatch/__init__.py` (FR-017, FR-018). Add `CostInsertion` to the algorithm list of
   `tests/dispatch/test_rule8_all_pairs.py`.

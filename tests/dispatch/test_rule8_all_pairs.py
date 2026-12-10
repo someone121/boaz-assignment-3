@@ -11,15 +11,16 @@ from itertools import product
 import pytest
 from builders import example_config, request, state
 
-from assignment_3.dispatch import Dispatcher, FcfsDispatcher
+from assignment_3.dispatch import CostInsertionDispatcher, Dispatcher, FcfsDispatcher
 from assignment_3.dispatch.scan import ScanDispatcher
 from assignment_3.model import Building, Elevator, ElevatorState
 from assignment_3.model.rules import response_violations
 
-# One line per algorithm (T012 adds CostInsertion here).
+# One line per algorithm (CostInsertion added by T012).
 ALGORITHMS: tuple[tuple[str, Callable[[], Dispatcher]], ...] = (
     ("fcfs", FcfsDispatcher),
     ("scan", ScanDispatcher),
+    ("cost", lambda: CostInsertionDispatcher(alpha=1.0)),
 )
 
 # The three situations of T008, plus two from its review: "crossing" moves even-indexed

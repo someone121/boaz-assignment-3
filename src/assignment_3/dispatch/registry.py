@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from assignment_3.dispatch.base import Dispatcher
+from assignment_3.dispatch.cost_insertion import CostInsertionDispatcher
 from assignment_3.dispatch.fcfs import FcfsDispatcher
 from assignment_3.dispatch.scan import ScanDispatcher
 from assignment_3.model import DispatcherName, DispatcherParams, Esp32Params
@@ -15,6 +16,9 @@ _Factory = Callable[[DispatcherParams, Esp32Params | None], Dispatcher]
 _FACTORIES: dict[DispatcherName, _Factory] = {
     DispatcherName.FCFS: lambda _params, _esp32: FcfsDispatcher(),
     DispatcherName.SCAN: lambda _params, _esp32: ScanDispatcher(),
+    DispatcherName.COST_INSERTION: lambda params, _esp32: CostInsertionDispatcher(
+        alpha=params.alpha
+    ),
 }
 
 
