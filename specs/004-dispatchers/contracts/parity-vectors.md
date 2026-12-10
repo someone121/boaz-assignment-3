@@ -143,7 +143,7 @@ These are the minimum set:
 | `scan_basic` | strict | SCAN on the parity building |
 | `scan_edge` | strict (`custom`) | SCAN edge cases: idle-elevator case, source at the reported floor, down-call passed on the way up, all-full, reset |
 | `costins_a1_basic` | strict | CostInsertion α = 1 on the parity building |
-| `costins_a1_edge` | strict (`custom`) | CostInsertion α = 1 edge cases: ghost and persons cap, tie, all-full, reset |
+| `costins_a1_edge` | strict (`custom`) | CostInsertion α = 1 edge cases: ghost and persons cap, tie, all-full, reset, and the hard cap (65 passengers on one car; the cap decides `CAPX`) |
 | `costins_a1_alpha_design` | strict (`custom`) | the alpha-design stream with α = 1 |
 | `costins_a0_alpha_design` | strict (`custom`) | the same stream with α = 0, giving a different answer on the designed request |
 | `fcfs_soak`, `scan_soak`, `costins_a1_soak` | strict | the 200 requests of `soak_200_parity.jsonl`, answered by each algorithm |

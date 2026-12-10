@@ -342,7 +342,7 @@ folder and compare bytes.
   Tests first, in `tests/dispatch/test_parity_inputs.py`: both files exist and parse; each holds exactly 200
   requests, each preceded by one state per elevator; every number in the parity file passes the exact rule; the
   test does not import the engine.
-- [ ] T016 [US3] (item 11) Write `scripts/regenerate_parity_vectors.py` (`--out DIR`, default `parity/vectors`) and
+- [X] T016 [US3] (item 11) Write `scripts/regenerate_parity_vectors.py` (`--out DIR`, default `parity/vectors`) and
   generate the 15 committed files in `parity/vectors/` (FR-021, US3 scenario 3, research R9, the scenario table in
   parity-vectors.md).
   - **Strict set (11)**: `fcfs_basic`, `fcfs_edge`, `scan_basic`, `scan_edge`, `costins_a1_basic`, `costins_a1_edge`,
