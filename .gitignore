@@ -22,4 +22,5 @@ firmware/esp32/include/secrets.h
 # OS / editor
 .DS_Store
 Thumbs.db
+*.stackdump
 .claude/settings.local.json
