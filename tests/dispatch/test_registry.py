@@ -94,7 +94,8 @@ def test_package_exports_every_contract_name() -> None:
         "stopping_distance",
         "travel_time",
     }
-    assert set(dispatch.__all__) == expected
+    # Feature 004 adds its own names (plan SI-2, Track A edit flagged in the PR); 003's must stay.
+    assert expected <= set(dispatch.__all__)
     assert list(dispatch.__all__) == sorted(dispatch.__all__)
     for name in expected:
         assert getattr(dispatch, name) is not None
