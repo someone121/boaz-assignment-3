@@ -159,7 +159,7 @@ and compare with hand-worked answers; no engine is needed.
     differs from the request, or with an elevator that breaks rule 8, raises `ValueError`; `observe` leaves
     `last_decision()` unchanged; `configure` resets it to `None`;
   - `isinstance(FcfsDispatcher(), Follower)`.
-- [ ] T006 [P] [US1] (items 4, 5, 12) Implement `ScanDispatcher` in `src/assignment_3/dispatch/scan.py` (FR-009, research
+- [X] T006 [P] [US1] (items 4, 5, 12) Implement `ScanDispatcher` in `src/assignment_3/dispatch/scan.py` (FR-009, research
   R3 step 2), with `configure`, `assign`, `observe` and `last_decision()` (scores = `float(|floor − src|)` of the
   deciding group). Instance state: `data-model.md Dispatcher instance state` (`ScanDispatcher.config`,
   `ScanDispatcher.last`).
