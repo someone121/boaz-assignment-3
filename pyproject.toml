@@ -27,6 +27,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests/engine"]  # shared test helpers, e.g. `from invariants import check_run`
 addopts = "--import-mode=importlib -m 'not slow'"
 markers = [
     "slow: long-running performance tests; run with `uv run pytest -m slow`",

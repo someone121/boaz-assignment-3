@@ -1,0 +1,7 @@
+{
+  "dispatcher": {
+    "name": "FCFS",
+    "alpha": 1.0,
+    "fallback": "FCFS"
+  }
+}

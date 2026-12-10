@@ -1,0 +1,4 @@
+request_id,time_s,src,dst,elevator_id,event,floor
+R1,0.00,3,9,E1,ASSIGN,3
+R1,5.46,3,9,E1,PICKUP,3
+R1,15.46,3,9,E1,DROPOFF,9

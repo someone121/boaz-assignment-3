@@ -1,0 +1,53 @@
+{
+  "seed": 7,
+  "building": {
+    "name": "Two cars",
+    "floors": {
+      "min": 0,
+      "max": 9
+    },
+    "elevators": [
+      {
+        "id": "E1",
+        "floors": {
+          "min": 0,
+          "max": 5
+        },
+        "initial_floor": 0,
+        "max_weight_kg": 800,
+        "max_persons": 10,
+        "door_open_s": 2.0,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 2.0,
+        "acceleration_floors_per_s2": 1.0,
+        "boarding_time_s": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 0.5
+        }
+      },
+      {
+        "id": "E2",
+        "floors": [
+          0,
+          6,
+          7,
+          8,
+          9
+        ],
+        "initial_floor": 9,
+        "max_weight_kg": 800,
+        "max_persons": 10,
+        "door_open_s": 2.0,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 2.0,
+        "acceleration_floors_per_s2": 1.0,
+        "boarding_time_s": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 0.5
+        }
+      }
+    ]
+  }
+}

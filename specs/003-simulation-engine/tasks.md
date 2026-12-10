@@ -184,7 +184,7 @@ start feature 005.
 **Independent Test**: run the command on a small hand-worked building and request list, and compare `output.csv`
 with a golden file (quickstart §2, §3).
 
-- [ ] T009 [P] [US1] Create the hand-worked test data:
+- [X] T009 [P] [US1] Create the hand-worked test data:
   - **Configurations** in `tests/engine/fixtures/`:
     - `one_car.config.json`: one elevator, floors 0–9, `a=1`, `vmax=2`, doors 2 s / 2 s, boarding `std=0`;
     - `two_cars_subsets.config.json`: two elevators serving different floor subsets;
