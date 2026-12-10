@@ -303,7 +303,7 @@ with a golden file (quickstart §2, §3).
   - mid-run writing gives ASSIGN-only rows for a waiting passenger;
   - the folder is created if missing;
   - a failing `os.replace` (monkeypatched) leaves no new or partial file and keeps the existing files unchanged.
-- [ ] T016 [US1] Implement the command line in `src/assignment_3/engine/cli.py` (`main(argv) -> int`, argparse,
+- [X] T016 [US1] Implement the command line in `src/assignment_3/engine/cli.py` (`main(argv) -> int`, argparse,
   summary printing) and `src/assignment_3/engine/__main__.py`, following [files.md](contracts/files.md): the options,
   `--out` default `data/`, exit codes 0/1/2, and the stderr message listing every problem (FR-023, FR-024, FR-025).
 

@@ -20,9 +20,14 @@ at least 80% (constitution V; coverage source extended in `pyproject.toml`). ruf
 
 ## §2 Headless run (US1, FR-023)
 
+`--runtime tests/engine/fixtures/fcfs.runtime.json` selects FCFS. The default runtime names CostInsertion, which
+arrives with feature 004; until then a run without `--runtime` stops with exit status 1 and an
+`UnknownDispatcherError` that lists the available dispatchers (`FCFS`).
+
 ```powershell
 uv run python -m assignment_3.engine --config contracts/example.config.json `
-  --requests tests/engine/fixtures/small_requests.csv --out $env:TEMP/sim-out
+  --requests tests/engine/fixtures/small_requests.csv `
+  --runtime tests/engine/fixtures/fcfs.runtime.json --out $env:TEMP/sim-out
 Get-Content $env:TEMP/sim-out/output.csv -TotalCount 4
 ```
 
@@ -37,7 +42,8 @@ Get-Content $env:TEMP/sim-out/output.csv -TotalCount 4
 
 ```powershell
 uv run python -m assignment_3.engine --config contracts/example.config.json `
-  --requests tests/engine/fixtures/bad_requests.csv --out $env:TEMP/sim-bad
+  --requests tests/engine/fixtures/bad_requests.csv `
+  --runtime tests/engine/fixtures/fcfs.runtime.json --out $env:TEMP/sim-bad
 $LASTEXITCODE
 Test-Path $env:TEMP/sim-bad/output.csv
 ```
@@ -58,7 +64,8 @@ To check by hand, run §2 twice into two folders and compare the files:
 
 ```powershell
 uv run python -m assignment_3.engine --config contracts/example.config.json `
-  --requests tests/engine/fixtures/small_requests.csv --out $env:TEMP/sim-out2
+  --requests tests/engine/fixtures/small_requests.csv `
+  --runtime tests/engine/fixtures/fcfs.runtime.json --out $env:TEMP/sim-out2
 (Get-FileHash $env:TEMP/sim-out/output.csv).Hash -eq (Get-FileHash $env:TEMP/sim-out2/output.csv).Hash
 ```
 
