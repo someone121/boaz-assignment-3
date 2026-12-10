@@ -29,6 +29,11 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
 
 ## Other notes for the PR
 
+- **Soak inputs were captured before 003's capacity task (T018).** 003's engine does not enforce capacity yet,
+  so `scripts/capture_soak_inputs.py` uses a stream that never fills a car (peak 8 of 13 persons on E1) and refuses
+  to write a file with a state over capacity; `tests/dispatch/test_parity_inputs.py` checks the same. Because no car
+  is ever full, T018 should not change these runs. Re-capturing after T018 is optional and must be a reviewed change.
+
 - **Proposed, needs agreement: maximum `request_id` length for the firmware.** The frozen contract gives
   `request_id` no maximum length. `specs/004-dispatchers/contracts/parity-vectors.md` (C++ requirement 9) proposes a
   32-byte buffer (at most 31 bytes). A longer id gets no answer from the ESP32, so `RemoteDispatcher` falls back to

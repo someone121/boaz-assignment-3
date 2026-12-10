@@ -326,7 +326,7 @@ folder and compare bytes.
   - `parity_config()` has the same ids, floors, initial floors and capacities as the example building, and every
     non-integer value is a multiple of 1/8 equal to the table;
   - `replay_vector` returns one `ReplayResult` per request and calls `configure` again after a second config.
-- [ ] T015 [US3] (item 11) Write `scripts/capture_soak_inputs.py` and commit its two outputs,
+- [X] T015 [US3] (item 11) Write `scripts/capture_soak_inputs.py` and commit its two outputs,
   `parity/inputs/soak_200_parity.jsonl` and `parity/inputs/soak_200_example.jsonl` (research R9, "Soak inputs" in
   parity-vectors.md).
   - The script runs 003's public engine API once per building (`parity.parity_config()` and the example building),
