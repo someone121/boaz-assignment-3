@@ -143,6 +143,32 @@ class EventLog:
         row = EventRecord(run.request_id, time_s, run.src, run.dst, run.elevator_id, kind, floor)
         self._events.setdefault(run.request_id, []).append(row)
 
+    def fail(
+        self, run: PassengerRun, fail_time_s: float, reason: FailReason, new_request_id: str
+    ) -> None:
+        """Turn the passenger's current attempt into a failed attempt (FR-014).
+
+        Its rows (the ASSIGN) leave ``output.csv`` and a ``FailedAttempt`` is added.
+
+        Raises:
+            ValueError: If the passenger has no assigned elevator.
+        """
+        if run.elevator_id is None:
+            raise ValueError(f"{run.request_id} has no assigned elevator")
+        self._events.pop(run.request_id, None)
+        self.failed.append(
+            FailedAttempt(
+                run.request_id,
+                run.call_time_s,
+                run.src,
+                run.dst,
+                run.elevator_id,
+                fail_time_s,
+                reason,
+                new_request_id,
+            )
+        )
+
     def events_of(self, request_id: str) -> tuple[EventRecord, ...]:
         """The events of one request id, in the order they happened."""
         return tuple(self._events.get(request_id, ()))

@@ -72,7 +72,8 @@ class Car:
         riders: Passengers inside, in boarding order.
         assigned_waiting: Passengers assigned to this car and still waiting, in call order.
         dwell_end_s: End of the door-open period while the doors are open.
-        no_retry_this_visit: Original ids that failed at the current door opening (R6).
+        no_retry_this_visit: Waiting passengers who failed to board at this floor; they are left
+            out of the plan until the car arrives at another floor (R6).
     """
 
     def __init__(self, elevator: Elevator, index: int) -> None:
@@ -89,7 +90,7 @@ class Car:
         self.riders: list[CarPassenger] = []
         self.assigned_waiting: list[CarPassenger] = []
         self.dwell_end_s: float | None = None
-        self.no_retry_this_visit: set[str] = set()
+        self.no_retry_this_visit: list[CarPassenger] = []
 
     # --- derived values ----------------------------------------------------------------------
 
@@ -156,7 +157,7 @@ class Car:
         return min(math.floor(position - braking + STOP_TOLERANCE), ahead)
 
     def _calls(self) -> tuple[Call, ...]:
-        return tuple(Call(p.src, p.dst) for p in self.assigned_waiting)
+        return tuple(Call(p.src, p.dst) for p in self.assigned_waiting if not self.is_held(p))
 
     def _rider_destinations(self) -> tuple[int, ...]:
         return tuple(rider.dst for rider in self.riders)
@@ -203,6 +204,22 @@ class Car:
                 del self.assigned_waiting[i]
                 return
         raise ValueError(f"passenger {passenger!r} is not waiting for {self.elevator_id}")
+
+    def hold(self, passenger: CarPassenger) -> None:
+        """Keep a passenger who could not board from making the car stop here again (R6).
+
+        The passenger stays out of the plan until the car arrives at another floor (a departure
+        that is undone at the same instant does not count). A passenger whose re-request goes to
+        another car may stay listed here; it is only read for this car's waiting passengers.
+        A car with nothing else to do stays idle: a passenger who failed on an otherwise empty
+        car is too heavy for it, and reopening would only fail again.
+        """
+        if not self.is_held(passenger):
+            self.no_retry_this_visit.append(passenger)
+
+    def is_held(self, passenger: CarPassenger) -> bool:
+        """Whether the passenger (the same object) failed to board on this visit."""
+        return any(held is passenger for held in self.no_retry_this_visit)
 
     def board(self, passenger: CarPassenger) -> None:
         """Add a rider (boarding order)."""
@@ -259,13 +276,13 @@ class Car:
             raise ValueError(f"phase of {self.elevator_id} ends at {self.phase_end_s}, not {t}")
         if self.state is CarState.MOVING:
             self.origin, self.motion = float(self.target), None
+            self.no_retry_this_visit.clear()  # arriving elsewhere ends the visit (R6)
             self._start(CarState.DOORS_OPENING, t, t + self.elevator.door_open_s)
         elif self.state is CarState.DOORS_OPENING:
             self.dwell_end_s = t
             self._start(CarState.DOORS_OPEN, t, t)
         elif self.state is CarState.DOORS_OPEN:
             self.dwell_end_s = None
-            self.no_retry_this_visit.clear()
             self._start(CarState.DOORS_CLOSING, t, t + self.elevator.door_close_s)
         else:  # DOORS_CLOSING
             self._depart(t, self.target, self.direction)

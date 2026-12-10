@@ -54,7 +54,7 @@ The live state of one configured elevator.
 | `riders` | `list[PassengerRun]` | in boarding order |
 | `assigned_waiting` | `list[PassengerRun]` | passengers assigned to this car and still waiting |
 | `dwell_end_s` | `float \| None` | end of the door-open period (grows when someone joins) |
-| `no_retry_this_visit` | `set[str]` | original ids that failed at the current door opening (same-visit rule, R6) |
+| `no_retry_this_visit` | `list[PassengerRun]` | waiting passengers who failed to board at this floor (by identity); left out of the plan until the car arrives at another floor (same-visit rule, R6) |
 
 Derived (pure functions of the fields and a time `t`):
 
@@ -83,10 +83,10 @@ While `MOVING`, a change of the first planned stop re-targets the motion from th
 | `IDLE` | planned stop at current floor | `DOORS_OPENING` | `phase_end = t + door_open_s` |
 | `IDLE` | planned stop elsewhere | `MOVING` | `motion = plan_motion(d, 0, …)` |
 | `MOVING` | first planned stop changes | `MOVING` | new `motion` from current position and speed |
-| `MOVING` | `phase_end` reached | `DOORS_OPENING` | position snapped to `target` |
+| `MOVING` | `phase_end` reached | `DOORS_OPENING` | position snapped to `target`; arriving clears `no_retry_this_visit` |
 | `DOORS_OPENING` | `phase_end` reached | `DOORS_OPEN` | DROPOFFs; fix the departure direction; PICKUPs / failed attempts; dwell = Σ boarding times |
 | `DOORS_OPEN` | passenger joins (R6) | `DOORS_OPEN` | PICKUP at call time; dwell += their boarding time |
-| `DOORS_OPEN` | dwell ends | `DOORS_CLOSING` | `phase_end = t + door_close_s`; clear `no_retry_this_visit` |
+| `DOORS_OPEN` | dwell ends | `DOORS_CLOSING` | `phase_end = t + door_close_s` |
 | `DOORS_CLOSING` | `phase_end` reached | `IDLE` / `DOORS_OPENING` / `MOVING` | by the first planned stop: none / here / elsewhere |
 
 `DoorState` (public): `CLOSED` for `IDLE` and `MOVING`, `OPENING`, `OPEN`, `CLOSING`.

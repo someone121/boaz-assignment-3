@@ -136,6 +136,13 @@ here changes the frozen contract or the `assignment_3.model` interface of featur
   - **Same-visit rule**: a re-request assigned back to the car it just failed on does not board during the same door
     opening. It waits for the car's next stop at that floor. Without this rule, a full car could fail the same
     passenger again and again at one instant.
+    - The car holds such a passenger (`Car.hold`) and leaves them out of its plan until it **arrives at another floor** (a zero-time departure that is undone at the same instant does not end the visit).
+      Clearing the hold when the doors close would make the full car reopen for them at once and fail them again,
+      forever (found in T018).
+    - A car with nothing else to do stays idle with the hold. That only happens when the passenger failed on an
+      otherwise empty car, i.e. they are too heavy for it; reopening would only fail again. `run_to_completion`
+      then raises `RuntimeError`. Dispatchers cannot avoid this case today, because the contract messages do not
+      carry passenger weights; the load-time too-heavy check only rejects passengers no serving car can carry.
   - **Joining open doors**:
     - A request whose assigned car is at its source with doors `OPEN` (not closing) joins without reopening, if the
       departure direction is the passenger's or `none`.

@@ -8,6 +8,7 @@ whatever the step sizes passed to ``advance``.
 from __future__ import annotations
 
 import math
+from collections import deque
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -23,7 +24,13 @@ from assignment_3.engine.api import (
 )
 from assignment_3.engine.car import Car, CarState
 from assignment_3.engine.metrics import Journey, build_summary
-from assignment_3.engine.records import EventKind, EventLog, PassengerRun, PassengerStatus
+from assignment_3.engine.records import (
+    EventKind,
+    EventLog,
+    FailReason,
+    PassengerRun,
+    PassengerStatus,
+)
 from assignment_3.engine.requests_io import parse_request_rows, request_sequence_problems
 from assignment_3.engine.route import Call
 from assignment_3.engine.writers import write_output_files
@@ -142,6 +149,7 @@ class SimulationEngine:
         self._manual_counter = 1
         self._passengers: dict[str, PassengerRun] = {}
         self._undelivered = 0  # passengers waiting or riding (keeps the finished check O(cars))
+        self._retries: deque[PassengerRun] = deque()  # re-requests to call at this instant
         self._events = EventLog()
         self._failed: DispatcherAnswerError | None = None
         self._end_time_s: float | None = None
@@ -200,7 +208,7 @@ class SimulationEngine:
         door time, a car re-planned by a call) is handled before anything of lower priority:
 
         1. a car phase ending at ``t``, the first car in configuration order;
-        2. (T018) re-requests, in the order they were created;
+        2. a re-request created at ``t``, in the order they were created;
         3. the next file request due at ``t``, in file order.
 
         Raises:
@@ -211,6 +219,9 @@ class SimulationEngine:
             car = self._first_due_car(t)
             if car is not None:
                 self._end_phase(car, t)
+            elif self._retries:
+                self._call(self._retries[0], t)
+                self._retries.popleft()  # consumed only once it was assigned
             elif self._file_request_due(t):
                 request = self._requests[self._next_request]
                 self._call(self._new_passenger(request), t)
@@ -247,8 +258,9 @@ class SimulationEngine:
         """Doors are fully open at ``t``: drop-offs, the departure direction, then boarding (R4).
 
         Riders for this floor alight in boarding order (DROPOFF). Then the departure direction
-        is fixed (R5), and the passengers waiting here for this car who go that way board in
-        call order (PICKUP). The dwell is the sum of everyone's keyed boarding times.
+        is fixed (R5), and the passengers waiting here for this car who go that way try to board
+        in call order: those who fit board (PICKUP), the others fail and re-request (R6). The
+        dwell is the sum of the keyed boarding times of everyone who alighted or boarded.
         """
         floor = car.target
         dwell: list[float] = []
@@ -263,13 +275,42 @@ class SimulationEngine:
             (
                 self._run_of(waiting)
                 for waiting in car.assigned_waiting
-                if waiting.src == floor and Call(waiting.src, waiting.dst).direction is direction
+                if waiting.src == floor
+                and Call(waiting.src, waiting.dst).direction is direction
+                and not car.is_held(waiting)
             ),
             key=lambda run: run.call_order,
         )
         for run in boarding:
-            dwell.append(self._board(car, run, t))
+            reason = self._capacity_problem(car, run)
+            if reason is None:
+                dwell.append(self._board(car, run, t))
+            else:
+                self._fail(car, run, t, reason)
         car.extend_dwell(math.fsum(dwell))
+
+    @staticmethod
+    def _capacity_problem(car: Car, run: PassengerRun) -> FailReason | None:
+        """Why the passenger does not fit now, persons first (FR-012, FR-013), or ``None``."""
+        if car.persons + 1 > car.elevator.max_persons:
+            return FailReason.FULL_PERSONS
+        if car.load_kg + run.weight_kg > car.elevator.max_weight_kg:
+            return FailReason.FULL_WEIGHT
+        return None
+
+    def _fail(self, car: Car, run: PassengerRun, t: float, reason: FailReason) -> None:
+        """Record a failed attempt at ``t`` and queue the re-request for this instant (R6).
+
+        The attempt's ASSIGN leaves ``output.csv`` for ``failed_requests.csv``. The passenger
+        calls again as ``<original>-k`` at ``t`` and is not tried again by this car on this
+        visit (``Car.hold``).
+        """
+        car.remove_waiting(run)
+        car.hold(run)
+        retry = run.passenger.retry()
+        self._events.fail(run, t, reason, retry.current_request_id)
+        run.passenger, run.call_time_s, run.elevator_id = retry, t, None
+        self._retries.append(run)
 
     def _board(self, car: Car, run: PassengerRun, t: float) -> float:
         """Move a waiting passenger into the car at ``t`` (PICKUP); return their boarding time."""
@@ -286,12 +327,13 @@ class SimulationEngine:
     def _can_join(self, car: Car, run: PassengerRun) -> bool:
         """Open doors (not closing) at the call floor, leaving the passenger's way or idle (R6).
 
-        T018 adds capacity and the same-visit rule (``car.no_retry_this_visit``) here.
+        A passenger who already failed on this visit does not join (same-visit rule).
         """
         return (
             car.state is CarState.DOORS_OPEN
             and car.target == run.src
             and car.direction in (Call(run.src, run.dst).direction, Direction.NONE)
+            and not car.is_held(run)
         )
 
     @staticmethod
@@ -329,16 +371,19 @@ class SimulationEngine:
             raise self._failed
         car = self._cars[building.index_of(response.elevator_id)]
         run.elevator_id = response.elevator_id
-        self._passengers[run.original_request_id] = run
-        self._undelivered += 1
+        if run.original_request_id not in self._passengers:  # a re-request is the same passenger
+            self._passengers[run.original_request_id] = run
+            self._undelivered += 1
         self._events.record(run, EventKind.ASSIGN, run.call_time_s, run.src)
         car.add_waiting(run)
-        if self._can_join(car, run):  # joins open doors: PICKUP at the call time (FR-017)
+        if not self._can_join(car, run):
+            car.replan(t)
+        elif (reason := self._capacity_problem(car, run)) is not None:
+            self._fail(car, run, t, reason)  # a joiner who does not fit fails at the call time
+        else:  # joins open doors: PICKUP at the call time (FR-017)
             dwell = self._board(car, run, t)
             car.fix_departure_direction()
             car.extend_dwell(dwell)
-        else:
-            car.replan(t)
 
     # --- end of the run -----------------------------------------------------------------------
 
@@ -359,7 +404,10 @@ class SimulationEngine:
         while not self._is_finished():
             event_time = self._next_event_time()
             if event_time is None:
-                raise RuntimeError("the run cannot finish: nothing is pending")
+                raise RuntimeError(
+                    "the run cannot finish: passengers still wait but nothing is pending "
+                    "(was a passenger assigned to a car too light for them?)"
+                )
             self._advance_to(event_time)
         return self._summary()
 

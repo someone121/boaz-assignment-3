@@ -485,3 +485,13 @@ def test_same_inputs_give_the_same_states() -> None:
         return out
 
     assert run() == run()
+
+
+def test_holding_a_passenger_twice_keeps_one_entry() -> None:
+    car = Car(_elevator(), 0)
+    passenger = _P(0, 5)
+    car.add_waiting(passenger)
+    car.hold(passenger)
+    car.hold(passenger)
+    assert car.no_retry_this_visit == [passenger]
+    assert car.route(0.0) == ()  # a held passenger does not make the car stop here

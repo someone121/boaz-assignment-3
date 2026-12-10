@@ -334,7 +334,7 @@ files (quickstart §5).
   - a runtime file with `passenger_weight_kg.std = 0`, so every weight equals the mean and the hand calculation is
     exact;
   - request files for each US2 scenario, including the double failure `R17 → R17-2 → R17-3`.
-- [ ] T018 [US2] Implement capacity and re-requests in `src/assignment_3/engine/engine.py` (FR-012–FR-015;
+- [X] T018 [US2] Implement capacity and re-requests in `src/assignment_3/engine/engine.py` (FR-012–FR-015;
   research R6).
   - The per-passenger check runs after alighting, in call order: persons first (`FULL_PERSONS`), then weight
     (`FULL_WEIGHT`). Passengers who fit board, so boarding can be partial.
