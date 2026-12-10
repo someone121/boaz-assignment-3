@@ -6,12 +6,14 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 
 ## Where we are
 
-- Phases 1–3 of `specs/003-simulation-engine/tasks.md` are done: T001–T016 ticked, each committed and pushed.
-  US1 (the MVP) works: the headless simulator runs end to end (quickstart §2, §3).
-- 1919 tests, ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
+- Phases 1–4 of `specs/003-simulation-engine/tasks.md` are done: T001–T018 ticked, each committed and pushed.
+  US1 (the MVP) works: the headless simulator runs end to end (quickstart §2, §3). US2 (capacity and the
+  full-elevator re-request) works: `failed_requests.csv` is filled, `output.csv` keeps 3 rows per served request.
+- 1974 tests, ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
   `assignment_3.dispatch` and `assignment_3.engine` except `engine/__main__.py` (runs only in a subprocess
   test). Run `uv run pytest` (the `slow` marker is off by default; `uv run pytest -m slow`).
-- Next: Phase 4 (US2, capacity): T017 capacity test data, T018 capacity limits and re-requests.
+- Next: Phase 5 (US4, the GUI-facing API): T019 `snapshot()`, then the rest of Phase 5.
+- Feature 002 (request generator) is being specified on its own branch from `main` (user, 2026-12-10).
 - Working rule for this feature (user, 2026-12-10): commit **and push after every task**, not only at phase end.
 - Feature 001 is still in PR review (see "Waiting for the partner").
 
@@ -34,6 +36,8 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | `engine/metrics.py` | T014 | `Journey`, `time_stats` (fsum average, max, integer nearest-rank p95), `build_summary`. |
 | `engine/writers.py` | T015 | The three output files; all-or-nothing replacement through a per-call backup folder. |
 | `engine/cli.py`, `__main__.py` | T016 | `python -m assignment_3.engine --config --requests [--runtime] [--out data/]`, exit codes 0/1/2, summary. |
+| `tests/engine/fixtures/` (capacity) | T017 | `one_person`/`light_car` configs, `capacity.runtime.json` (fixed 75 kg), five request files (full persons, full weight, double failure, alight-then-board, full joiner). |
+| `engine/engine.py`, `car.py`, `records.py` | T018 | Capacity (persons, then weight, after alighting), `EventLog.fail`, re-request queue, `Car.hold`/`is_held`. Tests: `test_capacity.py`. |
 
 ## Decisions and reasons (made during implementation, all after an ECC review)
 
@@ -94,8 +98,22 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
   call order `(original_time_s, request_id)`; dwell = `fsum` of keyed boarding times (alighters and boarders).
 - A joiner is added to the car's waiting list, then boards at once (PICKUP at the call time), the departure
   direction is fixed, then the dwell is extended. T018 must add capacity and `no_retry_this_visit` to `_can_join`.
-- `_undelivered` counts waiting or riding passengers, so the finished check is O(cars). T018 must keep it right
-  for re-requests (the same passenger, not a new one).
+- `_undelivered` counts waiting or riding passengers, so the finished check is O(cars). It grows only for a new
+  original id, never for a re-request.
+
+**Capacity (T018)** — recorded in research R6 and data-model.md
+- Capacity is checked after alighting: persons first (`FULL_PERSONS`), then weight (`FULL_WEIGHT`). A failure
+  removes the ASSIGN row, records a `FailedAttempt`, and queues the re-request `"<original>-k"` at the failure
+  time; it is handled before the next file request at that instant (priority 2 in `_process_instant`).
+- A full joiner (open doors) fails at its call time.
+- Same-visit rule: the car holds a passenger who failed (`Car.hold`) out of its plan until it **arrives at
+  another floor**. Clearing on departure livelocked with `door_close_s = 0` (review HIGH: a zero-time departure is
+  undone at the same instant and the doors reopen); clearing at dwell end looped with a full car. Both have
+  regression tests.
+- Known limitation: dispatchers cannot see passenger weights (not in the contract messages). A passenger too heavy
+  for the chosen car, when that car is otherwise empty, leaves it idle with the passenger held; `advance()` stops
+  making progress for them and `run_to_completion` raises `RuntimeError` ("... too light"). The building check
+  (T011) rejects a passenger heavier than *every* eligible car, so this needs a mixed fleet and a bad assignment.
 
 **Outputs (T014–T016)**
 - p95 uses integer arithmetic `(19n + 19) // 20 - 1`, never a float `ceil`.
@@ -114,6 +132,9 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 - T002 review: CI should run `uv run pytest -m slow` explicitly.
 - mypy is not installed in the uv environment; type hints are checked by review only.
 - Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); switch to `snapshot()` after T019.
+- T018 review (MEDIUM/LOW): a held entry for a passenger re-assigned to another car stays in the old car's list
+  until it arrives elsewhere (harmless, documented in `Car.hold`); `call_order` compares ids as text (only inside
+  one `original_time_s`).
 - FCFS gives long waits on the example building (avg wait 35.5 s for 10 requests); expected for a placeholder.
 
 ## Waiting for the partner
@@ -132,8 +153,8 @@ partner's GUI (feature 005). Windows/PowerShell.
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 003-simulation-engine with Phase 4 (T017-T018). Read docs/HANDOFF.md and
+/speckit-implement Continue feature 003-simulation-engine with Phase 5 (T019 onward). Read docs/HANDOFF.md and
 CLAUDE.md first. For each task: write the failing test first (ECC TDD), implement, run `uv run pytest` and
 `uv run ruff check` / `ruff format --check`, run the ECC code-review agent on the diff and fix its findings,
-tick the task in tasks.md, commit (conventional commits) and push. Stop at the end of Phase 4 and summarize.
+tick the task in tasks.md, commit (conventional commits) and push. Stop at the end of Phase 5 and summarize.
 ```
