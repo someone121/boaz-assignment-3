@@ -13,6 +13,7 @@ from pathlib import Path
 
 from assignment_3.dispatch import Dispatcher, create_dispatcher
 from assignment_3.engine.api import (
+    Direction,
     DispatcherAnswerError,
     EngineFailedError,
     RequestFileError,
@@ -21,6 +22,7 @@ from assignment_3.engine.api import (
 from assignment_3.engine.car import Car, CarState
 from assignment_3.engine.records import EventKind, EventLog, PassengerRun, PassengerStatus
 from assignment_3.engine.requests_io import parse_request_rows, request_sequence_problems
+from assignment_3.engine.route import Call
 from assignment_3.model import (
     Building,
     Passenger,
@@ -29,6 +31,7 @@ from assignment_3.model import (
     SimulationConfig,
     SimulationRandom,
     WeightDistribution,
+    boarding_time,
     load_runtime_config,
     load_simulation_config,
     parse_simulation_config,
@@ -134,6 +137,7 @@ class SimulationEngine:
         )
         self._manual_counter = 1
         self._passengers: dict[str, PassengerRun] = {}
+        self._undelivered = 0  # passengers waiting or riding (keeps the finished check O(cars))
         self._events = EventLog()
         self._failed: DispatcherAnswerError | None = None
         self._end_time_s: float | None = None
@@ -227,8 +231,71 @@ class SimulationEngine:
         )
 
     def _end_phase(self, car: Car, t: float) -> None:
-        """End the car's current phase at ``t`` (T013 adds the stop: alighting and boarding)."""
+        """End the car's current phase at ``t``; at doors fully open, serve the stop."""
+        opening = car.state is CarState.DOORS_OPENING
         car.finish_phase(t)
+        if opening:
+            self._serve_stop(car, t)
+
+    # --- stops --------------------------------------------------------------------------------
+
+    def _serve_stop(self, car: Car, t: float) -> None:
+        """Doors are fully open at ``t``: drop-offs, the departure direction, then boarding (R4).
+
+        Riders for this floor alight in boarding order (DROPOFF). Then the departure direction
+        is fixed (R5), and the passengers waiting here for this car who go that way board in
+        call order (PICKUP). The dwell is the sum of everyone's keyed boarding times.
+        """
+        floor = car.target
+        dwell: list[float] = []
+        for rider in car.alight_all_for(floor):
+            run = self._run_of(rider)
+            run.status, run.dropoff_s = PassengerStatus.DELIVERED, t
+            self._undelivered -= 1
+            self._events.record(run, EventKind.DROPOFF, t, floor)
+            dwell.append(self._boarding_time(car, run))
+        direction = car.fix_departure_direction()
+        boarding = sorted(
+            (
+                self._run_of(waiting)
+                for waiting in car.assigned_waiting
+                if waiting.src == floor and Call(waiting.src, waiting.dst).direction is direction
+            ),
+            key=lambda run: run.call_order,
+        )
+        for run in boarding:
+            dwell.append(self._board(car, run, t))
+        car.extend_dwell(math.fsum(dwell))
+
+    def _board(self, car: Car, run: PassengerRun, t: float) -> float:
+        """Move a waiting passenger into the car at ``t`` (PICKUP); return their boarding time."""
+        car.remove_waiting(run)
+        car.board(run)
+        run.status, run.pickup_s = PassengerStatus.RIDING, t
+        self._events.record(run, EventKind.PICKUP, t, run.src)
+        return self._boarding_time(car, run)
+
+    def _boarding_time(self, car: Car, run: PassengerRun) -> float:
+        """Keyed boarding (and alighting) time with this elevator's parameters."""
+        return boarding_time(self._rng, run.original_request_id, car.elevator.boarding_time_s)
+
+    def _can_join(self, car: Car, run: PassengerRun) -> bool:
+        """Open doors (not closing) at the call floor, leaving the passenger's way or idle (R6).
+
+        T018 adds capacity and the same-visit rule (``car.no_retry_this_visit``) here.
+        """
+        return (
+            car.state is CarState.DOORS_OPEN
+            and car.target == run.src
+            and car.direction in (Call(run.src, run.dst).direction, Direction.NONE)
+        )
+
+    @staticmethod
+    def _run_of(passenger: object) -> PassengerRun:
+        """The engine record of a car's passenger (cars only ever hold ``PassengerRun``s)."""
+        if not isinstance(passenger, PassengerRun):
+            raise TypeError(f"unexpected passenger {passenger!r}")
+        return passenger
 
     # --- requests -----------------------------------------------------------------------------
 
@@ -259,17 +326,39 @@ class SimulationEngine:
         car = self._cars[building.index_of(response.elevator_id)]
         run.elevator_id = response.elevator_id
         self._passengers[run.original_request_id] = run
+        self._undelivered += 1
         self._events.record(run, EventKind.ASSIGN, run.call_time_s, run.src)
         car.add_waiting(run)
-        car.replan(t)
+        if self._can_join(car, run):  # joins open doors: PICKUP at the call time (FR-017)
+            dwell = self._board(car, run, t)
+            car.fix_departure_direction()
+            car.extend_dwell(dwell)
+        else:
+            car.replan(t)
 
     # --- end of the run -----------------------------------------------------------------------
+
+    def run_to_completion(self) -> None:
+        """Advance until the run is finished; the current time is then the end time (R14).
+
+        A finished run is left as it is.
+
+        Raises:
+            EngineFailedError: If an earlier dispatcher answer was invalid.
+            DispatcherAnswerError: If the dispatcher answers invalidly now.
+        """
+        self._check_not_failed()
+        while not self._is_finished():
+            event_time = self._next_event_time()
+            if event_time is None:
+                raise RuntimeError("the run cannot finish: nothing is pending")
+            self._advance_to(event_time)
 
     def _is_finished(self) -> bool:
         """No file request to come, nobody waiting or riding, every car idle (R14)."""
         return (
             self._next_request == len(self._requests)
-            and all(run.status is PassengerStatus.DELIVERED for run in self._passengers.values())
+            and self._undelivered == 0
             and all(car.state is CarState.IDLE for car in self._cars)
         )
 

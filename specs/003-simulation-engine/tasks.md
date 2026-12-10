@@ -256,7 +256,7 @@ with a golden file (quickstart §2, §3).
   - a bad answer (unknown elevator, or one that does not serve both floors) raises with the request and the answer
     named, and later `advance` raises `EngineFailedError`;
   - the `dt_s` validation.
-- [ ] T013 [US1] Implement stops, boarding and the end of the run in `src/assignment_3/engine/engine.py`, without
+- [X] T013 [US1] Implement stops, boarding and the end of the run in `src/assignment_3/engine/engine.py`, without
   capacity limits yet (US2 adds them).
   - At doors fully open: drop-offs (DROPOFF), the departure direction, then direction-aware boarding in call order
     (PICKUP). The dwell is the sum of keyed boarding times for alighting and boarding (`boarding_time` with the
