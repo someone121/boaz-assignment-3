@@ -6,11 +6,12 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 
 ## Where we are
 
-- Phases 1 and 2 of `specs/003-simulation-engine/tasks.md` are done: T001–T008 ticked, each committed and pushed.
-- 1710 tests, ruff clean, 100% line and branch coverage on `assignment_3.model`, `assignment_3.dispatch` and
-  `assignment_3.engine`. Run `uv run pytest` (the `slow` marker is off by default; `uv run pytest -m slow`).
-- Next: Phase 3 (US1, the MVP): T009 test data and invariant checker, T010 request parsing, T011 loading,
-  T012 event loop and assignment, T013 stops and boarding, T014 metrics, T015 writers, T016 command line.
+- Phases 1–3 of `specs/003-simulation-engine/tasks.md` are done: T001–T016 ticked, each committed and pushed.
+  US1 (the MVP) works: the headless simulator runs end to end (quickstart §2, §3).
+- 1919 tests, ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
+  `assignment_3.dispatch` and `assignment_3.engine` except `engine/__main__.py` (runs only in a subprocess
+  test). Run `uv run pytest` (the `slow` marker is off by default; `uv run pytest -m slow`).
+- Next: Phase 4 (US2, capacity): T017 capacity test data, T018 capacity limits and re-requests.
 - Working rule for this feature (user, 2026-12-10): commit **and push after every task**, not only at phase end.
 - Feature 001 is still in PR review (see "Waiting for the partner").
 
@@ -26,6 +27,13 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | `dispatch/registry.py` | T006 | `available_dispatchers`, `create_dispatcher(params, *, esp32=None)`, `UnknownDispatcherError`. `assignment_3.dispatch` exports every dispatch-api.md name. |
 | `engine/route.py` | T007 | `Call`, `plan_route`, `departure_direction` (collective sweep, R5). |
 | `engine/car.py` | T008 | `Car`, `CarState`, `CarPassenger` protocol: motion and door phases, `position`/`velocity`/`last_floor`, `route`, `to_state`, rider and waiting lists. |
+| `tests/engine/fixtures/`, `golden/`, `invariants.py` | T009 | Hand-worked buildings and request files, six golden `output.csv` files (derivations in `golden/README.md`), the post-run invariant checker `check_run`. |
+| `engine/requests_io.py` | T010 | `parse_request_rows` (lenient, line numbers), `read_requests`, `request_sequence_problems` (the same checks for in-code requests, T011). |
+| `engine/engine.py` | T011–T013, T015 | `SimulationEngine` (`config`, `advance`, `run_to_completion`, `write_outputs`), `load_engine`. |
+| `engine/records.py` | T012 | Internal `PassengerRun`, `PassengerStatus`, `EventKind`, `FailReason`, `EventRecord`, `FailedAttempt`, `EventLog`. |
+| `engine/metrics.py` | T014 | `Journey`, `time_stats` (fsum average, max, integer nearest-rank p95), `build_summary`. |
+| `engine/writers.py` | T015 | The three output files; all-or-nothing replacement through a per-call backup folder. |
+| `engine/cli.py`, `__main__.py` | T016 | `python -m assignment_3.engine --config --requests [--runtime] [--out data/]`, exit codes 0/1/2, summary. |
 
 ## Decisions and reasons (made during implementation, all after an ECC review)
 
@@ -65,12 +73,48 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 - Doors that reopen (from closing) recompute the departure direction, so a call the other way is served.
 - Waiting passengers are removed by identity (the same object), so equal-looking passengers are kept apart.
 
+**Loading (T011)**
+- `SimulationEngine.__init__` re-validates an in-code configuration and checks in-code requests with the same row
+  checks as a file; their line numbers are "as if in a file" (index + 2). `load_engine` reports format and
+  building problems together, sorted by line, with the file's own line numbers, and creates the runtime's
+  dispatcher only after everything is valid (so a bad file never touches the dispatcher).
+- The default runtime names CostInsertion (feature 004), so `load_engine` without a runtime raises
+  `UnknownDispatcherError` listing `FCFS` (user decision, 2026-12-10). Tests and quickstart §2–§4 pass
+  `--runtime tests/engine/fixtures/fcfs.runtime.json`.
+
+**Event loop (T012)**
+- `_process_instant` handles **one event at a time, most urgent first**: the first car in configuration order
+  whose phase ends now, then (T018) re-requests, then the next file request. An event created at the same instant
+  (zero door time, a re-plan) is therefore handled before lower-priority ones (review HIGH).
+- A file request is consumed only after `_call` succeeds, so a dispatcher that crashes does not lose it.
+- A guard (`_MAX_STEPS_PER_INSTANT`) turns a runaway instant (a bug) into `RuntimeError`.
+
+**Stops (T013)**
+- At doors fully open: drop-offs, `fix_departure_direction`, boarding of the waiting passengers going that way in
+  call order `(original_time_s, request_id)`; dwell = `fsum` of keyed boarding times (alighters and boarders).
+- A joiner is added to the car's waiting list, then boards at once (PICKUP at the call time), the departure
+  direction is fixed, then the dwell is extended. T018 must add capacity and `no_retry_this_visit` to `_can_join`.
+- `_undelivered` counts waiting or riding passengers, so the finished check is O(cars). T018 must keep it right
+  for re-requests (the same passenger, not a new one).
+
+**Outputs (T014–T016)**
+- p95 uses integer arithmetic `(19n + 19) // 20 - 1`, never a float `ceil`.
+- `metrics.json` names the dispatcher object's own `name` when it has one, else the runtime's.
+- Writers: temporary files, previous versions moved into a fresh `.backup-*` folder, rolled back on any failure;
+  a file that cannot be restored is named in the error with the folder that keeps it.
+- CLI: any failure (including unexpected exceptions) is one `error: ...` line on stderr and exit 1, with nothing
+  written; stdout/stderr use `errors="backslashreplace"` so a cp1252 console cannot crash on `→`.
+- With no deliveries the summary rows read `wait    no data` (right-aligned under avg; files.md only says
+  "no data").
+
 ## Open findings (MEDIUM/LOW, not blocking)
 
 - From `/speckit-analyze`: M2 (joiner fail time vs FR-013 wording), M3/OQ-2 (constitution track wording),
   L1 (duplicate fake-engine test planned in T022), L3 (`config` property vs FR-026 "exactly").
 - T002 review: CI should run `uv run pytest -m slow` explicitly.
 - mypy is not installed in the uv environment; type hints are checked by review only.
+- Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); switch to `snapshot()` after T019.
+- FCFS gives long waits on the example building (avg wait 35.5 s for 10 requests); expected for a placeholder.
 
 ## Waiting for the partner
 
@@ -88,8 +132,8 @@ partner's GUI (feature 005). Windows/PowerShell.
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 003-simulation-engine with Phase 3 (T009-T016). Read docs/HANDOFF.md and
+/speckit-implement Continue feature 003-simulation-engine with Phase 4 (T017-T018). Read docs/HANDOFF.md and
 CLAUDE.md first. For each task: write the failing test first (ECC TDD), implement, run `uv run pytest` and
 `uv run ruff check` / `ruff format --check`, run the ECC code-review agent on the diff and fix its findings,
-tick the task in tasks.md, commit (conventional commits) and push. Stop at the end of Phase 3 and summarize.
+tick the task in tasks.md, commit (conventional commits) and push. Stop at the end of Phase 4 and summarize.
 ```
