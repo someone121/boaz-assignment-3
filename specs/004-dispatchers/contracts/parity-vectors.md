@@ -178,3 +178,13 @@ test replays every file above.
 7. **Note on the ESP32 FPU**: the ESP32 (Xtensa LX6) has a single-precision FPU only, so doubles are computed in
    software. Software doubles are still IEEE-754 and correctly rounded, so this is slower but not different. The
    vectors confirm it.
+8. **Fixed-size passenger book**: 64 × number of elevators entries (`MAX_REMEMBERED_PER_ELEVATOR`, spec FR-016),
+   allocated once at `configure`. When an elevator would hold 65, its earliest-assigned entry is dropped, exactly as in
+   Python; the firmware never allocates per request. At least one committed vector drives one elevator past 64 remembered
+   passengers, so the port's cap is checked against Python's.
+9. **Maximum `request_id` length — PROPOSED, needs agreement.** The contract sets only `minLength: 1` for
+   `request_id`, no maximum, and the contract is frozen. Proposal: the firmware stores ids in a 32-byte buffer (at most
+   31 bytes of UTF-8 plus the terminator). A longer id is not truncated (a truncated id could not be echoed in the
+   `Response`); the firmware sends no answer for it, so `RemoteDispatcher` times out and falls back to the local
+   dispatcher, as for any missing answer. Every id in the parity vectors is at most 31 bytes. Ids such as `R1234-12`
+   are far below the limit.

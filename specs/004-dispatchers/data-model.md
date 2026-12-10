@@ -75,12 +75,18 @@ created (WAITING) ──reconcile──► WAITING  if src at position i and dst
                                ► removed  if dst ∉ state.queue                        (delivered)
 then: persons cap — if state.persons is not None and #RIDING > persons:
       remove RIDING passengers in ascending seq until #RIDING == persons
+
+on add (assign or observe): hard cap — if #passengers on that elevator > MAX_REMEMBERED_PER_ELEVATOR (64):
+      remove that elevator's passengers in ascending seq, whatever their phase, until 64 remain
 ```
 
 The rule only uses the queue and the counts. It never uses a clock or a request id.
 
 `PassengerBook` holds the passengers in a list ordered by `seq`. It is iterated only in that order and never
 through a dict or set.
+
+**Invariant**: at most `MAX_REMEMBERED_PER_ELEVATOR` = 64 passengers per elevator after every `add` (the constant is
+in `cost_insertion.py`; `PassengerBook(max_per_elevator=...)` overrides it, for tests only).
 
 ## Stop plan (CostInsertion, `sweep.py`)
 
