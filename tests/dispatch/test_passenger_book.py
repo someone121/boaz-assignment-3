@@ -5,7 +5,12 @@ import dataclasses
 import pytest
 from builders import state
 
-from assignment_3.dispatch.cost_insertion import PassengerBook, Phase, RememberedPassenger
+from assignment_3.dispatch.cost_insertion import (
+    MAX_REMEMBERED_PER_ELEVATOR,
+    PassengerBook,
+    Phase,
+    RememberedPassenger,
+)
 
 
 def make(request_id: str, src: int, dst: int, index: int, seq: int) -> RememberedPassenger:
@@ -198,3 +203,44 @@ def test_snapshot_is_unchanged_by_reconcile() -> None:
     book.reconcile(0, state("E1", 5, queue=()))
     assert snapshot == (make("R1", 1, 5, 0, 0),)
     assert book.passengers() == ()
+
+
+# --- Hard cap (FR-016): at most MAX_REMEMBERED_PER_ELEVATOR passengers per elevator -----------
+
+
+def test_default_cap_is_64_per_elevator() -> None:
+    assert MAX_REMEMBERED_PER_ELEVATOR == 64
+    book = PassengerBook()
+    for seq in range(70):
+        book.add(make(f"R{seq}", 1, 5, 0, seq))
+    assert len(book) == 64
+    assert book.passengers()[0].seq == 6
+
+
+def test_cap_drops_the_earliest_assigned_on_that_elevator_only() -> None:
+    book = PassengerBook(max_per_elevator=2)
+    book.add(make("A0", 1, 5, 0, 0))
+    book.add(make("B1", 1, 5, 1, 1))
+    book.add(make("A2", 1, 6, 0, 2))
+    book.add(make("B3", 2, 7, 1, 3))
+    book.add(make("A4", 2, 8, 0, 4))  # E1 now holds three: A0, the earliest, is dropped
+    assert [p.request_id for p in book.passengers()] == ["B1", "A2", "B3", "A4"]
+    book.add(make("B5", 3, 9, 1, 5))
+    assert [p.request_id for p in book.on_elevator(1)] == ["B3", "B5"]
+    assert [p.request_id for p in book.on_elevator(0)] == ["A2", "A4"]
+
+
+def test_cap_drops_by_assignment_order_whatever_the_phase() -> None:
+    book = PassengerBook(max_per_elevator=2)
+    book.add(make("W0", 1, 5, 0, 0))
+    book.add(make("R1", 2, 6, 0, 1))
+    book.reconcile(0, state("E1", 3, queue=(1, 5, 6), persons=1))  # W0 waiting, R1 riding
+    assert phases(book) == {"W0": Phase.WAITING, "R1": Phase.RIDING}
+    book.add(make("N2", 4, 8, 0, 2))
+    assert phases(book) == {"R1": Phase.RIDING, "N2": Phase.WAITING}
+
+
+@pytest.mark.parametrize("cap", [0, -1])
+def test_cap_must_be_positive(cap: int) -> None:
+    with pytest.raises(ValueError, match="max_per_elevator"):
+        PassengerBook(max_per_elevator=cap)

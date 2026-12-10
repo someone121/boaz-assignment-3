@@ -18,6 +18,7 @@ from assignment_3.dispatch.cost_insertion import CostInsertionDispatcher, Phase
 from assignment_3.dispatch.follower import Follower
 from assignment_3.dispatch.sweep import StopPlan
 from assignment_3.model import DispatcherName, ElevatorState, Request, Response, SimulationConfig
+from assignment_3.model.rules import response_violations
 
 # A stream T016 reuses: (request, states, forced elevator id or None to ask the dispatcher).
 Step = tuple[Request, tuple[ElevatorState, ...], str | None]
@@ -457,3 +458,82 @@ def test_state_order_does_not_matter_and_runs_are_deterministic() -> None:
         )
         answers.append((d.assign(request("r2", 0.0, 4, 8), states), d.last_decision()))
     assert answers[0] == answers[1]
+
+
+# --- Hard cap (FR-016) --------------------------------------------------------------------------
+
+#: Two cars, floors 0..10; requests whose stops stay in every later queue (nobody is delivered).
+CAP_CONFIG: Final[SimulationConfig] = make_config([elevator_spec("A"), elevator_spec("B")])
+CAP_REQUESTS: Final[tuple[Request, ...]] = tuple(
+    request(f"r{i}", float(i), src, dst)
+    for i, (src, dst) in enumerate(
+        [(0, 8), (1, 9), (2, 7), (3, 10), (0, 6), (4, 9), (1, 5), (2, 8)]
+    )
+)
+
+
+def _cap_run(
+    monkeypatch: pytest.MonkeyPatch, cap: int
+) -> list[tuple[str, tuple[tuple[str, int], ...]]]:
+    """Run CAP_REQUESTS with a small cap; every state lists every stop of every request so far."""
+    monkeypatch.setattr(cost_insertion, "MAX_REMEMBERED_PER_ELEVATOR", cap)
+    d = CostInsertionDispatcher(alpha=1.0)
+    d.configure(CAP_CONFIG)
+    queue: list[int] = []
+    out = []
+    for req in CAP_REQUESTS:
+        states = [state("A", 0, queue, persons=0), state("B", 0, queue, persons=0)]
+        answer = d.assign(req, states)
+        assert not response_violations(answer, req, CAP_CONFIG.building)
+        out.append(
+            (answer.elevator_id, tuple((p.request_id, p.elevator_index) for p in d.remembered()))
+        )
+        queue = sorted({*queue, req.src, req.dst})
+    return out
+
+
+def test_cap_holds_per_elevator_while_real_passengers_are_dropped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _cap_run(monkeypatch, 2)
+    for _, remembered in run:
+        for index in (0, 1):
+            assert sum(1 for _, i in remembered if i == index) <= 2
+    assert len(run[-1][1]) == 4  # all 8 are still undelivered; 4 real passengers were dropped
+
+
+def test_cap_drops_the_earliest_assigned_and_keeps_answering(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cost_insertion, "MAX_REMEMBERED_PER_ELEVATOR", 1)
+    d = _single()
+    d.assign(request("r0", 0.0, 0, 8), [state("E1", 0)])
+    d.assign(request("r1", 1.0, 2, 9), [state("E1", 0, [0, 8], persons=0)])
+    assert [p.request_id for p in d.remembered()] == ["r1"]  # r0 is real but forgotten
+    answer = d.assign(request("r2", 2.0, 3, 5), [state("E1", 0, [0, 2, 8, 9], persons=0)])
+    assert answer == Response(request_id="r2", elevator_id="E1")
+    assert [p.request_id for p in d.remembered()] == ["r2"]
+
+
+#: Golden result of CAP_REQUESTS with a cap of 2: (answer, remembered (id, elevator index)).
+#: On r4 A holds r0, r2, r4, so r0 is dropped; on r7 A drops r4 while B keeps r3 and r5.
+CAP_GOLDEN: Final = [
+    ("A", (("r0", 0),)),
+    ("B", (("r0", 0), ("r1", 1))),
+    ("A", (("r0", 0), ("r1", 1), ("r2", 0))),
+    ("B", (("r0", 0), ("r1", 1), ("r2", 0), ("r3", 1))),
+    ("A", (("r1", 1), ("r2", 0), ("r3", 1), ("r4", 0))),
+    ("B", (("r2", 0), ("r3", 1), ("r4", 0), ("r5", 1))),
+    ("A", (("r3", 1), ("r4", 0), ("r5", 1), ("r6", 0))),
+    ("A", (("r3", 1), ("r5", 1), ("r6", 0), ("r7", 0))),
+]
+
+
+def test_capped_run_matches_the_golden_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _cap_run(monkeypatch, 2) == CAP_GOLDEN
+
+
+def test_a_cap_above_the_load_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    at_load = _cap_run(monkeypatch, len(CAP_REQUESTS))
+    assert [rid for rid, _ in at_load[-1][1]] == [r.request_id for r in CAP_REQUESTS]
+    assert _cap_run(monkeypatch, 64) == at_load

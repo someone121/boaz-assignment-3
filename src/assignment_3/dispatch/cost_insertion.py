@@ -7,10 +7,10 @@ from the elevator's queue and person count. No clock is used and request ids are
 
 import dataclasses
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from assignment_3.dispatch.base import DispatcherNotConfiguredError
 from assignment_3.dispatch.common import (
@@ -31,6 +31,9 @@ from assignment_3.model import (
     SimulationConfig,
 )
 from assignment_3.model.rules import response_violations
+
+MAX_REMEMBERED_PER_ELEVATOR: Final[int] = 64
+"""Hard cap of the passenger book per elevator (FR-016): the earliest assigned are dropped."""
 
 
 class Phase(StrEnum):
@@ -80,11 +83,45 @@ def _classify(passenger: RememberedPassenger, queue: tuple[int, ...]) -> Phase |
     return Phase.RIDING
 
 
-class PassengerBook:
-    """Passengers remembered by the dispatcher, held in a list ordered by ``seq``."""
+def _drop_earliest(
+    items: list[RememberedPassenger],
+    matches: Callable[[RememberedPassenger], bool],
+    *,
+    keep: int,
+) -> list[RememberedPassenger]:
+    """Drop the earliest (lowest ``seq``) matching passengers until at most ``keep`` match."""
+    excess = sum(1 for p in items if matches(p)) - keep
+    if excess <= 0:
+        return items
+    kept: list[RememberedPassenger] = []
+    for passenger in items:
+        if excess > 0 and matches(passenger):
+            excess -= 1
+            continue
+        kept.append(passenger)
+    return kept
 
-    def __init__(self) -> None:
-        """Create an empty book."""
+
+class PassengerBook:
+    """Passengers remembered by the dispatcher, held in a list ordered by ``seq``.
+
+    At most ``max_per_elevator`` passengers are held per elevator (FR-016 hard cap).
+    """
+
+    def __init__(self, max_per_elevator: int | None = None) -> None:
+        """Create an empty book.
+
+        Args:
+            max_per_elevator: The cap per elevator; ``None`` takes
+                ``MAX_REMEMBERED_PER_ELEVATOR`` at creation time.
+
+        Raises:
+            ValueError: If the cap is below 1.
+        """
+        cap = MAX_REMEMBERED_PER_ELEVATOR if max_per_elevator is None else max_per_elevator
+        if cap < 1:
+            raise ValueError(f"max_per_elevator must be >= 1, got {cap}")
+        self._cap = cap
         self._items: list[RememberedPassenger] = []
 
     def __len__(self) -> int:
@@ -92,7 +129,10 @@ class PassengerBook:
         return len(self._items)
 
     def add(self, passenger: RememberedPassenger) -> None:
-        """Append a passenger.
+        """Append a passenger, then apply the hard cap on its elevator.
+
+        If the elevator now holds more than the cap, its earliest-assigned passengers (lowest
+        ``seq``, whatever their phase) are dropped until it holds exactly the cap.
 
         Args:
             passenger: The passenger to remember.
@@ -105,6 +145,10 @@ class PassengerBook:
                 f"seq {passenger.seq} is not greater than the last seq {self._items[-1].seq}"
             )
         self._items.append(passenger)
+        index = passenger.elevator_index
+        self._items = _drop_earliest(
+            self._items, lambda p: p.elevator_index == index, keep=self._cap
+        )
 
     def passengers(self) -> tuple[RememberedPassenger, ...]:
         """Return all passengers in ``seq`` order (named to avoid shadowing ``all``)."""
@@ -148,25 +192,12 @@ class PassengerBook:
             if phase is not None:
                 updated.append(dataclasses.replace(passenger, phase=phase))
         if state.persons is not None:
-            updated = self._cap_riders(updated, index, state.persons)
+            updated = _drop_earliest(
+                updated,
+                lambda p: p.elevator_index == index and p.phase is Phase.RIDING,
+                keep=max(state.persons, 0),
+            )
         self._items = updated
-
-    @staticmethod
-    def _cap_riders(
-        items: list[RememberedPassenger], index: int, persons: int
-    ) -> list[RememberedPassenger]:
-        """Drop the earliest riders of one elevator until at most ``persons`` remain."""
-        excess = sum(1 for p in items if p.elevator_index == index and p.phase is Phase.RIDING)
-        excess -= persons
-        if excess <= 0:
-            return items
-        kept: list[RememberedPassenger] = []
-        for passenger in items:
-            if excess > 0 and passenger.elevator_index == index and passenger.phase is Phase.RIDING:
-                excess -= 1
-                continue
-            kept.append(passenger)
-        return kept
 
 
 def _plan(candidate: Candidate, passengers: Sequence[RememberedPassenger]) -> StopPlan:

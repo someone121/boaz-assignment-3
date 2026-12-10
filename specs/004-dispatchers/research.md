@@ -42,6 +42,17 @@ gives what was chosen, why, and what was rejected.
 - **Known gap**: the engine plans from "the nearest floor it can still stop at", and the estimator plans from the reported
   `floor` at rest. The cross-check scenarios use cars that are stopped or idle, where the two agree. Moving-car
   differences only affect the quality of the estimate (spec Assumptions).
+- **Ghosts and the hard cap** (measured December 2026; scripts kept outside the repo):
+  - Under lobby traffic, floor 0 rarely leaves the queue, so ghosts judged waiting are never removed by the FR-016
+    queue rule or the persons cap. In the example building at 0.33 req/s they grow with run length: about 10 per
+    assignment in the first 600 s, up to 167 after 30 minutes, while real passengers level off at about 70-107.
+  - A plan-expiry rule (drop a passenger once the stored plan's drop-off time has passed) was measured. It removes
+    almost all ghosts but changes average total time by under 3%, so it was rejected: it would add a stored plan
+    per elevator to the ESP32 port for no measurable gain.
+  - A hard cap per elevator, earliest-assigned dropped first, was measured at 8, 16, 32 and 64 (average total time
+    vs no cap): example 0.33 req/s 3600 s: +4.0%, +2.2%, +1.3%, +0.7%; example 0.33 req/s 900 s: +1.8%, +0.9%,
+    +0.3%, +0.1%; example 0.1 req/s and the 4-car building at 0.2 req/s: no change; 4-car at 0.33 req/s: only 8
+    triggers (-4.7%). 64 was chosen: the smallest effect, and a fixed firmware budget of 64 x elevators.
 
 ## R3. Arithmetic order (parity contract for the C++ port)
 
