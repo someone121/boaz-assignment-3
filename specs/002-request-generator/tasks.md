@@ -38,7 +38,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 **Purpose**: trip tables and the file writer, needed by every story.
 
-- [ ] T002 [P] Implement `src/assignment_3/generator/trips.py`: `TripKind`, `PROFILE_SHARES` (data-model.md
+- [X] T002 [P] Implement `src/assignment_3/generator/trips.py`: `TripKind`, `PROFILE_SHARES` (data-model.md
   `PROFILE_SHARES` table), `lobby_floor(building)` (research R7; data-model.md `TripTable.lobby`) and
   `TripTable.for_building` / `is_empty` (research R5; data-model.md `TripTable.pairs`: sorted, servable only,
   `ANY` is the union). Tests first in `tests/generator/test_trips.py`: lobby from metadata, 0, lowest floor;
