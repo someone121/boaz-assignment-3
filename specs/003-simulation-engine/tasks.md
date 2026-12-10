@@ -119,7 +119,7 @@ start feature 005.
   - a class with `configure` and `assign` satisfies `isinstance(x, Dispatcher)`, and one without `configure` does
     not;
   - the error is a `RuntimeError`.
-- [ ] T005 Implement the temporary `FcfsDispatcher` in `src/assignment_3/dispatch/fcfs.py`, following the
+- [X] T005 Implement the temporary `FcfsDispatcher` in `src/assignment_3/dispatch/fcfs.py`, following the
   selection rule in [dispatch-api.md](contracts/dispatch-api.md) (research R7; OQ-3 confirmed). Mark it TEMPORARY in
   its docstring. Depends on T003 and T004.
 
