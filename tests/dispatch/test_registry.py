@@ -29,8 +29,12 @@ def _params(name: DispatcherName) -> DispatcherParams:
 
 
 def test_available_dispatchers_in_feature_003() -> None:
-    # Feature 004 registers SCAN (plan SI-2, Track A edit flagged in the PR).
-    assert available_dispatchers() == (DispatcherName.FCFS, DispatcherName.SCAN)
+    # Feature 004 registers SCAN and CostInsertion (plan SI-2, Track A edit flagged in the PR).
+    assert available_dispatchers() == (
+        DispatcherName.FCFS,
+        DispatcherName.SCAN,
+        DispatcherName.COST_INSERTION,
+    )
 
 
 def test_create_returns_a_new_fcfs_each_call() -> None:
@@ -61,7 +65,7 @@ def test_every_created_dispatcher_is_unconfigured(name: DispatcherName) -> None:
 @pytest.mark.parametrize(
     ("name", "text"),
     [
-        (DispatcherName.COST_INSERTION, "CostInsertion"),
+        # CostInsertion is registered by 004 (plan SI-2, Track A edit flagged in the PR).
         (DispatcherName.REMOTE, "Remote"),
     ],
 )
@@ -71,9 +75,15 @@ def test_unimplemented_dispatcher_raises(name: DispatcherName, text: str) -> Non
     error = caught.value
     assert isinstance(error, ValueError)
     assert error.name is name
-    # SCAN is registered by feature 004 (plan SI-2, Track A edit flagged in the PR).
-    assert error.available == (DispatcherName.FCFS, DispatcherName.SCAN)
-    assert str(error) == f"dispatcher '{text}' is not available yet; available: FCFS, SCAN"
+    # SCAN and CostInsertion are registered by 004 (plan SI-2, Track A edit flagged in the PR).
+    assert error.available == (
+        DispatcherName.FCFS,
+        DispatcherName.SCAN,
+        DispatcherName.COST_INSERTION,
+    )
+    assert str(error) == (
+        f"dispatcher '{text}' is not available yet; available: FCFS, SCAN, CostInsertion"
+    )
 
 
 def test_unknown_dispatcher_error_survives_pickling() -> None:

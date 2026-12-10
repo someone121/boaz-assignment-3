@@ -7,6 +7,11 @@ from assignment_3.dispatch.common import (
     Direction,
     ElevatorStatesMismatchError,
 )
+from assignment_3.dispatch.cost_insertion import (
+    CostInsertionDispatcher,
+    Phase,
+    RememberedPassenger,
+)
 from assignment_3.dispatch.fcfs import FcfsDispatcher
 from assignment_3.dispatch.follower import Follower
 from assignment_3.dispatch.motion import (
@@ -38,8 +43,10 @@ from assignment_3.dispatch.registry import (
     create_dispatcher,
 )
 from assignment_3.dispatch.scan import ScanDispatcher
+from assignment_3.dispatch.sweep import PlannedStop, StopPlan, estimate_plan
 
 __all__ = [
+    "CostInsertionDispatcher",
     "Decision",
     "Direction",
     "Dispatcher",
@@ -53,15 +60,20 @@ __all__ = [
     "InputsLine",
     "MotionProfile",
     "NEAR_TIE_REL",
+    "Phase",
+    "PlannedStop",
+    "RememberedPassenger",
     "ReplayResult",
     "Replayable",
     "ScanDispatcher",
     "ScoreGap",
+    "StopPlan",
     "UnknownDispatcherError",
     "VectorHeader",
     "VectorLine",
     "available_dispatchers",
     "create_dispatcher",
+    "estimate_plan",
     "parity_config",
     "plan_motion",
     "read_inputs",
