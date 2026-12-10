@@ -157,7 +157,7 @@ start feature 005.
   - the returned queue never has the same floor twice in a row;
   - a moving car with no stop at or beyond its reachable floor is rejected;
   - the result is a pure function: same inputs, same list.
-- [ ] T008 Implement `Car` and `CarState` in `src/assignment_3/engine/car.py`: motion and door phases, `position(t)`,
+- [X] T008 Implement `Car` and `CarState` in `src/assignment_3/engine/car.py`: motion and door phases, `position(t)`,
   `velocity(t)`, `last_floor(t)`, `door_state`, `persons` and `load_kg`, and `to_state(t) -> ElevatorState`. Follow
   the state machine and transitions in data-model.md (`data-model.md Car.state`, `Car.phase_end_s`, `Car.motion`,
   `Car.dwell_end_s`, `Car.origin`, `Car.target`, `Car.direction`, `Car.elevator`, `Car.phase_start_s`; research R3,
