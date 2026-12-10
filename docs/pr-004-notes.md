@@ -29,5 +29,74 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
 
 ## Other notes for the PR
 
+- **Proposed, needs agreement: maximum `request_id` length for the firmware.** The frozen contract gives
+  `request_id` no maximum length. `specs/004-dispatchers/contracts/parity-vectors.md` (C++ requirement 9) proposes a
+  32-byte buffer (at most 31 bytes). A longer id gets no answer from the ESP32, so `RemoteDispatcher` falls back to
+  the local dispatcher. Partner and class: confirm or choose another limit.
+
 - The commit `chore: base 004 on 003 9eb69f3 (T001)` names the 003 commit 004 was first based on. 004 has since
   been rebased onto a newer 003 (`1cf5179`, T017); every commit was re-tested on that base.
+
+## Performance findings (for item 12)
+
+- CostInsertion beats FCFS by 12–33% on average total time in a 4-car building, and the gain grows with load.
+- On the example building it is about level with FCFS: 70% of requests have only one eligible car with room (E2
+  serves only 0 and 10–20), and at 0.33 req/s both cars are saturated.
+- alpha = 1 stays the default: alpha = 0 ignores the delay caused to assigned passengers and loses to FCFS at 0.1
+  and 0.33 req/s on the example building.
+
+Load sweep: Poisson arrivals for 900 s, 4 seeds per row (mean over seeds); 40% up from the lobby, 35% down to it,
+25% between floors; no full-car re-requests in any run. "four-car" is a temporary building (floors 0–19, four
+copies of the example's E1). Times in seconds.
+
+| Building | Rate (req/s) | Dispatcher | Avg total | p95 total | Avg wait |
+|---|---|---|---|---|---|
+| example | 0.05 | FCFS | 45.7 | 86.9 | 25.6 |
+| example | 0.05 | CostInsertion α=0 | 40.9 | 83.7 | 21.1 |
+| example | 0.05 | CostInsertion α=0.5 | 40.6 | 79.1 | 20.8 |
+| example | 0.05 | CostInsertion α=1 | 40.6 | 79.1 | 20.8 |
+| example | 0.1 | FCFS | 73.8 | 153.9 | 47.2 |
+| example | 0.1 | CostInsertion α=0 | 75.2 | 167.4 | 48.7 |
+| example | 0.1 | CostInsertion α=0.5 | 73.5 | 159.5 | 47.7 |
+| example | 0.1 | CostInsertion α=1 | 71.3 | 154.8 | 45.6 |
+| example | 0.2 | FCFS | 151.1 | 331.3 | 105.8 |
+| example | 0.2 | CostInsertion α=0 | 150.9 | 341.6 | 105.0 |
+| example | 0.2 | CostInsertion α=0.5 | 147.9 | 325.4 | 102.3 |
+| example | 0.2 | CostInsertion α=1 | 146.4 | 322.4 | 101.1 |
+| example | 0.33 | FCFS | 214.0 | 478.3 | 149.7 |
+| example | 0.33 | CostInsertion α=0 | 219.6 | 507.3 | 155.4 |
+| example | 0.33 | CostInsertion α=0.5 | 210.7 | 479.9 | 147.5 |
+| example | 0.33 | CostInsertion α=1 | 212.2 | 484.8 | 148.3 |
+| four-car | 0.05 | FCFS | 33.1 | 52.1 | 13.7 |
+| four-car | 0.05 | CostInsertion α=0 | 29.3 | 50.0 | 9.3 |
+| four-car | 0.05 | CostInsertion α=0.5 | 28.2 | 44.8 | 8.6 |
+| four-car | 0.05 | CostInsertion α=1 | 28.2 | 44.8 | 8.6 |
+| four-car | 0.1 | FCFS | 46.6 | 81.5 | 23.8 |
+| four-car | 0.1 | CostInsertion α=0 | 38.5 | 76.9 | 15.0 |
+| four-car | 0.1 | CostInsertion α=0.5 | 38.6 | 76.3 | 15.8 |
+| four-car | 0.1 | CostInsertion α=1 | 38.0 | 70.1 | 15.8 |
+| four-car | 0.2 | FCFS | 82.8 | 141.3 | 50.7 |
+| four-car | 0.2 | CostInsertion α=0 | 66.1 | 134.6 | 34.6 |
+| four-car | 0.2 | CostInsertion α=0.5 | 63.0 | 120.2 | 33.9 |
+| four-car | 0.2 | CostInsertion α=1 | 59.0 | 108.4 | 30.7 |
+| four-car | 0.33 | FCFS | 124.5 | 229.9 | 77.1 |
+| four-car | 0.33 | CostInsertion α=0 | 99.7 | 194.9 | 55.0 |
+| four-car | 0.33 | CostInsertion α=0.5 | 83.1 | 160.2 | 43.8 |
+| four-car | 0.33 | CostInsertion α=1 | 83.6 | 155.2 | 47.2 |
+
+Estimate accuracy at 0.33 req/s (estimated minus real drop-off time; for FCFS a shadow CostInsertion follows its
+answers). Estimates are mostly early because passengers assigned later to the same car delay the earlier ones,
+which no insertion estimate can foresee; for undisturbed passengers in the 4-car building the error is 3–7 s.
+
+| Building / dispatcher | Mean error | Mean abs. error | p95 abs. error | Over-estimated |
+|---|---|---|---|---|
+| example / FCFS | −32.7 | 40.9 | 137.6 | 24% |
+| example / CostInsertion α=0 | −37.0 | 45.7 | 165.7 | 19% |
+| example / CostInsertion α=1 | −33.7 | 41.5 | 141.9 | 21% |
+| four-car / FCFS | −26.9 | 27.7 | 81.6 | 13% |
+| four-car / CostInsertion α=0 | −31.0 | 31.5 | 99.7 | 12% |
+| four-car / CostInsertion α=1 | −16.2 | 17.0 | 59.3 | 19% |
+
+The measurements were run on the code before the 64-per-elevator hard cap (FR-016); with the cap, average total
+time changes by at most +0.7%, and only in the saturated example building (research R2). The scripts are kept
+outside the repo.
