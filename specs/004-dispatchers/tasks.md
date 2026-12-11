@@ -445,7 +445,7 @@ statistics.
   a `CostInsertionDispatcher` fallback and a server that answers some requests and times out on others, the
   fallback's `remembered()` lists every request on exactly the elevator of the final answer (remote or local). Fix
   `src/assignment_3/dispatch/remote.py` if needed.
-- [ ] T023 [US4] (items 3, 11) Register `Remote` in `src/assignment_3/dispatch/registry.py` (FR-018, FR-019, research
+- [x] T023 [US4] (items 3, 11) Register `Remote` in `src/assignment_3/dispatch/registry.py` (FR-018, FR-019, research
   R10): `Remote` with `esp32` builds `RemoteDispatcher(esp32, fallback=<local dispatcher named params.fallback, same
   alpha>)`; re-export `RemoteDispatcher`, `LinkStats`, `FallbackReason` from
   `src/assignment_3/dispatch/__init__.py`.
