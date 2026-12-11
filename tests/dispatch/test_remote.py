@@ -4,6 +4,7 @@ Every test drives the dispatcher against the scripted fake server in ``fake_esp3
 """
 
 import json
+import socket
 import time
 from collections.abc import Sequence
 from typing import Any
@@ -15,6 +16,7 @@ from fake_esp32 import (
     FakeEsp32,
     ServerFactory,
     answer,
+    close,
     delay,
     fragmented,
     garbage,
@@ -25,6 +27,7 @@ from fake_esp32 import (
 )
 
 from assignment_3.dispatch import FcfsDispatcher
+from assignment_3.dispatch import remote as remote_module
 from assignment_3.dispatch.base import DispatcherNotConfiguredError
 from assignment_3.dispatch.remote import (
     FallbackReason,
@@ -32,7 +35,7 @@ from assignment_3.dispatch.remote import (
     LinkStats,
     RemoteDispatcher,
 )
-from assignment_3.model import ElevatorState, Esp32Params, Request, Response
+from assignment_3.model import ElevatorState, Esp32Params, Request, Response, SimulationConfig
 
 #: E1 serves every floor; E2 only 0, 5 and 10.
 CONFIG = make_config([elevator_spec("E1", (0, 10)), elevator_spec("E2", [0, 5, 10])])
@@ -360,3 +363,202 @@ def test_the_fallback_chooses_itself_when_it_answers(fake_esp32: ServerFactory) 
         dispatcher.close()
     assert observed == ["r1"]
     assert assigned == ["r2", "r3"]
+
+
+# ------------------------------------------------------------------------------ T021: link loss
+
+#: A long timeout, so "no waiting" is clearly distinguishable from a timeout.
+LONG_TIMEOUT_MS = 2000
+#: What "no waiting" means here: far below LONG_TIMEOUT_MS.
+QUICK_MS = 500
+
+
+def _timed(dispatcher: RemoteDispatcher, step: tuple[Request, tuple[ElevatorState, ...]]) -> float:
+    """Assign one step and return how long it took, in ms."""
+    started = time.perf_counter()
+    dispatcher.assign(*step)
+    return (time.perf_counter() - started) * 1000
+
+
+def _free_port() -> int:
+    """A local port with nothing listening on it."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+def test_after_the_server_closes_the_fallback_answers_without_waiting(
+    fake_esp32: ServerFactory,
+) -> None:
+    server = fake_esp32([answer("E2"), close()], default=answer("E2"))
+    dispatcher = RemoteDispatcher(
+        _esp32(server, timeout_ms=LONG_TIMEOUT_MS), fallback=FcfsDispatcher()
+    )
+    try:
+        dispatcher.configure(CONFIG)
+        assert dispatcher.assign(*STEPS[0]) == Response("r1", "E2")
+        lost_ms = _timed(dispatcher, STEPS[1])
+        state_after_loss = dispatcher.link_state
+        lines_when_lost = server.lines()
+        down_ms = _timed(dispatcher, STEPS[2])
+        connections_before_configure = server.connections
+        # No I/O once the link is down: the server saw nothing of r3.
+        assert server.lines() == lines_when_lost
+        assert server.requests_seen == 2
+        assert _fallbacks(dispatcher) == {
+            FallbackReason.DISCONNECTED: 1,
+            FallbackReason.NOT_CONNECTED: 1,
+        }
+        # The next configure reconnects and sends the configuration again.
+        dispatcher.configure(CONFIG)
+        again = dispatcher.assign(request("r4", 4.0, 0, 10), _states(4.0))
+    finally:
+        dispatcher.close()
+    assert lost_ms < QUICK_MS
+    assert down_ms < QUICK_MS
+    assert state_after_loss is LinkState.DOWN
+    assert connections_before_configure == 1
+    assert server.connections == 2
+    assert server.lines().count(_line(CONFIG)) == 2
+    assert again == Response("r4", "E2")
+
+
+def test_with_no_server_configure_does_not_raise_and_the_fallback_answers() -> None:
+    esp32 = Esp32Params(host="127.0.0.1", port=_free_port(), timeout_ms=TIMEOUT_MS)
+    dispatcher = RemoteDispatcher(esp32, fallback=FcfsDispatcher())
+    started = time.perf_counter()
+    dispatcher.configure(CONFIG)
+    configure_ms = (time.perf_counter() - started) * 1000
+    answers = [dispatcher.assign(req, states) for req, states in STEPS]
+    dispatcher.close()
+    # The connect is bounded by timeout_ms, even where a refused connect is slow (Windows).
+    assert configure_ms < TIMEOUT_MS + QUICK_MS
+    assert dispatcher.link_state is LinkState.DOWN
+    assert answers == [Response("r1", "E1"), Response("r2", "E1"), Response("r3", "E1")]
+    assert _fallbacks(dispatcher) == {FallbackReason.NOT_CONNECTED: 3}
+    assert dispatcher.stats().remote_answers == 0
+
+
+def test_a_reset_on_a_live_link_reuses_it_and_reconfigures_the_fallback(
+    fake_esp32: ServerFactory,
+) -> None:
+    configured: list[int] = []
+
+    class Spy(FcfsDispatcher):
+        """FCFS that counts its configurations."""
+
+        def configure(self, config: SimulationConfig) -> None:
+            """Configure as FCFS does, and count it."""
+            super().configure(config)
+            configured.append(len(config.building.elevators))
+
+    other = make_config([elevator_spec("A", (0, 4))])
+    asked = request("x1", 0.0, 0, 4)
+    server = fake_esp32(default=answer("E1"))
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=Spy())
+    try:
+        _run(dispatcher)
+        dispatcher.configure(other)
+        got = dispatcher.assign(asked, (state("A", 0),))
+    finally:
+        dispatcher.close()
+    assert configured == [2, 1]
+    assert server.connections == 1
+    assert server.lines()[-3:] == (_line(other), _line(state("A", 0)), _line(asked))
+    # The fake server answers "E1", which the new building does not have: rule 8, fallback.
+    assert got == Response("x1", "A")
+    assert dispatcher.stats().requests == 4
+
+
+def test_a_reset_clears_a_half_read_reply(fake_esp32: ServerFactory) -> None:
+    # The reply's first half arrives before the timeout, the rest long after.
+    split = fragmented("E2", chunks=2, pause_ms=TIMEOUT_MS * 3)
+    server = fake_esp32([split], default=answer("E1"))
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    try:
+        dispatcher.configure(CONFIG)
+        dispatcher.assign(*STEPS[0])
+        assert dispatcher.buffered_bytes > 0
+        dispatcher.configure(CONFIG)
+        assert dispatcher.buffered_bytes == 0
+    finally:
+        dispatcher.close()
+    assert _fallbacks(dispatcher) == {FallbackReason.TIMEOUT: 1}
+
+
+class _BrokenSocket:
+    """A stand-in client socket whose ``recv`` or ``sendall`` raises a chosen error."""
+
+    def __init__(self, *, recv_error: OSError | None, send_error: OSError | None) -> None:
+        """Remember which call fails."""
+        self.recv_error = recv_error
+        self.send_error = send_error
+        self.sends = 0
+        self.closed = False
+
+    def setsockopt(self, *args: object) -> None:
+        """Accept any option."""
+
+    def settimeout(self, value: float | None) -> None:
+        """Accept any timeout."""
+
+    def sendall(self, data: bytes) -> None:
+        """Fail on every send after the first (the config) when a send error is set."""
+        self.sends += 1
+        if self.send_error is not None and self.sends > 1:
+            raise self.send_error
+
+    def recv(self, size: int) -> bytes:
+        """Fail with the chosen error."""
+        raise self.recv_error or TimeoutError()
+
+    def close(self) -> None:
+        """Record the close."""
+        self.closed = True
+
+
+def _patch_link(monkeypatch: pytest.MonkeyPatch, link: object) -> None:
+    """Make the dispatcher's connect return ``link``."""
+    monkeypatch.setattr(remote_module.socket, "create_connection", lambda *args, **kwargs: link)
+
+
+@pytest.mark.parametrize(
+    ("recv_error", "send_error"),
+    [
+        (ConnectionResetError(10054, "reset by peer"), None),
+        (ConnectionAbortedError(10053, "aborted"), None),
+        (BrokenPipeError(32, "broken pipe"), None),
+        (None, BrokenPipeError(32, "broken pipe")),
+        (None, ConnectionResetError(10054, "reset by peer")),
+    ],
+    ids=["recv-reset", "recv-aborted", "recv-broken-pipe", "send-broken-pipe", "send-reset"],
+)
+def test_a_reset_or_failed_send_counts_as_disconnected(
+    monkeypatch: pytest.MonkeyPatch, recv_error: OSError | None, send_error: OSError | None
+) -> None:
+    link = _BrokenSocket(recv_error=recv_error, send_error=send_error)
+    _patch_link(monkeypatch, link)
+    esp32 = Esp32Params(host="127.0.0.1", port=1, timeout_ms=LONG_TIMEOUT_MS)
+    dispatcher = RemoteDispatcher(esp32, fallback=FcfsDispatcher())
+    dispatcher.configure(CONFIG)
+    first = dispatcher.assign(*STEPS[0])
+    second = dispatcher.assign(*STEPS[1])
+    assert (first, second) == (Response("r1", "E1"), Response("r2", "E1"))
+    assert _fallbacks(dispatcher) == {
+        FallbackReason.DISCONNECTED: 1,
+        FallbackReason.NOT_CONNECTED: 1,
+    }
+    assert dispatcher.link_state is LinkState.DOWN
+    assert link.closed
+
+
+def test_configure_survives_a_failed_first_send(monkeypatch: pytest.MonkeyPatch) -> None:
+    link = _BrokenSocket(recv_error=None, send_error=BrokenPipeError(32, "broken pipe"))
+    link.sends = 1  # the very first send (the config) fails
+    _patch_link(monkeypatch, link)
+    esp32 = Esp32Params(host="127.0.0.1", port=1, timeout_ms=TIMEOUT_MS)
+    dispatcher = RemoteDispatcher(esp32, fallback=FcfsDispatcher())
+    dispatcher.configure(CONFIG)
+    assert dispatcher.link_state is LinkState.DOWN
+    assert dispatcher.assign(*STEPS[0]) == Response("r1", "E1")
+    assert _fallbacks(dispatcher) == {FallbackReason.NOT_CONNECTED: 1}
