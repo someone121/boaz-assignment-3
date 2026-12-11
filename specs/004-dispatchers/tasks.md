@@ -425,7 +425,7 @@ statistics.
   - US4 scenario 3: `garbage` → `MALFORMED`; `wrong_elevator` (unknown or not serving both floors) → `RULE8`;
     `other_id` only → fallback with reason `TIMEOUT` (research R8 note);
   - the connection stays open after a timeout.
-- [ ] T021 [US4] (item 11) Add disconnect and unreachable handling to `src/assignment_3/dispatch/remote.py` (FR-022,
+- [x] T021 [US4] (item 11) Add disconnect and unreachable handling to `src/assignment_3/dispatch/remote.py` (FR-022,
   FR-023, clarify Q3). From the T018 review (Windows): treat `ConnectionResetError`, `ConnectionAbortedError` and
   `BrokenPipeError` like EOF (`DISCONNECTED`), since a server close can arrive as WinError 10054. Connect with a short
   timeout (`timeout_ms`), because a connect to a closed port can take 1–2 s there. Set `TCP_NODELAY` on the client

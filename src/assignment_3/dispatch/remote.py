@@ -117,6 +117,10 @@ class _Counters:
         )
 
 
+class _LinkLostError(Exception):
+    """The ESP32 closed or reset the connection (internal; never leaves this module)."""
+
+
 def _encode(message: Any) -> bytes:
     """One contract message as a compact UTF-8 JSON line (esp32-wire.md, "Transport")."""
     text = json.dumps(message.to_contract(), separators=(",", ":"), ensure_ascii=False)
@@ -165,6 +169,11 @@ class RemoteDispatcher:
         return self._fallback
 
     @property
+    def buffered_bytes(self) -> int:
+        """Bytes received but not yet read as a line (diagnostic; ``configure`` clears them)."""
+        return len(self._buffer)
+
+    @property
     def link_state(self) -> LinkState:
         """``UP`` while a connection is open, else ``DOWN``."""
         return LinkState.UP if self._link is not None else LinkState.DOWN
@@ -172,17 +181,26 @@ class RemoteDispatcher:
     def configure(self, config: SimulationConfig) -> None:
         """Configure the fallback, connect (or reuse the open link) and send the configuration.
 
+        A link that cannot be opened or written leaves the dispatcher ``DOWN``: every request up
+        to the next ``configure`` is then answered by the fallback (FR-023). Never raises
+        because of the link.
+
         Args:
             config: The validated simulation configuration.
         """
         self._fallback.configure(config)
         self._config = config
+        # data-model.md: the buffer is cleared. If a reply line was half read, its tail may still
+        # arrive; it then reads as one malformed line, and that one request falls back.
         self._buffer.clear()
         if self._link is None:
-            self._link = socket.create_connection(
-                (self._esp32.host, self._esp32.port), timeout=self._timeout_s()
-            )
-        self._link.sendall(_encode(config))
+            self._link = self._connect()
+        if self._link is not None:
+            try:
+                self._link.settimeout(self._timeout_s())
+                self._link.sendall(_encode(config))
+            except OSError:
+                self._drop_link()
 
     def assign(self, request: Request, elevator_states: Sequence[ElevatorState]) -> Response:
         """Ask the ESP32 for an elevator; let the fallback answer when the ESP32 cannot.
@@ -207,15 +225,20 @@ class RemoteDispatcher:
         self._counters.requests += 1
         link = self._link
         if link is None:
-            raise ConnectionError("no link to the ESP32")
+            return self._fall_back(FallbackReason.NOT_CONNECTED, request, elevator_states)
         started = time.perf_counter_ns()
         deadline = started + self._esp32.timeout_ms * _NS_PER_MS
-        link.settimeout(self._timeout_s())
-        link.sendall(b"".join(_encode(m) for m in (*elevator_states, request)))
-        outcome = self._await_answer(link, request, config, deadline)
+        try:
+            link.settimeout(self._timeout_s())
+            link.sendall(b"".join(_encode(m) for m in (*elevator_states, request)))
+            outcome = self._await_answer(link, request, config, deadline)
+        except (_LinkLostError, OSError):
+            # Also a sendall timeout: a partial write desynchronises the stream, so the link
+            # is dropped and the reason is DISCONNECTED.
+            self._drop_link()
+            outcome = FallbackReason.DISCONNECTED
         if isinstance(outcome, FallbackReason):
-            self._counters.fallbacks[outcome] += 1
-            return self._fallback.assign(request, elevator_states)
+            return self._fall_back(outcome, request, elevator_states)
         self._counters.record_remote_answer((time.perf_counter_ns() - started) / _NS_PER_MS)
         self._fallback.observe(request, elevator_states, outcome)
         return outcome
@@ -226,9 +249,42 @@ class RemoteDispatcher:
 
     def close(self) -> None:
         """Close the connection, if any. Safe to call more than once."""
+        self._drop_link()
+
+    def _connect(self) -> socket.socket | None:
+        """Open the link, bounded by ``timeout_ms``; ``None`` if the ESP32 is unreachable.
+
+        The bound is per address: a host name with several addresses may take longer, and its
+        name lookup is not bounded, so ``esp32.host`` should be an IP address.
+        """
+        try:
+            link = socket.create_connection(
+                (self._esp32.host, self._esp32.port), timeout=self._timeout_s()
+            )
+        except OSError:
+            return None
+        try:
+            link.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            link.close()
+            return None
+        return link
+
+    def _drop_link(self) -> None:
+        """Close the link (if any) and forget it; the dispatcher is then ``DOWN``."""
         link, self._link = self._link, None
         if link is not None:
-            link.close()
+            try:
+                link.close()
+            except OSError:
+                pass
+
+    def _fall_back(
+        self, reason: FallbackReason, request: Request, elevator_states: Sequence[ElevatorState]
+    ) -> Response:
+        """Count the reason and let the fallback choose (it updates its own model)."""
+        self._counters.fallbacks[reason] += 1
+        return self._fallback.assign(request, elevator_states)
 
     def _timeout_s(self) -> float:
         """The reply timeout in seconds."""
@@ -243,6 +299,9 @@ class RemoteDispatcher:
         A valid ``Response`` for another request is stale: counted, discarded, and reading goes
         on. This request's answer is ``RULE8`` when its elevator does not stop at both floors.
         No answer by ``deadline`` (``perf_counter_ns``) is ``TIMEOUT``.
+
+        Raises:
+            _LinkLostError: If the ESP32 closes or resets the connection.
         """
         while True:
             line = self._read_line(link, deadline)
@@ -267,6 +326,10 @@ class RemoteDispatcher:
 
         Each ``recv`` waits only for the time left until ``deadline``, so stale lines never
         extend the wait.
+
+        Raises:
+            _LinkLostError: On end of file, or a reset or abort by the peer. On Windows a close
+                by the server can arrive as ``ConnectionResetError`` (WinError 10054).
         """
         end = self._buffer.find(b"\n")
         while end < 0:
@@ -278,6 +341,10 @@ class RemoteDispatcher:
                 chunk = link.recv(_RECV_BYTES)
             except TimeoutError:
                 continue  # re-check the deadline: a socket timeout may end a little early
+            except OSError as exc:  # ConnectionResetError, ConnectionAbortedError, ...
+                raise _LinkLostError from exc
+            if not chunk:
+                raise _LinkLostError
             self._buffer += chunk
             end = self._buffer.find(b"\n")
         line = bytes(self._buffer[:end])
