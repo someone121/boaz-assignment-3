@@ -42,6 +42,7 @@ from assignment_3.dispatch.registry import (
     available_dispatchers,
     create_dispatcher,
 )
+from assignment_3.dispatch.remote import FallbackReason, LinkStats, RemoteDispatcher
 from assignment_3.dispatch.scan import ScanDispatcher
 from assignment_3.dispatch.sweep import PlannedStop, StopPlan, estimate_plan
 
@@ -54,15 +55,18 @@ __all__ = [
     "DispatcherRegistryMissingError",
     "ElevatorStatesMismatchError",
     "Esp32SettingsMissingError",
+    "FallbackReason",
     "FcfsDispatcher",
     "Follower",
     "InputsHeader",
     "InputsLine",
+    "LinkStats",
     "MotionProfile",
     "NEAR_TIE_REL",
     "Phase",
     "PlannedStop",
     "RememberedPassenger",
+    "RemoteDispatcher",
     "ReplayResult",
     "Replayable",
     "ScanDispatcher",

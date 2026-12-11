@@ -7,18 +7,39 @@ from collections.abc import Callable
 from assignment_3.dispatch.base import Dispatcher
 from assignment_3.dispatch.cost_insertion import CostInsertionDispatcher
 from assignment_3.dispatch.fcfs import FcfsDispatcher
+from assignment_3.dispatch.remote import LocalDispatcher, RemoteDispatcher
 from assignment_3.dispatch.scan import ScanDispatcher
 from assignment_3.model import DispatcherName, DispatcherParams, Esp32Params
 
 #: One factory per implemented dispatcher: ``(params, esp32) -> new, unconfigured instance``.
 _Factory = Callable[[DispatcherParams, Esp32Params | None], Dispatcher]
 
+_LOCAL_FACTORIES: dict[DispatcherName, Callable[[DispatcherParams], LocalDispatcher]] = {
+    DispatcherName.FCFS: lambda _params: FcfsDispatcher(),
+    DispatcherName.SCAN: lambda _params: ScanDispatcher(),
+    DispatcherName.COST_INSERTION: lambda params: CostInsertionDispatcher(alpha=params.alpha),
+}
+
+
+def _remote(params: DispatcherParams, esp32: Esp32Params | None) -> Dispatcher:
+    """Build a RemoteDispatcher whose fallback is the local dispatcher ``params.fallback``.
+
+    The fallback gets the same ``alpha`` (research R10). ``DispatcherParams`` (feature 001)
+    already refuses a ``Remote`` fallback, so ``params.fallback`` is always a local name.
+    """
+    if esp32 is None:  # create_dispatcher checks first; repeated here for the type checker
+        raise Esp32SettingsMissingError
+    return RemoteDispatcher(esp32, fallback=_LOCAL_FACTORIES[params.fallback](params))
+
+
+def _local(make: Callable[[DispatcherParams], LocalDispatcher]) -> _Factory:
+    """Adapt a local factory to the ``(params, esp32)`` shape; local dispatchers ignore esp32."""
+    return lambda params, _esp32: make(params)
+
+
 _FACTORIES: dict[DispatcherName, _Factory] = {
-    DispatcherName.FCFS: lambda _params, _esp32: FcfsDispatcher(),
-    DispatcherName.SCAN: lambda _params, _esp32: ScanDispatcher(),
-    DispatcherName.COST_INSERTION: lambda params, _esp32: CostInsertionDispatcher(
-        alpha=params.alpha
-    ),
+    **{name: _local(make) for name, make in _LOCAL_FACTORIES.items()},
+    DispatcherName.REMOTE: _remote,
 }
 
 

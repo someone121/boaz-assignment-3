@@ -12,6 +12,7 @@ from assignment_3.dispatch import (
     UnknownDispatcherError,
     available_dispatchers,
     create_dispatcher,
+    registry,
 )
 from assignment_3.model import (
     DispatcherName,
@@ -29,11 +30,13 @@ def _params(name: DispatcherName) -> DispatcherParams:
 
 
 def test_available_dispatchers_in_feature_003() -> None:
-    # Feature 004 registers SCAN and CostInsertion (plan SI-2, Track A edit flagged in the PR).
+    # Feature 004 registers SCAN, CostInsertion and Remote (plan SI-2, Track A edit flagged
+    # in the PR).
     assert available_dispatchers() == (
         DispatcherName.FCFS,
         DispatcherName.SCAN,
         DispatcherName.COST_INSERTION,
+        DispatcherName.REMOTE,
     )
 
 
@@ -57,32 +60,28 @@ def test_esp32_is_keyword_only() -> None:
 
 @pytest.mark.parametrize("name", available_dispatchers())
 def test_every_created_dispatcher_is_unconfigured(name: DispatcherName) -> None:
-    dispatcher = create_dispatcher(_params(name))
+    # Remote needs the esp32 settings (004 T023); the others ignore them.
+    dispatcher = create_dispatcher(_params(name), esp32=ESP32)
     with pytest.raises(DispatcherNotConfiguredError):
         dispatcher.assign(Request("r1", 0.0, 0, 1), [ElevatorState("E1", 0.0, 0, (), 0, 0.0)])
 
 
-@pytest.mark.parametrize(
-    ("name", "text"),
-    [
-        # CostInsertion is registered by 004 (plan SI-2, Track A edit flagged in the PR).
-        (DispatcherName.REMOTE, "Remote"),
-    ],
-)
-def test_unimplemented_dispatcher_raises(name: DispatcherName, text: str) -> None:
+def test_unimplemented_dispatcher_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 004 registers every DispatcherName (plan SI-2, Track A edit flagged in the PR), so Remote
+    # is taken out of the registry here to keep the "not available yet" path covered.
+    monkeypatch.delitem(registry._FACTORIES, DispatcherName.REMOTE)
     with pytest.raises(UnknownDispatcherError) as caught:
-        create_dispatcher(_params(name), esp32=ESP32)
+        create_dispatcher(_params(DispatcherName.REMOTE), esp32=ESP32)
     error = caught.value
     assert isinstance(error, ValueError)
-    assert error.name is name
-    # SCAN and CostInsertion are registered by 004 (plan SI-2, Track A edit flagged in the PR).
+    assert error.name is DispatcherName.REMOTE
     assert error.available == (
         DispatcherName.FCFS,
         DispatcherName.SCAN,
         DispatcherName.COST_INSERTION,
     )
     assert str(error) == (
-        f"dispatcher '{text}' is not available yet; available: FCFS, SCAN, CostInsertion"
+        "dispatcher 'Remote' is not available yet; available: FCFS, SCAN, CostInsertion"
     )
 
 

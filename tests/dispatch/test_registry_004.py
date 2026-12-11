@@ -1,4 +1,4 @@
-"""Tests for the 004 registry changes: SCAN, CostInsertion, Remote needs esp32 (T007, T012, R10)."""
+"""Tests for the 004 registry changes: SCAN, CostInsertion, Remote (T007, T012, T023, R10)."""
 
 import json
 import pickle
@@ -11,8 +11,8 @@ from assignment_3.dispatch import (
     DispatcherNotConfiguredError,
     Esp32SettingsMissingError,
     FcfsDispatcher,
+    RemoteDispatcher,
     ScanDispatcher,
-    UnknownDispatcherError,
     available_dispatchers,
     create_dispatcher,
 )
@@ -36,11 +36,12 @@ def _params(name: DispatcherName) -> DispatcherParams:
     return DispatcherParams(name, alpha=0.5, fallback=DispatcherName.FCFS)
 
 
-def test_available_dispatchers_are_fcfs_scan_and_cost_insertion() -> None:
+def test_available_dispatchers_are_all_four_in_name_order() -> None:
     assert available_dispatchers() == (
         DispatcherName.FCFS,
         DispatcherName.SCAN,
         DispatcherName.COST_INSERTION,
+        DispatcherName.REMOTE,
     )
 
 
@@ -72,10 +73,30 @@ def test_remote_without_esp32_raises_settings_missing() -> None:
     assert str(caught.value) == R10_MESSAGE
 
 
-def test_remote_with_esp32_is_still_unknown_until_us4() -> None:
-    with pytest.raises(UnknownDispatcherError) as caught:
-        create_dispatcher(_params(DispatcherName.REMOTE), esp32=ESP32)
-    assert not isinstance(caught.value, Esp32SettingsMissingError)
+@pytest.mark.parametrize(
+    ("fallback", "kind"),
+    [
+        (DispatcherName.FCFS, FcfsDispatcher),
+        (DispatcherName.SCAN, ScanDispatcher),
+        (DispatcherName.COST_INSERTION, CostInsertionDispatcher),
+    ],
+)
+def test_remote_with_esp32_wraps_the_named_fallback(fallback: DispatcherName, kind: type) -> None:
+    """US1 scenario 11, second half (FR-018, research R10)."""
+    params = DispatcherParams(DispatcherName.REMOTE, alpha=0.25, fallback=fallback)
+    first = create_dispatcher(params, esp32=ESP32)
+    second = create_dispatcher(params, esp32=ESP32)
+    assert isinstance(first, RemoteDispatcher)
+    assert first is not second
+    assert first.fallback is not second.fallback
+    assert first.esp32 == ESP32
+    assert type(first.fallback) is kind
+    if isinstance(first.fallback, CostInsertionDispatcher):
+        assert first.fallback.alpha == 0.25
+    # Unconfigured, and no connection was attempted.
+    assert first.stats().requests == 0
+    with pytest.raises(DispatcherNotConfiguredError):
+        first.assign(Request("r1", 0.0, 0, 1), [ElevatorState("E1", 0.0, 0, (), 0, 0.0)])
 
 
 def test_esp32_settings_missing_error_survives_pickling() -> None:
