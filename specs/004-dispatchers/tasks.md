@@ -395,7 +395,7 @@ statistics.
 
   Tests first, in `tests/dispatch/test_fake_esp32.py`: a raw socket client receives the scripted answers; `close`
   ends the connection; `silent` sends nothing; received lines are recorded in order.
-- [ ] T019 [US4] (item 11) Implement the happy path of `RemoteDispatcher` in `src/assignment_3/dispatch/remote.py`
+- [x] T019 [US4] (item 11) Implement the happy path of `RemoteDispatcher` in `src/assignment_3/dispatch/remote.py`
   (FR-022, research R6, R7, [contracts/esp32-wire.md](contracts/esp32-wire.md)).
   - Types: `LinkState` (`data-model.md LinkState` values), `FallbackReason` (`data-model.md FallbackReason` values),
     `LinkStats` (`data-model.md LinkStats.requests`, `LinkStats.remote_answers`, `LinkStats.fallbacks`,
