@@ -4,12 +4,25 @@ Every test drives the dispatcher against the scripted fake server in ``fake_esp3
 """
 
 import json
+import time
 from collections.abc import Sequence
 from typing import Any
 
 import pytest
 from builders import elevator_spec, make_config, request, state
-from fake_esp32 import FakeEsp32, ServerFactory, answer, fragmented
+from fake_esp32 import (
+    Behaviour,
+    FakeEsp32,
+    ServerFactory,
+    answer,
+    delay,
+    fragmented,
+    garbage,
+    late,
+    other_id,
+    silent,
+    wrong_elevator,
+)
 
 from assignment_3.dispatch import FcfsDispatcher
 from assignment_3.dispatch.base import DispatcherNotConfiguredError
@@ -197,3 +210,153 @@ def test_a_second_configure_reuses_the_link_and_keeps_the_stats(
     assert server.connections == 1
     assert server.lines().count(_line(CONFIG)) == 2
     assert (stats.requests, stats.remote_answers) == (6, 6)
+
+
+# ------------------------------------------------------------------------------ T020: failures
+
+#: Slack allowed on top of the timeout (US4 scenario 2).
+SLACK_MS = 50
+
+
+def _fallbacks(dispatcher: RemoteDispatcher) -> dict[FallbackReason, int]:
+    """The non-zero fallback counts by reason."""
+    return {reason: count for reason, count in dispatcher.stats().fallbacks if count}
+
+
+def test_a_silent_request_is_answered_by_the_fallback_within_the_timeout(
+    fake_esp32: ServerFactory,
+) -> None:
+    server = fake_esp32([silent(), answer("E2")])
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    try:
+        dispatcher.configure(CONFIG)
+        started = time.perf_counter()
+        first = dispatcher.assign(*STEPS[0])
+        waited_ms = (time.perf_counter() - started) * 1000
+        second = dispatcher.assign(*STEPS[1])
+        link_state = dispatcher.link_state
+    finally:
+        dispatcher.close()
+    # Both idle at 0: FCFS takes E1, the first in config order.
+    assert first == Response("r1", "E1")
+    assert TIMEOUT_MS <= waited_ms < TIMEOUT_MS + SLACK_MS
+    assert second == Response("r2", "E2")
+    assert _fallbacks(dispatcher) == {FallbackReason.TIMEOUT: 1}
+    assert dispatcher.stats().remote_answers == 1
+    # A timeout does not close the connection.
+    assert link_state is LinkState.UP
+    assert server.connections == 1
+
+
+def test_a_late_reply_is_discarded_and_never_taken_as_the_next_answer(
+    fake_esp32: ServerFactory,
+) -> None:
+    # r1's reply ("E2") comes ~100 ms into r2's wait; r2's own reply ("E1") comes after it.
+    server = fake_esp32([late(TIMEOUT_MS + 100, "E2"), delay(150, "E1")])
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    try:
+        dispatcher.configure(CONFIG)
+        first = dispatcher.assign(*STEPS[0])
+        second = dispatcher.assign(*STEPS[1])
+    finally:
+        dispatcher.close()
+    assert first == Response("r1", "E1")
+    assert second == Response("r2", "E1")
+    stats = dispatcher.stats()
+    assert stats.stale_lines == 1
+    assert _fallbacks(dispatcher) == {FallbackReason.TIMEOUT: 1}
+
+
+def test_the_deadline_counts_from_the_send_not_from_each_line(fake_esp32: ServerFactory) -> None:
+    # A stale line at 0.6 x the timeout must not restart the wait (that would take ~1.6 x).
+    stale_later = Behaviour("other_id", "E2", delay_ms=TIMEOUT_MS * 6 // 10, then_answer=False)
+    server = fake_esp32([stale_later])
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    try:
+        dispatcher.configure(CONFIG)
+        started = time.perf_counter()
+        dispatcher.assign(*STEPS[0])
+        waited_ms = (time.perf_counter() - started) * 1000
+    finally:
+        dispatcher.close()
+    assert TIMEOUT_MS <= waited_ms < TIMEOUT_MS + SLACK_MS
+    assert dispatcher.stats().stale_lines == 1
+    assert _fallbacks(dispatcher) == {FallbackReason.TIMEOUT: 1}
+
+
+@pytest.mark.parametrize(
+    ("behaviour", "reason"),
+    [
+        (garbage(), FallbackReason.MALFORMED),
+        (wrong_elevator("NOPE"), FallbackReason.RULE8),
+        # E2 does not stop at 2 (r3 goes 2 -> 8): known elevator, rule 8 broken.
+        (wrong_elevator("E2"), FallbackReason.RULE8),
+        (other_id("E2", then_answer=False), FallbackReason.TIMEOUT),
+    ],
+    ids=["garbage", "unknown-elevator", "not-serving", "other-id-only"],
+)
+def test_a_bad_answer_is_replaced_by_the_fallback(
+    fake_esp32: ServerFactory, behaviour: Behaviour, reason: FallbackReason
+) -> None:
+    # The server's later answer (E2) differs from the fallback's (FCFS: E1, first in order).
+    server = fake_esp32([behaviour], default=answer("E2"))
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    req, states = STEPS[2]
+    try:
+        dispatcher.configure(CONFIG)
+        got = dispatcher.assign(req, states)
+        after = dispatcher.assign(request("r4", 4.0, 0, 10), _states(4.0, e1=4, e2=5))
+        link_state = dispatcher.link_state
+    finally:
+        dispatcher.close()
+    # Only E1 serves 2 and 8.
+    assert got == Response("r3", "E1")
+    assert after == Response("r4", "E2")
+    assert _fallbacks(dispatcher) == {reason: 1}
+    assert dispatcher.stats().remote_answers == 1
+    assert link_state is LinkState.UP
+
+
+def test_another_id_before_the_real_answer_is_stale_and_the_answer_is_taken(
+    fake_esp32: ServerFactory,
+) -> None:
+    server = fake_esp32([other_id("E2")])
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=FcfsDispatcher())
+    try:
+        dispatcher.configure(CONFIG)
+        got = dispatcher.assign(*STEPS[0])
+    finally:
+        dispatcher.close()
+    assert got == Response("r1", "E2")
+    stats = dispatcher.stats()
+    assert (stats.stale_lines, stats.remote_answers) == (1, 1)
+    assert _fallbacks(dispatcher) == {}
+
+
+def test_the_fallback_chooses_itself_when_it_answers(fake_esp32: ServerFactory) -> None:
+    observed: list[str] = []
+    assigned: list[str] = []
+
+    class Spy(FcfsDispatcher):
+        """FCFS that records how it was used."""
+
+        def observe(
+            self, request: Request, elevator_states: Sequence[ElevatorState], response: Response
+        ) -> None:
+            """Observe as FCFS does, and record the request."""
+            super().observe(request, elevator_states, response)
+            observed.append(request.request_id)
+
+        def assign(self, request: Request, elevator_states: Sequence[ElevatorState]) -> Response:
+            """Assign as FCFS does, and record the request."""
+            assigned.append(request.request_id)
+            return super().assign(request, elevator_states)
+
+    server = fake_esp32([answer("E2"), silent(), garbage()])
+    dispatcher = RemoteDispatcher(_esp32(server, timeout_ms=100), fallback=Spy())
+    try:
+        _run(dispatcher)
+    finally:
+        dispatcher.close()
+    assert observed == ["r1"]
+    assert assigned == ["r2", "r3"]

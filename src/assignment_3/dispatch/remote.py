@@ -22,15 +22,18 @@ from typing import Any, ClassVar, Protocol
 from assignment_3.dispatch.base import Dispatcher, DispatcherNotConfiguredError
 from assignment_3.dispatch.follower import Follower
 from assignment_3.model import (
+    ContractValidationError,
     DispatcherName,
     ElevatorState,
     Esp32Params,
     Request,
     Response,
     SimulationConfig,
+    response_violations,
 )
 
 _NS_PER_MS = 1_000_000
+_NS_PER_S = 1_000_000_000
 _RECV_BYTES = 4096
 
 
@@ -182,30 +185,40 @@ class RemoteDispatcher:
         self._link.sendall(_encode(config))
 
     def assign(self, request: Request, elevator_states: Sequence[ElevatorState]) -> Response:
-        """Ask the ESP32 for an elevator and let the fallback follow the answer.
+        """Ask the ESP32 for an elevator; let the fallback answer when the ESP32 cannot.
+
+        The ESP32's answer is used when a valid ``Response`` for this request arrives within
+        ``timeout_ms`` of the start of sending; the fallback then observes it (FR-024).
+        Otherwise the fallback chooses, and the reason is counted (FR-023, research R8).
 
         Args:
             request: The new call.
             elevator_states: One state per elevator, in config order.
 
         Returns:
-            The ESP32's answer.
+            The ESP32's answer, or the fallback's.
 
         Raises:
             DispatcherNotConfiguredError: If called before ``configure``.
         """
-        if self._config is None:
+        config = self._config
+        if config is None:
             raise DispatcherNotConfiguredError
         self._counters.requests += 1
         link = self._link
         if link is None:
             raise ConnectionError("no link to the ESP32")
         started = time.perf_counter_ns()
+        deadline = started + self._esp32.timeout_ms * _NS_PER_MS
+        link.settimeout(self._timeout_s())
         link.sendall(b"".join(_encode(m) for m in (*elevator_states, request)))
-        response = self._read_response(link, request)
+        outcome = self._await_answer(link, request, config, deadline)
+        if isinstance(outcome, FallbackReason):
+            self._counters.fallbacks[outcome] += 1
+            return self._fallback.assign(request, elevator_states)
         self._counters.record_remote_answer((time.perf_counter_ns() - started) / _NS_PER_MS)
-        self._fallback.observe(request, elevator_states, response)
-        return response
+        self._fallback.observe(request, elevator_states, outcome)
+        return outcome
 
     def stats(self) -> LinkStats:
         """Return a snapshot of the link statistics (they are never reset)."""
@@ -221,21 +234,51 @@ class RemoteDispatcher:
         """The reply timeout in seconds."""
         return self._esp32.timeout_ms / 1000
 
-    def _read_response(self, link: socket.socket, request: Request) -> Response:
-        """Read lines until the one that answers ``request``; other ids are counted as stale."""
-        link.settimeout(self._timeout_s())
-        while True:
-            line = self._read_line(link)
-            response = Response.from_contract(json.loads(line))
-            if response.request_id == request.request_id:
-                return response
-            self._counters.stale_lines += 1
+    def _await_answer(
+        self, link: socket.socket, request: Request, config: SimulationConfig, deadline: int
+    ) -> Response | FallbackReason:
+        """Read reply lines until this request's answer, or the reason to fall back (R8).
 
-    def _read_line(self, link: socket.socket) -> bytes:
-        """Return the next complete line from the link, without its line ending."""
+        A line that is not JSON, not an object or not a contract ``Response`` is ``MALFORMED``.
+        A valid ``Response`` for another request is stale: counted, discarded, and reading goes
+        on. This request's answer is ``RULE8`` when its elevator does not stop at both floors.
+        No answer by ``deadline`` (``perf_counter_ns``) is ``TIMEOUT``.
+        """
+        while True:
+            line = self._read_line(link, deadline)
+            if line is None:
+                return FallbackReason.TIMEOUT
+            try:
+                data = json.loads(line)
+                if not isinstance(data, dict):
+                    return FallbackReason.MALFORMED
+                response = Response.from_contract(data)
+            except (UnicodeDecodeError, json.JSONDecodeError, ContractValidationError):
+                return FallbackReason.MALFORMED
+            if response.request_id != request.request_id:
+                self._counters.stale_lines += 1
+                continue
+            if response_violations(response, request, config.building):
+                return FallbackReason.RULE8
+            return response
+
+    def _read_line(self, link: socket.socket, deadline: int) -> bytes | None:
+        """Return the next complete line, without its line ending; ``None`` past ``deadline``.
+
+        Each ``recv`` waits only for the time left until ``deadline``, so stale lines never
+        extend the wait.
+        """
         end = self._buffer.find(b"\n")
         while end < 0:
-            self._buffer += link.recv(_RECV_BYTES)
+            remaining = deadline - time.perf_counter_ns()
+            if remaining <= 0:
+                return None
+            link.settimeout(remaining / _NS_PER_S)
+            try:
+                chunk = link.recv(_RECV_BYTES)
+            except TimeoutError:
+                continue  # re-check the deadline: a socket timeout may end a little early
+            self._buffer += chunk
             end = self._buffer.find(b"\n")
         line = bytes(self._buffer[:end])
         del self._buffer[: end + 1]
