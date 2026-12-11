@@ -143,7 +143,7 @@ These are the minimum set:
 | `scan_basic` | strict | SCAN on the parity building |
 | `scan_edge` | strict (`custom`) | SCAN edge cases: idle-elevator case, source at the reported floor, down-call passed on the way up, all-full, reset |
 | `costins_a1_basic` | strict | CostInsertion α = 1 on the parity building |
-| `costins_a1_edge` | strict (`custom`) | CostInsertion α = 1 edge cases: ghost and persons cap, tie, all-full, reset, and the hard cap (65 passengers on one car; the cap decides `CAPX`) |
+| `costins_a1_edge` | strict (`custom`) | CostInsertion α = 1 edge cases: ghost and persons cap, tie, all-full, reset, long request ids (40 and 63 bytes), and the hard cap (65 passengers on one car; the cap decides `CAPX`) |
 | `costins_a1_alpha_design` | strict (`custom`) | the alpha-design stream with α = 1 |
 | `costins_a0_alpha_design` | strict (`custom`) | the same stream with α = 0, giving a different answer on the designed request |
 | `fcfs_soak`, `scan_soak`, `costins_a1_soak` | strict | the 200 requests of `soak_200_parity.jsonl`, answered by each algorithm |
@@ -182,9 +182,10 @@ test replays every file above.
    allocated once at `configure`. When an elevator would hold 65, its earliest-assigned entry is dropped, exactly as in
    Python; the firmware never allocates per request. At least one committed vector drives one elevator past 64 remembered
    passengers, so the port's cap is checked against Python's.
-9. **Maximum `request_id` length — PROPOSED, needs agreement.** The contract sets only `minLength: 1` for
-   `request_id`, no maximum, and the contract is frozen. Proposal: the firmware stores ids in a 32-byte buffer (at most
-   31 bytes of UTF-8 plus the terminator). A longer id is not truncated (a truncated id could not be echoed in the
+9. **Maximum `request_id` length: 63 bytes.** The contract sets only `minLength: 1` for `request_id`, no maximum,
+   and the contract is frozen, so the firmware fixes its own limit: ids are stored in a 64-byte buffer (at most 63
+   bytes of UTF-8 plus the terminator). That fits a UUID (36 characters) plus a re-request suffix such as `-123`, so
+   other classes' simulators can use UUID ids. A longer id is not truncated (a truncated id could not be echoed in the
    `Response`); the firmware sends no answer for it, so `RemoteDispatcher` times out and falls back to the local
-   dispatcher, as for any missing answer. Every id in the parity vectors is at most 31 bytes. Ids such as `R1234-12`
-   are far below the limit.
+   dispatcher, as for any missing answer. `costins_a1_edge` carries a 40-character id and one of exactly 63 bytes,
+   which the port must echo whole in its `Response`. No id in any vector is longer than 63 bytes.
