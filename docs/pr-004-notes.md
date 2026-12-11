@@ -34,10 +34,10 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
   to write a file with a state over capacity; `tests/dispatch/test_parity_inputs.py` checks the same. Because no car
   is ever full, T018 should not change these runs. Re-capturing after T018 is optional and must be a reviewed change.
 
-- **Proposed, needs agreement: maximum `request_id` length for the firmware.** The frozen contract gives
-  `request_id` no maximum length. `specs/004-dispatchers/contracts/parity-vectors.md` (C++ requirement 9) proposes a
-  32-byte buffer (at most 31 bytes). A longer id gets no answer from the ESP32, so `RemoteDispatcher` falls back to
-  the local dispatcher. Partner and class: confirm or choose another limit.
+- **Maximum `request_id` length for the firmware: 63 bytes (decided).** The frozen contract gives `request_id` no
+  maximum length. `specs/004-dispatchers/contracts/parity-vectors.md` (C++ requirement 9) fixes a 64-byte buffer (at
+  most 63 bytes), so a UUID plus a re-request suffix fits. A longer id gets no answer from the ESP32, so
+  `RemoteDispatcher` falls back to the local dispatcher. `costins_a1_edge` carries ids of 40 and 63 bytes.
 
 - The commit `chore: base 004 on 003 9eb69f3 (T001)` names the 003 commit 004 was first based on. 004 has since
   been rebased onto a newer 003 (`1cf5179`, T017); every commit was re-tested on that base.

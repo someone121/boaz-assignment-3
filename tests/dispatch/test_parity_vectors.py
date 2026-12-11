@@ -264,3 +264,29 @@ def test_near_ties_in_the_header_count_the_flagged_lines(name: str) -> None:
     rows = [json.loads(row) for row in _path(name).read_text(encoding="utf-8").splitlines()]
     flagged = sum(1 for row in rows[1:] if row.get("score_gap", {}).get("near_tie") is True)
     assert rows[0]["near_ties"] == flagged
+
+
+# ------------------------------------------------------------------------------ request_id length
+
+#: The firmware's request_id limit (parity-vectors.md, C++ requirement 9): a 64-byte buffer.
+MAX_REQUEST_ID_BYTES = 63
+#: A UUID plus a re-request suffix, as another class's simulator might send.
+LONG_ID = "3f2b8c1e-9a4d-4e7b-b6c5-1d2e3f4a5b6c-123"
+#: An id of exactly the limit.
+LIMIT_ID = "L" * MAX_REQUEST_ID_BYTES
+
+
+def test_the_edge_file_answers_long_request_ids_normally() -> None:
+    assert (len(LONG_ID), len(LIMIT_ID.encode("utf-8"))) == (40, 63)
+    answers = _answers("costins_a1_edge")
+    assert (answers[LONG_ID], answers[LIMIT_ID]) == ("B", "A")
+    replayed = {r.actual.request_id for r in replay_vector(_path("costins_a1_edge"))}
+    assert {LONG_ID, LIMIT_ID} <= replayed
+
+
+@pytest.mark.parametrize("name", sorted(TABLE))
+def test_every_request_id_fits_the_firmware_limit(name: str) -> None:
+    _, lines = read_vector(_path(name))
+    for line in lines:
+        if isinstance(line, Request):
+            assert len(line.request_id.encode("utf-8")) <= MAX_REQUEST_ID_BYTES, line.request_id

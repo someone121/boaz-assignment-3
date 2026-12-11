@@ -297,8 +297,15 @@ def cap_segment() -> Stream:
     return lines
 
 
+#: Long request ids (parity-vectors.md, C++ requirement 9: at most 63 bytes). A UUID plus a
+#: re-request suffix (40 characters), and an id of exactly the limit. The firmware must
+#: echo both whole in its Response.
+LONG_ID: Final = "3f2b8c1e-9a4d-4e7b-b6c5-1d2e3f4a5b6c-123"
+LIMIT_ID: Final = "L" * 63
+
+
 def costins_edge() -> Stream:
-    """Config-order tie, a ghost dropped by the persons cap, all-full, a reset, the hard cap."""
+    """Config-order tie, a ghost, all-full, long ids, a reset, the hard cap."""
     config = custom("CostInsertion edge", [elevator("A", (0, 10)), elevator("B", (0, 10))], (0, 10))
     return [
         config,
@@ -314,6 +321,8 @@ def costins_edge() -> Stream:
             4,
             7,
         ),
+        *step([st("A", 20.0, 7, [10]), st("B", 20.0, 6, [7])], LONG_ID, 20.0, 3, 9),
+        *step([st("A", 21.0, 7, [10]), st("B", 21.0, 6, [7, 3, 9])], LIMIT_ID, 21.0, 1, 5),
         *cap_segment(),
     ]
 
