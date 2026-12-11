@@ -415,7 +415,7 @@ statistics.
   - `LinkStats` after the run: `requests`, `remote_answers`, latency min ≤ avg ≤ max, no fallbacks;
   - `RemoteDispatcher(esp32, fallback=<object without observe>)` raises `TypeError`;
   - `close()` twice does not raise.
-- [ ] T020 [US4] (item 11) Add timeout, stale-reply and bad-answer handling to `src/assignment_3/dispatch/remote.py`
+- [x] T020 [US4] (item 11) Add timeout, stale-reply and bad-answer handling to `src/assignment_3/dispatch/remote.py`
   (FR-023, research R6, R8).
 
   Tests first, in `tests/dispatch/test_remote.py`:
