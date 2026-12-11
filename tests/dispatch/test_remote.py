@@ -26,7 +26,7 @@ from fake_esp32 import (
     wrong_elevator,
 )
 
-from assignment_3.dispatch import FcfsDispatcher
+from assignment_3.dispatch import CostInsertionDispatcher, FcfsDispatcher
 from assignment_3.dispatch import remote as remote_module
 from assignment_3.dispatch.base import DispatcherNotConfiguredError
 from assignment_3.dispatch.remote import (
@@ -562,3 +562,49 @@ def test_configure_survives_a_failed_first_send(monkeypatch: pytest.MonkeyPatch)
     assert dispatcher.link_state is LinkState.DOWN
     assert dispatcher.assign(*STEPS[0]) == Response("r1", "E1")
     assert _fallbacks(dispatcher) == {FallbackReason.NOT_CONNECTED: 1}
+
+
+# ------------------------------------------------------------------------------ T022: model sync
+
+
+def test_the_cost_insertion_fallback_remembers_every_final_answer(
+    fake_esp32: ServerFactory,
+) -> None:
+    """US4 scenario 6 (FR-024): remote and local answers both reach the fallback's model."""
+    script = [
+        answer("E2"),
+        silent(),
+        answer("E1"),
+        garbage(),
+        wrong_elevator("NOPE"),
+        answer("E2"),
+        other_id("E1", then_answer=False),
+        answer("E1"),
+    ]
+    trips = [(0, 10), (10, 5), (5, 0), (0, 5), (10, 0), (5, 10), (0, 10), (10, 5)]
+    server = fake_esp32(script)
+    fallback = CostInsertionDispatcher(alpha=1.0)
+    dispatcher = RemoteDispatcher(_esp32(server), fallback=fallback)
+    index = {"E1": 0, "E2": 1}  # config order
+    queues: dict[str, list[int]] = {"E1": [], "E2": []}
+    # (request_id, config index of the answer actually returned), remote or local.
+    final: list[tuple[str, int]] = []
+    try:
+        dispatcher.configure(CONFIG)
+        for number, (src, dst) in enumerate(trips, start=1):
+            # Every assigned trip stays in its car's queue, so no passenger is a ghost.
+            states = tuple(
+                state(car, 0, queue, time_s=float(number)) for car, queue in queues.items()
+            )
+            got = dispatcher.assign(request(f"m{number}", float(number), src, dst), states)
+            queues[got.elevator_id] += [src, dst]
+            final.append((got.request_id, index[got.elevator_id]))
+    finally:
+        dispatcher.close()
+    remembered = [(p.request_id, p.elevator_index) for p in fallback.remembered()]
+    assert remembered == final
+    stats = dispatcher.stats()
+    assert stats.remote_answers == 4
+    assert sum(count for _, count in stats.fallbacks) == 4
+    # m1 and m6 are served by the remote's choice, E2.
+    assert dict(final)["m1"] == dict(final)["m6"] == index["E2"]

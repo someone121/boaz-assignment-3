@@ -441,7 +441,7 @@ statistics.
     reconfigures the fallback and clears `buffer`;
   - `stats()` keeps counting across a second `configure`: it is **not** reset (`data-model.md Dispatcher instance
     state`, `RemoteDispatcher.stats`).
-- [ ] T022 [US4] (item 11) Check fallback model sync (FR-024, US4 scenario 6) in `tests/dispatch/test_remote.py`: with
+- [x] T022 [US4] (item 11) Check fallback model sync (FR-024, US4 scenario 6) in `tests/dispatch/test_remote.py`: with
   a `CostInsertionDispatcher` fallback and a server that answers some requests and times out on others, the
   fallback's `remembered()` lists every request on exactly the elevator of the final answer (remote or local). Fix
   `src/assignment_3/dispatch/remote.py` if needed.
