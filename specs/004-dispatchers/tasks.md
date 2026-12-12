@@ -479,7 +479,7 @@ statistics.
   under 60 s; an `assign`-only replay of 10,000 requests through `CostInsertionDispatcher` finishes in under 10 s.
   Optimise `src/assignment_3/dispatch/sweep.py` or `cost_insertion.py` only if a limit fails, without changing the R3
   order (the parity vectors must stay byte-identical).
-- [ ] T026 [P] (items 3, 4, 5, 11) Raise coverage of the new dispatch modules to at least 80% (SC-007):
+- [X] T026 [P] (items 3, 4, 5, 11) Raise coverage of the new dispatch modules to at least 80% (SC-007):
   `uv run pytest tests/dispatch --cov=assignment_3.dispatch --cov-report=term-missing`; add tests only where lines
   are uncovered.
 - [ ] T027 [P] (items 3, 11) Update the stale note in `specs/004-dispatchers/checklists/requirements.md` (it still
