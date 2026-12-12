@@ -464,7 +464,7 @@ statistics.
 
 **Purpose**: full runs with the engine, performance, coverage and the final checks.
 
-- [ ] T024 (items 5, 11, 12) Add full engine runs in `tests/dispatch/test_full_runs.py` (SC-005, SC-006, US4
+- [X] T024 (items 5, 11, 12) Add full engine runs in `tests/dispatch/test_full_runs.py` (SC-005, SC-006, US4
   scenario 7; marker `slow`). Go through 003's public `load_engine` / `run`, passing a dispatcher instance, and run a
   seeded scenario with:
   - `FCFS`, `SCAN`, and `CostInsertion` with alpha 0 and with alpha 1;
