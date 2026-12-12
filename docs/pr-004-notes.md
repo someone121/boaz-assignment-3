@@ -48,6 +48,10 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
   `registry.py` 96%, `remote.py` 97%, all others 100%). The 14 uncovered statements are defensive branches: a
   failed `setsockopt` or `close` on the socket, a JSON reply that is not an object, the registry's
   type-checker guard and some parity-file error messages. No test was added.
+- Quickstart (T028): every step of `specs/004-dispatchers/quickstart.md` §1–§7 passes in Windows PowerShell. The
+  full suite (default run) passes, and so do the 29 `slow` tests of `tests/dispatch/test_full_runs.py`. §7 shows
+  `src/assignment_3/engine`, `specs/003-simulation-engine` and `contracts` unchanged against
+  `origin/003-simulation-engine`.
 
 ## Follow-ups
 
