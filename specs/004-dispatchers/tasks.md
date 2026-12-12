@@ -482,7 +482,7 @@ statistics.
 - [X] T026 [P] (items 3, 4, 5, 11) Raise coverage of the new dispatch modules to at least 80% (SC-007):
   `uv run pytest tests/dispatch --cov=assignment_3.dispatch --cov-report=term-missing`; add tests only where lines
   are uncovered.
-- [ ] T027 [P] (items 3, 11) Update the stale note in `specs/004-dispatchers/checklists/requirements.md` (it still
+- [X] T027 [P] (items 3, 11) Update the stale note in `specs/004-dispatchers/checklists/requirements.md` (it still
   says the FR-016 ghost rule awaits confirmation; clarify settled it) and add a short "Dispatchers" section to
   `README.md` naming the four algorithms, the `esp32=` keyword (SI-1, partner approval), the vector regeneration
   command and the firmware C++ requirements link.

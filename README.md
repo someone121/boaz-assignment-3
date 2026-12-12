@@ -37,6 +37,27 @@ rng = SimulationRandom(config.seed)
 config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 ```
 
+## Dispatchers (feature 004)
+
+`assignment_3.dispatch` holds four interchangeable dispatchers behind one `Dispatcher` interface
+(`configure`, then `assign`). Pick one with `dispatcher.name` in `runtime_config.json`:
+
+| Name | Rule |
+|---|---|
+| `FCFS` | the eligible elevator that becomes free first |
+| `SCAN` | an elevator already moving toward the caller that has not passed it, else the nearest one |
+| `CostInsertion` | the elevator with the smallest added cost: the new passenger's time plus `alpha` × the delay caused to passengers already assigned (default, `alpha` = 1) |
+| `Remote` | asks the ESP32 over TCP; on a timeout, a lost link or an invalid answer, the local `dispatcher.fallback` answers |
+
+- `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
+  `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
+- Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
+  `uv run python scripts/regenerate_parity_vectors.py --out $env:TEMP\vectors`, then compare with
+  `git diff --no-index --exit-code parity/vectors $env:TEMP\vectors` (no output means identical).
+- The firmware's C++ requirements:
+  [specs/004-dispatchers/contracts/parity-vectors.md — C++ requirements](specs/004-dispatchers/contracts/parity-vectors.md#c-requirements-for-the-firmware-feature).
+- Full guide: [specs/004-dispatchers/quickstart.md](specs/004-dispatchers/quickstart.md).
+
 ## Setup
 
 Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root (Windows PowerShell):
