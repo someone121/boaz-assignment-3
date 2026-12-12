@@ -41,6 +41,7 @@
   are behaviour required for ESP32 parity, not design choices.
 - **Exception, SC-004**: SC-004 and SC-005 refer to the engine (feature 003) as the reference to compare with. That
   is intended: parity with the engine's sweep is the measurable outcome.
-- **For `/speckit-clarify`**: the drop rule (FR-016) is the user's requested precise definition. It deliberately
-  accepts "ghost" passengers, whose destination is still in the queue for another passenger's sake, as an estimate-only
-  imprecision. Confirm that this is acceptable.
+- **Settled in `/speckit-clarify`**: the drop rule (FR-016) keeps the destination-leaves-queue rule and adds a persons
+  cap (riding passengers beyond the state's `persons` are dropped, earliest assigned first), plus the hard cap of 64
+  remembered passengers per elevator. The remaining "ghost" imprecision affects only the cost estimate, never
+  eligibility (spec Clarifications and Assumptions).
