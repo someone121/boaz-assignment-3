@@ -13,7 +13,8 @@ Every run goes through 003's public API only: ``load_engine(..., dispatcher=...)
 The performance checks (T025; SC-005, research R12) use a 10,000-request stream built in memory
 with the same helper, in ``four_cars.config.json`` (20 floors, 4 elevators, as in 003 SC-004).
 
-The full runs are marked ``slow``; the byte-identical regeneration check of the fixtures is not.
+The full runs and every timed check are marked ``slow``. The byte-identical regeneration check of
+the fixtures and the 10,000-request identical-answers replay are not, so they run by default.
 """
 
 import csv
@@ -439,24 +440,49 @@ def test_the_10000_request_benchmark_with_cost_insertion_finishes_in_time(
     assert elapsed < BENCH_RUN_LIMIT_S
 
 
-@pytest.mark.slow
-def test_an_assign_only_replay_of_10000_requests_finishes_in_time(record_property: Any) -> None:
-    """Research R12: the recorded inputs, replayed through a fresh CostInsertion, under 10 s.
-
-    Every recorded ``assign`` call is replayed: 10,000 requests plus any full-car re-requests.
-    The limit is wall-clock time on the development machine; if it fails, check the machine's
-    load before optimising.
-    """
+@pytest.fixture(scope="module")
+def benchmark_recording() -> _InputRecorder:
+    """The 10,000-request run with CostInsertion, recorded once for the replay tests below."""
     recorder = _InputRecorder(CostInsertionDispatcher(alpha=1.0))
-    _benchmark_engine(recorder).run_to_completion()
+    summary = _benchmark_engine(recorder).run_to_completion()
+    assert summary.finished
+    assert summary.delivered == BENCH_SPEC.count
     assert recorder.config is not None
     assert len(recorder.calls) >= BENCH_SPEC.count
+    return recorder
+
+
+def _replay(recording: _InputRecorder) -> list[Response]:
+    """Replay every recorded ``assign`` call through a fresh CostInsertion."""
+    assert recording.config is not None
     replay = CostInsertionDispatcher(alpha=1.0)
-    replay.configure(recorder.config)
+    replay.configure(recording.config)
+    return [replay.assign(request, states) for request, states in recording.calls]
+
+
+def test_a_replay_of_the_10000_request_run_gives_identical_answers(
+    benchmark_recording: _InputRecorder,
+) -> None:
+    """Determinism (FR-020): the same inputs give the same answers. Not timed, so not ``slow``.
+
+    Every recorded ``assign`` call is replayed: 10,000 requests plus any full-car re-requests.
+    """
+    assert _replay(benchmark_recording) == benchmark_recording.answers
+
+
+@pytest.mark.slow
+def test_an_assign_only_replay_of_10000_requests_finishes_in_time(
+    benchmark_recording: _InputRecorder, record_property: Any
+) -> None:
+    """Research R12: the recorded inputs, replayed through a fresh CostInsertion, under 10 s.
+
+    The limit is wall-clock time on the development machine, so this test is ``slow`` and the
+    default suite never depends on machine speed; if it fails, check the machine's load before
+    optimising. The identical-answers check runs in the default suite (test above).
+    """
     start = time.perf_counter()
-    answers = [replay.assign(request, states) for request, states in recorder.calls]
+    _replay(benchmark_recording)
     elapsed = time.perf_counter() - start
     record_property("replay_s", round(elapsed, 2))
-    record_property("replay_calls", len(recorder.calls))
-    assert answers == recorder.answers  # same inputs, same answers (determinism)
+    record_property("replay_calls", len(benchmark_recording.calls))
     assert elapsed < REPLAY_LIMIT_S
