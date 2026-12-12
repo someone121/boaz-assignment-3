@@ -49,6 +49,14 @@ The second 003 touch point of SI-1 needs no change: 003's engine already calls
 
 ## Performance findings (for item 12)
 
+- Speed (T025, `tests/dispatch/test_full_runs.py`, marked `slow`; measured 3 times on the Windows development
+  machine): 003's SC-004 benchmark (10,000 requests, 20 floors, 4 elevators) with CostInsertion runs in 11.7–12.2 s
+  (limit 60 s; engine run only, setup not timed); an `assign`-only replay of every `assign` call recorded in that
+  run (10,000 requests plus any re-requests) through a fresh CostInsertion takes 7.5–7.9 s (limit 10 s,
+  research R12) and gives the same answers. No optimisation was needed, so `sweep.py` and the R3 order are
+  unchanged. A cProfile of the replay shows most of the time in `sweep.py`'s stop ordering (`_order_stops`,
+  `visit`): each `assign` builds 2 plans per car, 80,000 plans in all. 003 has not written its own SC-004 test yet (its T026), so 004's test builds the
+  same benchmark from `tests/dispatch/make_full_run_fixtures.py`.
 - CostInsertion beats FCFS by 12–33% on average total time in a 4-car building, and the gain grows with load.
 - On the example building it is about level with FCFS: 70% of requests have only one eligible car with room (E2
   serves only 0 and 10–20), and at 0.33 req/s both cars are saturated.

@@ -474,7 +474,7 @@ statistics.
 
   Assert that every passenger is delivered and that 003's post-run invariant checker passes. If the engine's public
   API cannot accept a dispatcher instance, **stop and ask the user** (Track A).
-- [ ] T025 (items 5, 12) Add the performance check in `tests/dispatch/test_full_runs.py` (SC-005, research R12;
+- [X] T025 (items 5, 12) Add the performance check in `tests/dispatch/test_full_runs.py` (SC-005, research R12;
   marker `slow`): 003's SC-004 benchmark (10,000 requests, 20 floors, 4 elevators) with `CostInsertion` finishes in
   under 60 s; an `assign`-only replay of 10,000 requests through `CostInsertionDispatcher` finishes in under 10 s.
   Optimise `src/assignment_3/dispatch/sweep.py` or `cost_insertion.py` only if a limit fails, without changing the R3
