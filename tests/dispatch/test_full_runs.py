@@ -10,6 +10,9 @@ Every run goes through 003's public API only: ``load_engine(..., dispatcher=...)
   ``four_cars.config.json`` (4 cars, all floors) + ``four_cars.requests.csv``, both made by
   ``make_full_run_fixtures.py``.
 
+The performance checks (T025; SC-005, research R12) use a 10,000-request stream built in memory
+with the same helper, in ``four_cars.config.json`` (20 floors, 4 elevators, as in 003 SC-004).
+
 The full runs are marked ``slow``; the byte-identical regeneration check of the fixtures is not.
 """
 
@@ -23,7 +26,7 @@ from typing import Any, Final, Literal
 import pytest
 from fake_esp32 import Behaviour, FakeEsp32, ServerFactory, answer, close, late, silent
 from invariants import check_run
-from make_full_run_fixtures import FIXTURES, SPECS, StreamSpec, render
+from make_full_run_fixtures import FIXTURES, SPECS, StreamSpec, make_rows, render
 
 from assignment_3.dispatch import (
     CostInsertionDispatcher,
@@ -34,7 +37,7 @@ from assignment_3.dispatch import (
     ScanDispatcher,
 )
 from assignment_3.dispatch.base import Dispatcher
-from assignment_3.engine import MetricsSummary, load_engine
+from assignment_3.engine import MetricsSummary, SimulationEngine, load_engine
 from assignment_3.model import (
     DispatcherName,
     ElevatorState,
@@ -371,3 +374,89 @@ def test_remote_after_a_disconnect_adds_no_waiting(
     assert fallbacks[FallbackReason.NOT_CONNECTED] == stats.requests - CLOSE_AT
     # No request after the disconnect waits for the link: one that did would take the timeout.
     assert max(recorder.assign_ms[CLOSE_AT:]) < TIMEOUT_MS
+
+
+# --- performance (T025; SC-005, research R12) ---------------------------------------------------
+
+BENCH_SPEC: Final = StreamSpec(
+    "benchmark (in memory)",
+    seed=4043,
+    count=10_000,
+    floors=tuple(range(1, 20)),
+    gap_eighths=(8, 48),
+    prefix="B",
+)
+BENCH_RUN_LIMIT_S: Final = 60.0
+REPLAY_LIMIT_S: Final = 10.0
+
+
+class _InputRecorder:
+    """Records the configuration and every ``assign`` input, then answers with ``inner``."""
+
+    def __init__(self, inner: Dispatcher) -> None:
+        """Wrap ``inner``."""
+        self.inner = inner
+        self.name: DispatcherName = inner.name
+        self.config: SimulationConfig | None = None
+        self.calls: list[tuple[Request, tuple[ElevatorState, ...]]] = []
+        self.answers: list[Response] = []
+
+    def configure(self, config: SimulationConfig) -> None:
+        """Record and forward the configuration."""
+        self.config = config
+        self.inner.configure(config)
+
+    def assign(self, request: Request, elevator_states: Sequence[ElevatorState]) -> Response:
+        """Record the inputs and the answer."""
+        response = self.inner.assign(request, elevator_states)
+        self.calls.append((request, tuple(elevator_states)))
+        self.answers.append(response)
+        return response
+
+
+def _benchmark_engine(dispatcher: Dispatcher) -> SimulationEngine:
+    requests = [Request(rid, t, src, dst) for rid, t, src, dst in make_rows(BENCH_SPEC)]
+    return SimulationEngine(
+        load_simulation_config(SCENARIOS["four_cars"].config),
+        requests,
+        load_runtime_config(SCENARIOS["four_cars"].runtime),
+        dispatcher,
+    )
+
+
+@pytest.mark.slow
+def test_the_10000_request_benchmark_with_cost_insertion_finishes_in_time(
+    record_property: Any,
+) -> None:
+    """003 SC-004 with CostInsertion: 10,000 requests, 20 floors, 4 elevators, under 60 s."""
+    engine = _benchmark_engine(CostInsertionDispatcher(alpha=1.0))
+    start = time.perf_counter()
+    summary = engine.run_to_completion()
+    elapsed = time.perf_counter() - start
+    record_property("benchmark_s", round(elapsed, 2))
+    assert summary.finished
+    assert summary.delivered == BENCH_SPEC.count
+    assert elapsed < BENCH_RUN_LIMIT_S
+
+
+@pytest.mark.slow
+def test_an_assign_only_replay_of_10000_requests_finishes_in_time(record_property: Any) -> None:
+    """Research R12: the recorded inputs, replayed through a fresh CostInsertion, under 10 s.
+
+    Every recorded ``assign`` call is replayed: 10,000 requests plus any full-car re-requests.
+    The limit is wall-clock time on the development machine; if it fails, check the machine's
+    load before optimising.
+    """
+    recorder = _InputRecorder(CostInsertionDispatcher(alpha=1.0))
+    _benchmark_engine(recorder).run_to_completion()
+    assert recorder.config is not None
+    assert len(recorder.calls) >= BENCH_SPEC.count
+    replay = CostInsertionDispatcher(alpha=1.0)
+    replay.configure(recorder.config)
+    start = time.perf_counter()
+    answers = [replay.assign(request, states) for request, states in recorder.calls]
+    elapsed = time.perf_counter() - start
+    record_property("replay_s", round(elapsed, 2))
+    record_property("replay_calls", len(recorder.calls))
+    assert answers == recorder.answers  # same inputs, same answers (determinism)
+    assert elapsed < REPLAY_LIMIT_S
