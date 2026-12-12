@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from assignment_3.dispatch.base import Dispatcher, DispatcherNotConfiguredError
+from assignment_3.dispatch.common import ElevatorStatesMismatchError
 from assignment_3.dispatch.fcfs import FcfsDispatcher
 from assignment_3.model import (
     DispatcherName,
@@ -214,9 +215,11 @@ def test_duplicate_state_for_an_elevator_is_an_error() -> None:
         dispatcher.assign(REQUEST, [_state("A"), _state("B"), _state("A", queue=[9])])
 
 
-def test_state_of_an_unknown_elevator_is_ignored() -> None:
+def test_state_of_an_unknown_elevator_is_an_error() -> None:
+    # Feature 004 FR-006 rejects unknown ids (plan SI-2, Track A edit flagged in the PR).
     dispatcher = _dispatcher(_elevator("A"))
-    assert dispatcher.assign(REQUEST, [_state("Z"), _state("A")]).elevator_id == "A"
+    with pytest.raises(ElevatorStatesMismatchError, match="Z"):
+        dispatcher.assign(REQUEST, [_state("Z"), _state("A")])
 
 
 def test_assign_does_not_depend_on_the_order_of_states() -> None:
