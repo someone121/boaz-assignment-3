@@ -486,7 +486,7 @@ statistics.
   says the FR-016 ghost rule awaits confirmation; clarify settled it) and add a short "Dispatchers" section to
   `README.md` naming the four algorithms, the `esp32=` keyword (SI-1, partner approval), the vector regeneration
   command and the firmware C++ requirements link.
-- [ ] T028 (items 3, 4, 5, 11, 12) Run every step of [quickstart.md](quickstart.md) §1–§7 on Windows/PowerShell and
+- [X] T028 (items 3, 4, 5, 11, 12) Run every step of [quickstart.md](quickstart.md) §1–§7 on Windows/PowerShell and
   fix anything that fails. §7 must show that `src/assignment_3/engine`, `specs/003-simulation-engine` and `contracts`
   are unchanged against `origin/003-simulation-engine`. Push the branch. Do not open a pull request unless the user
   asks; when one is opened, its description must list SI-1 (the two 003 touch points) and the SI-2 known conflict for
