@@ -133,7 +133,7 @@ car list, building the engine, the session state machine and the command line.
   is halfway between floors 3 and 4, also across a gap in an explicit floor list; shafts are in config order and do
   not overlap for 8 cars; `floor_at` returns the floor whose band contains `y` and `None` outside; `car_at` finds a
   car by its drawn rectangle; a new size gives a new layout and old values are unchanged (frozen).
-- [ ] T006 [P] (items 8, 10) Implement `src/assignment_3/gui/messages.py`: `UiMessage` (`data-model.md
+- [X] T006 [P] (items 8, 10) Implement `src/assignment_3/gui/messages.py`: `UiMessage` (`data-model.md
   UiMessage.level`, `UiMessage.title`, `UiMessage.lines`) and `message_for(error)` (FR-035, research R6).
 
   Tests first, in `tests/gui/test_messages.py`, one case per error: `RequestRejectedError` → its `reasons`;
