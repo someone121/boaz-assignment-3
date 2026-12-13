@@ -1,0 +1,69 @@
+# Contract: the display-free GUI core — feature 005
+
+The tkinter layer (`canvas_view`, `panel`, `dialogs`, `app`) talks only to the names below. None of these modules
+imports tkinter, so every rule is tested without a display (FR-037, SC-006). Types and fields:
+[data-model.md](../data-model.md).
+
+- **Assignment items**: 8 (controls and live view), 10 (save results), 12 (method switch).
+- **Depends on** (public names only): `assignment_3.engine` (`load_engine`, `SimulationEngine`, `EngineApi`,
+  `Snapshot` and its views, the engine errors), `assignment_3.dispatch` (`create_dispatcher`,
+  `available_dispatchers`, `UnknownDispatcherError`, `Esp32SettingsMissingError`), `assignment_3.model`
+  (`load_simulation_config`, `parse_simulation_config`, `load_runtime_config`, `DispatcherName`,
+  `DispatcherParams`, `SimulationConfig`, the config errors). No other module of those packages is imported.
+
+## Modules
+
+| Module | Public names |
+|---|---|
+| `gui/session.py` | `RunSource`, `RunState`, `RunSession`, `CommandResult`, `UiMessage`, `build_engine`, `open_session` |
+| `gui/cars.py` | `CarList`, `CarDraft`, `CarEditRefused`, `next_car_id`, `MIN_CARS`, `MAX_CARS` |
+| `gui/pace.py` | `SpeedControl`, `FrameClock`, `MIN_SPEED`, `MAX_SPEED` |
+| `gui/layout.py` | `Layout` |
+| `gui/theme.py` | `Theme`, `DARK`, `contrast_ratio` |
+| `gui/view_model.py` | `frame_view`, `FrameView`, `CarView`, `FloorView`, `PanelView`, `RequestRow`, `InspectorView`, `ControlStates`, `MAX_MARKERS` |
+| `gui/messages.py` | `message_for(error) -> UiMessage` |
+| `gui/cli.py` | `main(argv) -> int` |
+
+## `open_session(source) -> RunSession`
+
+Loads the runtime, the configuration document and its `SimulationConfig`, and builds the first engine with the
+runtime's method. Raises the loaders' errors unchanged (the CLI prints them, exit status 2).
+
+## `build_engine(source, config, method, runtime) -> EngineApi`
+
+As research R1: `create_dispatcher(...)`; `load_engine(...)` then `reset(config)` when a request file is given and
+`config` differs from the file's; `SimulationEngine(config, (), runtime, dispatcher)` without a request file.
+
+## `RunSession` commands
+
+All return `CommandResult` and never raise for a user-caused or engine-reported problem: every engine and loader
+exception is turned into a `UiMessage` by `message_for` (FR-035). A refused command leaves the session unchanged.
+
+| Command | Accepted in | Effect |
+|---|---|---|
+| `start()` / `resume()` | `PAUSED` | → `RUNNING`; restarts the frame clock. |
+| `pause()` | `RUNNING` | → `PAUSED`. |
+| `faster()` / `slower()` | any but `FAILED` | Double / halve the speed within ×1/8–×64. |
+| `advance(real_dt)` | `RUNNING` | `engine.advance(real_dt × speed)`; → `FINISHED` when the snapshot says finished; → `FAILED` on `DispatcherAnswerError`/`EngineFailedError`. No-op in other states. |
+| `add_passenger(src, dst)` | `PAUSED`, `RUNNING`, `FINISHED` | `engine.add_request`; `value` = new id (`M<n>`); `RequestRejectedError` → refused with its `reasons`. `FINISHED` → back to the earlier state. |
+| `choose_method(name, confirmed)` | any but `FAILED` | Same method: no-op. Started run and not confirmed: `needs_confirmation`. Else closes the old dispatcher, `build_engine(...)` with `name` and the current `CarList.config` → `PAUSED` at 0. Build errors: refused, old engine kept. |
+| `add_car(draft, confirmed)` / `edit_car(draft, confirmed)` | any but `FAILED` | Confirmation as above. New `CarList` (refusal: contract violations) → `engine.reset(new config)` (refusal: `RequestFileError` rows) → `PAUSED` at 0. |
+| `remove_car(confirmed)` | any but `FAILED`, cars > 1 | As `add_car`, removing the last car. |
+| `reset()` | any (the only command in `FAILED`) | `engine.reset(CarList.config)` → `PAUSED` at 0; manual ids restart at `M1`. |
+| `load_requests(path, confirmed)` | any but `FAILED` | Confirmation as above. `build_engine` with the new path; on any error the old source and engine are kept. |
+| `save_results(folder)` | any but `FAILED` | `engine.write_outputs(folder)`; `value` = folder; `OutputWriteError` → error message, run unaffected. |
+| `inspect(elevator_id \| None)` | any | Sets or clears the inspected car. |
+| `close()` | any | Closes the dispatcher if it has `close()`. |
+
+`snapshot()` on the session returns the engine's snapshot; `frame_view(session.snapshot(), layout, theme,
+session=...)` builds what to draw.
+
+## Guarantees
+
+- The session never computes movement, assignment, boarding or metrics (FR-004); every number shown comes from a
+  `Snapshot` field or a formatting of one.
+- `frame_view` is a pure function of its inputs: the same snapshot, layout and session view state give an equal
+  `FrameView`.
+- The same inputs, method and sequence of manual passengers at the same simulated times give the same engine output
+  whatever the frame timing (from engine-api.md), so a run played in the window and saved when finished equals the
+  headless run (SC-003).
