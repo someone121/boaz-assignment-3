@@ -123,7 +123,7 @@ car list, building the engine, the session state machine and the command line.
   Tests first, in `tests/gui/test_pace.py`: start factor 1.0 → `faster()` ×7 stops at 64; `slower()` ×4 stops at
   0.125; a start factor of 100 or 0.01 is clamped; labels `×1`, `×2`, `×1/8`, `×64`; `FrameClock` with a fake `now`
   returns the exact deltas, caps a 3 s gap at 0.25 s, and returns 0.0 on the first tick after `restart()`.
-- [ ] T005 [P] (item 8) Implement `src/assignment_3/gui/layout.py`: `Layout` (`data-model.md Layout.width`,
+- [X] T005 [P] (item 8) Implement `src/assignment_3/gui/layout.py`: `Layout` (`data-model.md Layout.width`,
   `Layout.height`) built from the canvas size, the building floors and the number of cars, with `floor_y`,
   `shaft_x`, `position_y`, and the hit tests `floor_at(y)` and `car_at(x, y, positions)` used by clicks (FR-011,
   research R4).
