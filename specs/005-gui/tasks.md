@@ -116,7 +116,7 @@ car list, building the engine, the session state machine and the command line.
   symmetric; `"#777777"` on white ≈ 4.48; every text colour of `DARK` against `background` and against `panel`, and
   every car colour, `door`, `not_served`, `warning` and `error` against `background`, is ≥ 4.5 (SC-007); the 8 car
   colours are distinct.
-- [ ] T004 [P] (item 8) Implement `src/assignment_3/gui/pace.py`: `SpeedControl` (`data-model.md SpeedControl.factor`;
+- [X] T004 [P] (item 8) Implement `src/assignment_3/gui/pace.py`: `SpeedControl` (`data-model.md SpeedControl.factor`;
   `faster`, `slower`, `label`) with `MIN_SPEED`/`MAX_SPEED`, and `FrameClock` (`data-model.md FrameClock.now`,
   `FrameClock.max_step_s`; `tick`, `restart`) (FR-014, FR-015, research R3).
 
