@@ -71,7 +71,7 @@ Single project, `src/` layout:
 
 **Purpose**: the package, test helpers and project settings every later task needs.
 
-- [ ] T001 (items 8, 9) Create the package skeleton `src/assignment_3/gui/__init__.py` (docstring naming feature 005,
+- [X] T001 (items 8, 9) Create the package skeleton `src/assignment_3/gui/__init__.py` (docstring naming feature 005,
   items 8/10/12, and the public modules of session-api.md), add `assignment_3.gui` to `[tool.coverage.run] source`
   and a `gui` marker ("needs a Tk root; skips when Tk cannot start") to `pyproject.toml`, and create
   `docs/pr-005-notes.md` with the sections "Shared-file edits", "Validation" and "Follow-ups" (the `pyproject.toml`
