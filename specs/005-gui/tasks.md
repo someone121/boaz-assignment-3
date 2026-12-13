@@ -149,7 +149,7 @@ car list, building the engine, the session state machine and the command line.
   Tests first, in `tests/gui/test_demo_config.py`: the file loads with `load_simulation_config` (schema and the 8
   rules); it has exactly 3 elevators `E1`, `E2`, `E3` in that order; E3 does not serve floors 1–7; the file has only
   `seed` and `building` at the top level.
-- [ ] T008 (items 8, 12) Implement `src/assignment_3/gui/cars.py`: `CarList` (`data-model.md CarList.document`,
+- [X] T008 (items 8, 12) Implement `src/assignment_3/gui/cars.py`: `CarList` (`data-model.md CarList.document`,
   `CarList.file_document`, `CarList.config`, `CarList.edited`, `CarList.count`), `CarDraft` (`data-model.md
   CarDraft.elevator_id`, `CarDraft.served_floors`, `CarDraft.template_id`), `next_car_id`, `MIN_CARS`/`MAX_CARS`,
   `CarEditRefused` (with readable `lines`), and the operations `add`, `with_floors`, `remove_last`, `draft_for_add`,
