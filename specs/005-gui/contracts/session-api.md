@@ -71,7 +71,7 @@ exception is turned into a `UiMessage` by `message_for` (FR-035). A refused comm
 | `close()` | any | Closes the dispatcher if it has `close()`. |
 
 `snapshot()` on the session returns the engine's snapshot; `frame_view(session.snapshot(), layout, theme,
-session.view_state())` builds what to draw (`view_state` = method, state, speed and inspected car).
+session.view_state())` builds what to draw (`view_state` = a `ViewState`: the building shown, method, state, speed and inspected car).
 
 ## Guarantees
 

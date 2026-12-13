@@ -92,7 +92,7 @@ Commands (each returns `CommandResult`): `start()`, `pause()`, `resume()`, `fast
 `advance(real_dt)`, `add_passenger(src, dst)`, `choose_method(name, confirmed=False)`,
 `add_car(draft, confirmed=False)`, `edit_car(draft, confirmed=False)`, `remove_car(confirmed=False)`, `reset()`,
 `load_requests(path, confirmed=False)`, `save_results(folder)`, `inspect(elevator_id | None)`, `close()`.
-Queries: `snapshot()` (the engine's) and `view_state()` (method, state, speed label, inspected car), the inputs of
+Queries: `snapshot()` (the engine's) and `view_state()` (a `ViewState`: the building shown, method, state, speed factor and label, inspected car), the inputs of
 `frame_view` besides the snapshot.
 A command that restarts a started run (time > 0) with `confirmed=False` returns `needs_confirmation=True` and changes
 nothing (FR-025, FR-029, FR-033).

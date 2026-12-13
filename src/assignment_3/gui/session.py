@@ -36,6 +36,7 @@ from assignment_3.model import (
 from .cars import CarList
 from .messages import UiMessage, message_for
 from .pace import FrameClock, SpeedControl
+from .view_model import ViewState
 
 __all__ = [
     "DEMO_CONFIG_PATH",
@@ -268,6 +269,17 @@ class RunSession:
         self._refresh_snapshot()
         self._fresh = False
         return self._last_snapshot
+
+    def view_state(self) -> ViewState:
+        """Return what ``frame_view`` needs from the session (building, method, state, speed)."""
+        return ViewState(
+            config=self.cars.config,
+            method=str(self.method),
+            state=self.state.value,
+            speed_factor=self.speed.factor,
+            speed_text=self.speed.label,
+            inspected=self.inspected,
+        )
 
     def start(self) -> CommandResult:
         """Start the run (accepted in ``PAUSED``)."""

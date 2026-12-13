@@ -224,7 +224,7 @@ car list, building the engine, the session state machine and the command line.
 **Independent Test**: open the example building with its request file and let it play; what is drawn matches the
 engine's snapshots and the run ends with everyone delivered.
 
-- [ ] T012 [US1] (items 8, 9) Implement the building part of `src/assignment_3/gui/view_model.py`: `CarView`
+- [X] T012 [US1] (items 8, 9) Implement the building part of `src/assignment_3/gui/view_model.py`: `CarView`
   (`data-model.md CarView.persons_fraction`, `CarView.load_fraction`, `CarView.stop_ys`, plus the plain fields listed
   there), `FloorView` (`data-model.md FloorView.markers`, `FloorView.overflow`), `MAX_MARKERS`, `ControlStates`,
   `FrameView`, and `frame_view(snapshot, layout, theme, view_state)` for cars and floors (`view_state` = the

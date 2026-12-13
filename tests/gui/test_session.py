@@ -422,3 +422,15 @@ def test_open_session_returns_a_paused_session_that_can_run_and_close() -> None:
     assert session.state is RunState.PAUSED
     assert session.method is DispatcherName.COST_INSERTION
     assert session.close().ok
+
+
+def test_view_state_reports_the_session_values() -> None:
+    session, _ = _make()
+    session.speed.factor = 1.0
+    session.start()
+    session.speed.faster()
+    view = session.view_state()
+    assert view.config is session.cars.config
+    assert (view.state, view.speed_factor, view.speed_text) == ("RUNNING", 2.0, "×2")
+    assert view.method == str(session.method)
+    assert view.inspected is None
