@@ -340,6 +340,20 @@ class RunSession:
             return CommandResult(ok=False, message=message)
         return CommandResult(ok=True)
 
+    def faster(self) -> CommandResult:
+        """Double the speed, up to ``MAX_SPEED`` (accepted in any state but ``FAILED``)."""
+        if (refused := self._refused()) is not None:
+            return refused
+        self.speed.faster()
+        return CommandResult(ok=True)
+
+    def slower(self) -> CommandResult:
+        """Halve the speed, down to ``MIN_SPEED`` (accepted in any state but ``FAILED``)."""
+        if (refused := self._refused()) is not None:
+            return refused
+        self.speed.slower()
+        return CommandResult(ok=True)
+
     def _to_running(self) -> CommandResult:
         """Move ``PAUSED`` to ``RUNNING`` and restart the frame clock."""
         if (refused := self._refused()) is not None:

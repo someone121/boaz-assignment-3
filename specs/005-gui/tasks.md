@@ -271,7 +271,7 @@ in US2; until then the smoke test starts the session directly).
 
 **Independent Test**: start, pause (time stands still), resume, change the speed; the finished run equals headless.
 
-- [ ] T015 [US2] (item 8) Add `faster()`/`slower()` to `RunSession` and the pace controls to
+- [X] T015 [US2] (item 8) Add `faster()`/`slower()` to `RunSession` and the pace controls to
   `src/assignment_3/gui/panel.py` **[Tk]** (Start, Pause/Resume toggle, Faster, Slower, speed label from
   `SpeedControl.label`; enabled per `ControlStates`) (FR-013, FR-014, FR-015).
 

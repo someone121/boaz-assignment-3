@@ -13,8 +13,8 @@ from assignment_3.gui.app import App
 from assignment_3.gui.canvas_view import CanvasView
 from assignment_3.gui.cars import CarList
 from assignment_3.gui.layout import Layout
-from assignment_3.gui.pace import FrameClock
-from assignment_3.gui.session import RunSession, RunSource
+from assignment_3.gui.pace import MAX_SPEED, FrameClock
+from assignment_3.gui.session import RunSession, RunSource, RunState
 from assignment_3.gui.theme import DARK
 from assignment_3.gui.view_model import ViewState, frame_view, not_served_floors
 from assignment_3.model import SimulationConfig, load_simulation_config, parse_runtime_config
@@ -250,3 +250,53 @@ class _Event:
     def __init__(self, width: int, height: int) -> None:
         self.width = width
         self.height = height
+
+
+# --- T015: pace controls ------------------------------------------------------------------
+
+
+def test_start_button_runs_the_session_and_reads_pause(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        assert app.controls.run_button.cget("text") == "Start"
+        app.controls.run_button.invoke()
+        assert session.state is RunState.RUNNING
+        assert app.controls.run_button.cget("text") == "Pause"
+        app.controls.run_button.invoke()
+        assert session.state is RunState.PAUSED
+        assert app.controls.run_button.cget("text") in ("Start", "Resume")
+    finally:
+        app.close()
+
+
+def test_faster_and_slower_update_the_speed_label(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    session.speed.factor = 1.0
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        assert app.controls.speed_label.cget("text") == "×1"
+        app.controls.faster_button.invoke()
+        assert session.speed.factor == 2.0
+        assert app.controls.speed_label.cget("text") == "×2"
+        app.controls.slower_button.invoke()
+        app.controls.slower_button.invoke()
+        assert app.controls.speed_label.cget("text") == "×1/2"
+    finally:
+        app.close()
+
+
+def test_pace_buttons_follow_the_control_states(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    session.speed.factor = MAX_SPEED
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        assert app.controls.faster_button.instate(["disabled"])
+        assert not app.controls.slower_button.instate(["disabled"])
+        session.state = RunState.FAILED
+        app.step()
+        for button in (app.controls.run_button, app.controls.faster_button):
+            assert button.instate(["disabled"])
+        assert app.controls.slower_button.instate(["disabled"])
+    finally:
+        app.close()

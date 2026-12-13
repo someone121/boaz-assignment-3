@@ -13,6 +13,7 @@ from tkinter import ttk
 from .canvas_view import CanvasView
 from .layout import Layout
 from .pace import FrameClock
+from .panel import PaceControls
 from .session import RunSession
 from .theme import DARK, Theme
 from .view_model import FrameView, frame_view
@@ -60,7 +61,8 @@ class App:
         session: The run shown.
         theme: The colours.
         canvas: The building canvas.
-        panel: The control panel frame (filled by ``panel.py``).
+        panel: The control panel frame.
+        controls: The pace controls in the panel.
         layout: The current canvas geometry.
         pending: The id of the scheduled frame, or ``None``.
         last_frame: The frame painted last, or ``None``.
@@ -104,6 +106,7 @@ class App:
         self.panel.pack(side="right", fill="y")
         self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
         self._message.pack(side="bottom", fill="x")
+        self.controls = PaceControls(self.panel, session, self._paint)
         self._shown_config = session.cars.config
         self.layout = self._layout_for(width, height)
         self._canvas_view = CanvasView(self.canvas)
@@ -170,8 +173,10 @@ class App:
     def _paint(self) -> FrameView:
         """Build the frame from the session and paint it."""
         session = self.session
-        frame = frame_view(session.snapshot(), self.layout, self.theme, session.view_state())
+        view_state = session.view_state()
+        frame = frame_view(session.snapshot(), self.layout, self.theme, view_state)
         self._canvas_view.paint(frame)
+        self.controls.update(frame.controls, view_state.speed_text)
         self._show_message()
         self.last_frame = frame
         return frame

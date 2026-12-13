@@ -12,7 +12,7 @@ from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, snapshot
 from assignment_3.engine import DispatcherAnswerError, EngineFailedError, SimulationEngine
 from assignment_3.gui.cars import CarList
 from assignment_3.gui.messages import UiMessage
-from assignment_3.gui.pace import SpeedControl
+from assignment_3.gui.pace import MAX_SPEED, MIN_SPEED, FrameClock, SpeedControl
 from assignment_3.gui.session import (
     CommandResult,
     RunSession,
@@ -434,3 +434,50 @@ def test_view_state_reports_the_session_values() -> None:
     assert (view.state, view.speed_factor, view.speed_text) == ("RUNNING", 2.0, "×2")
     assert view.method == str(session.method)
     assert view.inspected is None
+
+
+# --- T015: pace commands --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("state", ["PAUSED", "RUNNING", "FINISHED"])
+def test_faster_and_slower_change_the_speed_within_limits(state: str) -> None:
+    session, _ = _make()
+    session.state = RunState(state)
+    session.speed.factor = 1.0
+    assert session.faster().ok
+    assert session.speed.factor == 2.0
+    for _ in range(10):
+        session.faster()
+    assert session.speed.factor == MAX_SPEED
+    for _ in range(20):
+        assert session.slower().ok
+    assert session.speed.factor == MIN_SPEED
+
+
+def test_faster_and_slower_are_refused_when_failed() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert session.state is RunState.FAILED
+    before = session.speed.factor
+    assert not session.faster().ok
+    assert not session.slower().ok
+    assert session.speed.factor == before
+
+
+def test_resume_does_not_count_paused_time() -> None:
+    now = [10.0]
+    session, engine = _make()
+    session.clock = FrameClock(lambda: now[0])
+    session.start()
+    session.clock.tick()
+    now[0] += 0.1
+    session.advance(session.clock.tick())
+    session.pause()
+    now[0] += 30.0
+    session.resume()
+    assert session.clock.tick() == 0.0
+    now[0] += 0.05
+    session.advance(session.clock.tick())
+    assert engine.advance_steps == pytest.approx([0.1, 0.05])
