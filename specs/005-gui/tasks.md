@@ -108,7 +108,7 @@ Single project, `src/` layout:
 **Purpose**: the display-free core that every story builds on: theme, pace, layout, messages, the demo building, the
 car list, building the engine, the session state machine and the command line.
 
-- [ ] T003 [P] (item 8) Implement `src/assignment_3/gui/theme.py`: `Theme` with the named colours and `car_colours`
+- [X] T003 [P] (item 8) Implement `src/assignment_3/gui/theme.py`: `Theme` with the named colours and `car_colours`
   (`data-model.md Theme.car_colours`, 8 entries), `DARK`, and `contrast_ratio(fg, bg)` (WCAG 2.x relative luminance)
   (FR-012, research R8).
 
