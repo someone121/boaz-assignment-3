@@ -84,7 +84,7 @@ Single project, `src/` layout:
   `tkinter`, and that no `assignment_3.engine.*` / `assignment_3.dispatch.*` / `assignment_3.model.*` submodule other
   than the package roots and the modules those roots import themselves was imported directly by `assignment_3.gui`
   (check with `ast` over the gui sources: every `from assignment_3.<pkg>` import names only the package root).
-- [ ] T002 (items 8, 9) Create the shared test helpers in `tests/gui/conftest.py`:
+- [X] T002 (items 8, 9) Create the shared test helpers in `tests/gui/conftest.py`:
   - `FakeEngine`: satisfies `EngineApi` structurally (engine-api.md "Building against a fake engine"); holds a
     `SimulationConfig`; returns scripted `Snapshot`s; records every call (`advance` steps, `add_request`, `reset`
     configs, `write_outputs` folders); can be told to raise a given error on the next call of a given method;
