@@ -142,7 +142,7 @@ car list, building the engine, the session state machine and the command line.
   request and the elevator), `EngineFailedError`, `OutputWriteError` (names the folder), `UnknownDispatcherError`,
   `Esp32SettingsMissingError`, `OSError`; level is `error`; no line contains `Traceback` or `File "`; an unknown
   exception type still gives a readable message with its type name.
-- [ ] T007 [P] (item 8) Add the default building `config/demo_3cars.config.json` (research R7: floors -1..15; E1 and
+- [X] T007 [P] (item 8) Add the default building `config/demo_3cars.config.json` (research R7: floors -1..15; E1 and
   E2 serve every floor, E3 serves 0 and 8–15; car parameters copied from the example's first car; a seed and
   building name of our choice) and list it in `docs/pr-005-notes.md` (FR-002).
 

@@ -7,6 +7,7 @@ Track B by agreement with the partner (see the Context section of `specs/005-gui
 
 - `pyproject.toml`: added `assignment_3.gui` to `[tool.coverage.run] source` and the `gui` pytest
   marker ("needs a Tk root; skips when Tk cannot start") (task T001).
+- `config/demo_3cars.config.json`: new default building for the window (task T007).
 
 ## Validation
 
