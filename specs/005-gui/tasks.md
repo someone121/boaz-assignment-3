@@ -248,7 +248,7 @@ engine's snapshots and the run ends with everyone delivered.
   with changing frames, the number of canvas items is the same as after the first `paint` (nothing re-created);
   each car body's `coords` equal its `CarView` rectangle; the number of not-served marks equals the count from the
   config; `draw_static` after a resize replaces the static items (old ids gone, count unchanged).
-- [ ] T014 [US1] (items 8, 9) Implement `src/assignment_3/gui/app.py` **[Tk]**: `App(root, session, clock, theme)`
+- [X] T014 [US1] (items 8, 9) Implement `src/assignment_3/gui/app.py` **[Tk]**: `App(root, session, clock, theme)`
   builds the window (canvas and an empty panel frame), runs the `after()` loop (`clock.tick()` →
   `session.advance()` → `frame_view()` → `canvas.paint()`, period 16 ms), redraws the static layer on `<Configure>`
   and on every rebuild, shows the session's message, applies the dark theme to every widget (a `ttk.Style` built

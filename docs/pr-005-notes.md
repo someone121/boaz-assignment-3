@@ -15,5 +15,5 @@ None yet.
 
 ## Follow-ups
 
-- T014: remove the strict `xfail` on `test_all_planned_modules_exist` in
+- US6 (`dialogs.py`): remove the strict `xfail` on `test_all_planned_modules_exist` in
   `tests/gui/test_layering.py` once the last planned gui module exists.

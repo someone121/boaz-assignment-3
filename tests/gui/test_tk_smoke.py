@@ -6,14 +6,18 @@ import tkinter
 from pathlib import Path
 
 import pytest
-from tests.gui.conftest import car_view, rider, snapshot, waiting
+from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, rider, snapshot, waiting
 
 from assignment_3.engine import Direction, DoorState, Snapshot
+from assignment_3.gui.app import App
 from assignment_3.gui.canvas_view import CanvasView
+from assignment_3.gui.cars import CarList
 from assignment_3.gui.layout import Layout
+from assignment_3.gui.pace import FrameClock
+from assignment_3.gui.session import RunSession, RunSource
 from assignment_3.gui.theme import DARK
 from assignment_3.gui.view_model import ViewState, frame_view, not_served_floors
-from assignment_3.model import SimulationConfig, load_simulation_config
+from assignment_3.model import SimulationConfig, load_simulation_config, parse_runtime_config
 
 pytestmark = pytest.mark.gui
 
@@ -129,3 +133,120 @@ def test_waiting_overflow_shows_plus_n(tk_root: tkinter.Toplevel, config: Simula
         )
     )
     assert canvas.itemcget(view.overflow_text(3), "state") == "hidden"
+
+
+# --- T014: the window -----------------------------------------------------------------------
+
+
+class FakeNow:
+    """A hand-driven time source for the frame clock."""
+
+    def __init__(self) -> None:
+        self.t = 100.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def _session() -> tuple[RunSession, FakeEngine]:
+    import json
+
+    document = json.loads(Path(EXAMPLE_CONFIG).read_text(encoding="utf-8"))
+    cars = CarList.from_document(document)
+    engine = FakeEngine(cars.config)
+    runtime = parse_runtime_config({})
+    return RunSession(RunSource(Path(EXAMPLE_CONFIG)), runtime, cars, engine), engine
+
+
+def test_loop_advances_by_clock_delta_times_speed_only_while_running(
+    tk_root: tkinter.Toplevel,
+) -> None:
+    session, engine = _session()
+    now = FakeNow()
+    app = App(tk_root, session, clock=FrameClock(now), theme=DARK)
+    try:
+        for _ in range(3):
+            now.t += 0.05
+            app.step()
+        assert engine.advance_steps == []
+        session.start()
+        session.speed.faster()
+        now.t += 5.0  # paused time: the first tick after start counts nothing
+        app.step()
+        assert engine.advance_steps == []
+        for delta in (0.02, 0.04, 0.1):
+            now.t += delta
+            app.step()
+        assert engine.advance_steps == pytest.approx([0.04, 0.08, 0.2])
+    finally:
+        app.close()
+
+
+def test_closing_cancels_the_loop_and_closes_the_session_once(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    closes: list[int] = []
+    original = session.close
+
+    def close() -> object:
+        closes.append(1)
+        return original()
+
+    session.close = close  # type: ignore[method-assign]
+    app = App(tk_root, session, theme=DARK)
+    app.schedule()
+    assert app.pending is not None
+    pending = app.pending
+    app.close()
+    app.close()
+    assert app.pending is None
+    assert pending not in tk_root.tk.call("after", "info")
+    assert closes == [1]
+
+
+def test_configure_event_redraws_the_static_layer(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    app = App(tk_root, session, theme=DARK)
+    try:
+        before = set(app.canvas.find_withtag(CanvasView.STATIC_TAG))
+        app.on_configure(_Event(1000, 800))
+        after = set(app.canvas.find_withtag(CanvasView.STATIC_TAG))
+        assert before and after and before.isdisjoint(after)
+        assert (app.layout.width, app.layout.height) == (1000, 800)
+    finally:
+        app.close()
+
+
+def test_window_uses_the_dark_theme(tk_root: tkinter.Toplevel) -> None:
+    from tkinter import ttk
+
+    session, _ = _session()
+    app = App(tk_root, session, theme=DARK)
+    try:
+        assert app.canvas.cget("background") == DARK.background
+        style = ttk.Style(tk_root)
+        assert style.lookup(".", "background") == DARK.panel
+        assert style.lookup(".", "foreground") == DARK.text
+    finally:
+        app.close()
+
+
+def test_session_message_is_shown(tk_root: tkinter.Toplevel) -> None:
+    session, engine = _session()
+    app = App(tk_root, session, theme=DARK)
+    try:
+        engine.fail_next("advance", RuntimeError("engine broke"))
+        session.start()
+        session.clock.restart()
+        session.advance(0.1)
+        app.step()
+        assert "engine broke" in app.message_text()
+    finally:
+        app.close()
+
+
+class _Event:
+    """A stand-in for a ``<Configure>`` event."""
+
+    def __init__(self, width: int, height: int) -> None:
+        self.width = width
+        self.height = height

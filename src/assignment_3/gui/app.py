@@ -1,0 +1,217 @@
+"""The window: canvas, panel and the frame loop (FR-006, FR-011, FR-012, FR-015, research R3).
+
+Each frame: ``clock.tick()`` -> ``session.advance()`` -> ``frame_view()`` -> ``canvas.paint()``,
+scheduled with ``after()`` every 16 ms. The static layer is redrawn on ``<Configure>`` and
+whenever the session's building changes. Every widget uses the dark theme.
+"""
+
+from __future__ import annotations
+
+import tkinter
+from tkinter import ttk
+
+from .canvas_view import CanvasView
+from .layout import Layout
+from .pace import FrameClock
+from .session import RunSession
+from .theme import DARK, Theme
+from .view_model import FrameView, frame_view
+
+__all__ = ["FRAME_MS", "App", "apply_theme", "run_window"]
+
+FRAME_MS = 16
+"""Period of the frame loop in milliseconds."""
+
+_START_SIZE = (960, 720)
+_PANEL_WIDTH = 280
+
+
+def apply_theme(widget: tkinter.Misc, theme: Theme) -> ttk.Style:
+    """Build a ``ttk.Style`` from ``theme`` for every ttk widget of ``widget``'s interpreter.
+
+    Args:
+        widget: Any widget of the window.
+        theme: The colours.
+
+    Returns:
+        The configured style.
+    """
+    style = ttk.Style(widget)
+    if "clam" in style.theme_names():
+        style.theme_use("clam")
+    style.configure(".", background=theme.panel, foreground=theme.text, fieldbackground=theme.panel)
+    style.configure("TButton", background=theme.background, foreground=theme.text)
+    style.map(
+        "TButton",
+        background=[("disabled", theme.panel), ("active", theme.floor_line)],
+        foreground=[("disabled", theme.muted)],
+    )
+    style.configure("Muted.TLabel", foreground=theme.muted)
+    style.configure("Warning.TLabel", foreground=theme.warning)
+    style.configure("Error.TLabel", foreground=theme.error)
+    return style
+
+
+class App:
+    """The simulation window around one ``RunSession``.
+
+    Attributes:
+        root: The top-level window.
+        session: The run shown.
+        theme: The colours.
+        canvas: The building canvas.
+        panel: The control panel frame (filled by ``panel.py``).
+        layout: The current canvas geometry.
+        pending: The id of the scheduled frame, or ``None``.
+        last_frame: The frame painted last, or ``None``.
+    """
+
+    def __init__(
+        self,
+        root: tkinter.Tk | tkinter.Toplevel,
+        session: RunSession,
+        *,
+        clock: FrameClock | None = None,
+        theme: Theme = DARK,
+    ) -> None:
+        """Build the window for ``session`` and paint the first frame.
+
+        ``schedule()`` starts the frame loop.
+
+        Args:
+            root: The top-level window.
+            session: The run to show.
+            clock: The frame clock; replaces ``session.clock`` (tests pass a fake one).
+            theme: The colours.
+        """
+        self.root = root
+        self.session = session
+        self.theme = theme
+        if clock is not None:
+            session.clock = clock
+        self.pending: str | None = None
+        self.last_frame: FrameView | None = None
+        self._closed = False
+        apply_theme(root, theme)
+        root.configure(background=theme.panel)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        width, height = _START_SIZE[0] - _PANEL_WIDTH, _START_SIZE[1]
+        self.canvas = tkinter.Canvas(
+            root, width=width, height=height, background=theme.background, highlightthickness=0
+        )
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.panel = ttk.Frame(root, width=_PANEL_WIDTH, padding=8)
+        self.panel.pack(side="right", fill="y")
+        self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
+        self._message.pack(side="bottom", fill="x")
+        self._shown_config = session.cars.config
+        self.layout = self._layout_for(width, height)
+        self._canvas_view = CanvasView(self.canvas)
+        self._canvas_view.draw_static(self.layout, session.cars.config, theme)
+        self.canvas.bind("<Configure>", self.on_configure)
+        self.step()
+
+    def schedule(self) -> None:
+        """Schedule the next frame (no-op once closed)."""
+        if not self._closed:
+            self.pending = self.root.after(FRAME_MS, self._loop)
+
+    def step(self) -> FrameView:
+        """Run one frame: advance the session by the clock and paint the result.
+
+        Returns:
+            The frame painted.
+        """
+        session = self.session
+        session.advance(session.clock.tick())
+        if session.cars.config is not self._shown_config:
+            self.redraw()
+        return self._paint()
+
+    def on_configure(self, event: object) -> None:
+        """Rebuild the layout for the new canvas size and redraw the static layer.
+
+        Args:
+            event: A ``<Configure>`` event (only ``width`` and ``height`` are used).
+        """
+        width = int(getattr(event, "width", 0))
+        height = int(getattr(event, "height", 0))
+        if width <= 1 or height <= 1 or (width, height) == (self.layout.width, self.layout.height):
+            return
+        self.layout = self._layout_for(width, height)
+        self.redraw()
+
+    def redraw(self) -> None:
+        """Redraw the static layer for the session's current building (resize or rebuild)."""
+        config = self.session.cars.config
+        if config is not self._shown_config:
+            self._shown_config = config
+            self.layout = self._layout_for(self.layout.width, self.layout.height)
+        self._canvas_view.draw_static(self.layout, config, self.theme)
+        if self.last_frame is not None:
+            self._paint()
+
+    def message_text(self) -> str:
+        """Return the text of the message line (empty when there is no message)."""
+        return str(self._message.cget("text"))
+
+    def close(self) -> None:
+        """Stop the loop, close the session once and destroy a ``Tk`` root."""
+        if self._closed:
+            return
+        self._closed = True
+        if self.pending is not None:
+            self.root.after_cancel(self.pending)
+            self.pending = None
+        self.session.close()
+        if isinstance(self.root, tkinter.Tk):
+            self.root.destroy()
+
+    def _paint(self) -> FrameView:
+        """Build the frame from the session and paint it."""
+        session = self.session
+        frame = frame_view(session.snapshot(), self.layout, self.theme, session.view_state())
+        self._canvas_view.paint(frame)
+        self._show_message()
+        self.last_frame = frame
+        return frame
+
+    def _loop(self) -> None:
+        """One scheduled frame, then schedule the next."""
+        self.pending = None
+        if self._closed:
+            return
+        self.step()
+        self.schedule()
+
+    def _layout_for(self, width: int, height: int) -> Layout:
+        """Return the layout of the session's building for a canvas size."""
+        building = self.session.cars.config.building
+        return Layout.build(width, height, building.floors, len(building.elevators))
+
+    def _show_message(self) -> None:
+        """Copy the session's message onto the message line, coloured by its level."""
+        message = self.session.message
+        if message is None:
+            self._message.configure(text="", style="TLabel")
+            return
+        text = "\n".join((message.title, *message.lines))
+        style = "Error.TLabel" if message.level == "error" else "Warning.TLabel"
+        self._message.configure(text=text, style=style)
+
+
+def run_window(session: RunSession) -> None:
+    """Open the window for ``session`` and run it until it is closed (the CLI's launcher).
+
+    Args:
+        session: The opened run.
+
+    Raises:
+        tkinter.TclError: If Tk cannot start (the CLI turns it into exit status 3).
+    """
+    root = tkinter.Tk()
+    root.title("Elevators or Not to Be")
+    root.geometry(f"{_START_SIZE[0]}x{_START_SIZE[1]}")
+    app = App(root, session)
+    app.schedule()
+    root.mainloop()
