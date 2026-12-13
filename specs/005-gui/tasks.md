@@ -165,7 +165,7 @@ car list, building the engine, the session state machine and the command line.
     served floors without the car's `initial_floor` (rule 3); an empty set; `add` at 8 cars; `remove_last` at 1 car;
   - `remove_last` drops the last car; removing back to the file's building makes `edited` false again;
   - every resulting `config` equals `parse_simulation_config(document)`.
-- [ ] T009 (items 8, 12) Implement `RunSource` (`data-model.md RunSource.config_path`, `RunSource.requests_path`,
+- [X] T009 (items 8, 12) Implement `RunSource` (`data-model.md RunSource.config_path`, `RunSource.requests_path`,
   `RunSource.runtime_path`), `build_engine(source, cars, method, runtime)` and `open_session(source)` in
   `src/assignment_3/gui/session.py`, exactly as research R1 and session-api.md `build_engine` (FR-001, FR-002,
   FR-024, FR-032, FR-033).
