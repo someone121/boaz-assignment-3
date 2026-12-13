@@ -279,7 +279,7 @@ in US2; until then the smoke test starts the session directly).
   every state but `FAILED`, and `resume` restarts the clock so paused time is not counted (fake clock); in
   `tests/gui/test_tk_smoke.py` (`gui` marker), invoking the Start button makes the session `RUNNING` and the
   button reads "Pause"; Faster updates the speed label.
-- [ ] T016 [US2] (items 8, 10, 12) Add the window-versus-headless test `tests/gui/test_window_vs_headless.py`
+- [X] T016 [US2] (items 8, 10, 12) Add the window-versus-headless test `tests/gui/test_window_vs_headless.py`
   (SC-003): for each of FCFS, SCAN and CostInsertion, drive a `RunSession` on the example building and
   `example.requests.csv` with irregular real frame times (a seeded list of deltas between 1 ms and 0.25 s), two
   pauses and speed changes up to ×64 until `FINISHED`, write the outputs through the engine, and compare
