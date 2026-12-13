@@ -40,4 +40,7 @@
   `/speckit-clarify`: the 3-elevator demonstration building used when no configuration is given (FR-002); a new car
   copies the last car (FR-020); speed limits ×1/8 to ×64 (FR-012); at most 8 cars (FR-021); choosing the allocation
   method from the window is out of scope.
+- Validation pass 2 (2026-12-13, after `/speckit-clarify`): all items still pass. The assumptions listed above were
+  confirmed or changed in the spec's Clarifications section (a new car copies the FIRST car; method choice is now
+  in scope).
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
