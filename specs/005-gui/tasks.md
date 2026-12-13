@@ -202,7 +202,7 @@ car list, building the engine, the session state machine and the command line.
   - `DispatcherAnswerError` or `EngineFailedError` from `advance` → `FAILED` with an error message; no exception
     leaves the session; in `FAILED` every command but `reset` returns `ok=False` (FR-036);
   - `close()` calls the dispatcher's `close()` when it has one and is safe to call twice.
-- [ ] T011 (items 8, 10) Implement the command line in `src/assignment_3/gui/cli.py` and
+- [X] T011 (items 8, 10) Implement the command line in `src/assignment_3/gui/cli.py` and
   `src/assignment_3/gui/__main__.py` exactly as [gui-cli.md](contracts/gui-cli.md); the window is started through an
   injectable `launch(session)` so tests need no Tk (FR-001 – FR-003).
 
