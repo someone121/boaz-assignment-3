@@ -300,16 +300,44 @@ def recorded_run() -> tuple[SimulationConfig, tuple[Snapshot, ...]]:
     return load_simulation_config(EXAMPLE_CONFIG), tuple(snaps)
 
 
-@pytest.fixture
-def tk_root() -> Iterator[tkinter.Tk]:
-    """A withdrawn ``tkinter.Tk``, destroyed after the test; skips when Tk cannot start."""
-    tkinter = pytest.importorskip("tkinter", reason=TK_SKIP_REASON)
+@pytest.fixture(scope="session")
+def _tk_interpreter() -> Iterator[tkinter.Tk | None]:
+    """One hidden Tk interpreter for the whole run (``None`` when Tk cannot start).
+
+    Creating and destroying a ``tkinter.Tk`` per test is flaky on Windows (an occasional
+    ``TclError`` on start-up), so the tests share one interpreter and get their own window.
+    """
+    try:
+        import tkinter
+    except ImportError:
+        yield None
+        return
     try:
         root = tkinter.Tk()
     except (tkinter.TclError, RuntimeError):
-        pytest.skip(TK_SKIP_REASON)
+        yield None
+        return
+    root.withdraw()
     try:
-        root.withdraw()
         yield root
     finally:
         root.destroy()
+
+
+@pytest.fixture
+def tk_root(_tk_interpreter: tkinter.Tk | None) -> Iterator[tkinter.Toplevel]:
+    """A withdrawn top-level window, destroyed after the test; skips when Tk cannot start.
+
+    It belongs to one shared, hidden Tk interpreter; use it as the parent of the widgets
+    under test (it has ``after``, ``bind`` and ``protocol`` like a root).
+    """
+    if _tk_interpreter is None:
+        pytest.skip(TK_SKIP_REASON)
+    import tkinter
+
+    window = tkinter.Toplevel(_tk_interpreter)
+    try:
+        window.withdraw()
+        yield window
+    finally:
+        window.destroy()

@@ -198,6 +198,6 @@ def test_recorded_run_ends_with_finished_true(
 
 
 @pytest.mark.gui
-def test_tk_root_is_usable(tk_root: tkinter.Tk) -> None:
+def test_tk_root_is_usable(tk_root: tkinter.Toplevel) -> None:
     assert tk_root.winfo_exists()
     assert tk_root.state() == "withdrawn"

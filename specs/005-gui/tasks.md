@@ -238,7 +238,7 @@ engine's snapshots and the run ends with everyone delivered.
   - 12 waiting at a floor → 8 markers and `overflow == 4`; nobody waiting → no `FloorView` for that floor;
   - each car colour is `theme.car_colours[index]`; `frame_view` is pure (two calls give equal values);
   - not-served floors per car are derived from `config` (E2 of the example: -2, -1 and 1–9).
-- [ ] T013 [US1] (item 8) Implement `src/assignment_3/gui/canvas_view.py` **[Tk]**: `CanvasView.draw_static(layout,
+- [X] T013 [US1] (item 8) Implement `src/assignment_3/gui/canvas_view.py` **[Tk]**: `CanvasView.draw_static(layout,
   config, theme)` once per run and on resize (floor lines and labels, shafts, ids, not-served marks) and
   `CanvasView.paint(frame)` that creates each car's items once and then only moves and reconfigures them (bodies,
   doors, direction arrows, capacity bars, planned-stop marks, waiting markers and "+N") (FR-005 – FR-011,
