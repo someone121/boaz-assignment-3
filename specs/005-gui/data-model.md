@@ -17,8 +17,10 @@ here; see [engine-api.md](../003-simulation-engine/contracts/engine-api.md).
 
 | Field | Type | Constraints |
 |---|---|---|
-| `document` | `Mapping` (parsed `config.json`) | Always passes `parse_simulation_config` (class schema + 001 rules). Never written to disk (FR-032). |
+| `document` | `Mapping` (parsed `config.json`) | Always passes `parse_simulation_config` (class schema + 001 rules). Never written over the user's files (FR-032); only `build_engine` writes it, to a temporary `config.json` deleted after use (research R1). |
+| `file_document` | `Mapping` | The document as loaded from `RunSource.config_path`; unchanged for the whole session. |
 | `config` | `SimulationConfig` | `parse_simulation_config(document)`; config order = drawing order. |
+| `edited` | `bool` (derived) | `document != file_document`; decides whether `build_engine` needs the temporary file. |
 | `count` | `int` (derived) | `MIN_CARS = 1 <= count <= MAX_CARS = 8` (FR-028). |
 
 Operations (each returns a new `CarList` or raises `CarEditRefused` with readable reasons; the old value is kept):
@@ -66,7 +68,8 @@ pause or rebuild so that paused time is not counted.
 | `PAUSED` | Start / Resume | `RUNNING` |
 | `RUNNING` | Pause | `PAUSED` |
 | `RUNNING` | snapshot `finished` | `FINISHED` (no more advancing; FR-018) |
-| `FINISHED` | accepted manual passenger | `RUNNING` if it was running before finishing, else `PAUSED` (FR-020) |
+| `FINISHED` | accepted manual passenger | `RUNNING` (FINISHED is only reached while running; FR-020) |
+| `FINISHED` | Pause | `PAUSED` (Start later goes to `RUNNING`, and the next advance returns to `FINISHED` if still finished) |
 | `PAUSED`, `RUNNING`, `FINISHED` | `DispatcherAnswerError` or `EngineFailedError` | `FAILED` (FR-036) |
 | `FAILED` | Reset | `PAUSED` at time 0; every other command is refused |
 
@@ -88,6 +91,8 @@ Commands (each returns `CommandResult`): `start()`, `pause()`, `resume()`, `fast
 `advance(real_dt)`, `add_passenger(src, dst)`, `choose_method(name, confirmed=False)`,
 `add_car(draft, confirmed=False)`, `edit_car(draft, confirmed=False)`, `remove_car(confirmed=False)`, `reset()`,
 `load_requests(path, confirmed=False)`, `save_results(folder)`, `inspect(elevator_id | None)`, `close()`.
+Queries: `snapshot()` (the engine's) and `view_state()` (method, state, speed label, inspected car), the inputs of
+`frame_view` besides the snapshot.
 A command that restarts a started run (time > 0) with `confirmed=False` returns `needs_confirmation=True` and changes
 nothing (FR-025, FR-029, FR-033).
 

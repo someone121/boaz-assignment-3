@@ -114,9 +114,10 @@ live demo of a one-hour run is not practical.
    where it stopped.
 3. **Given** a running or paused simulation, **When** the user presses Faster (or Slower), **Then** the speed doubles
    (or halves), within the limits ×1/8 to ×64, and the current speed is shown.
-4. **Given** the same building, requests and runtime settings, **When** a run is played in the window with any mix
-   of pauses and speed changes, **Then** the finished run's results are identical to the headless run of the same
-   inputs.
+4. **Given** the same building, requests and runtime settings with a local method (FCFS, SCAN or CostInsertion),
+   **When** a run is played in the window with any mix of pauses and speed changes, **Then** the finished run's
+   results are identical to the headless run of the same inputs. (With Remote, the answers depend on the ESP32 link
+   and its timeouts, so two runs need not match.)
 
 ---
 
@@ -203,8 +204,9 @@ the average waiting time.
    confirmation that the run will restart; if the user cancels, the method and the run are kept unchanged.
 4. **Given** Remote is picked and the ESP32 does not answer, **When** the run plays, **Then** it still runs correctly
    with the local fallback answers (feature 004), and the panel still names Remote as the method in use.
-5. **Given** the same building, requests and method, **When** a run is played in the window and finished, **Then**
-   its results are identical to the headless run with that method.
+5. **Given** the same building, requests and a local method (FCFS, SCAN or CostInsertion), **When** a run is played
+   in the window and finished, **Then** its results are identical to the headless run with that method (Remote is
+   excluded: its answers depend on the ESP32 link).
 
 ---
 
@@ -226,8 +228,9 @@ set and check that the change is refused with the rule broken.
 1. **Given** the window, **When** the user presses Add elevator, **Then** the add/edit dialog opens with a copy of
    the FIRST car's settings and served floors and a new id not used by any other car (the smallest free `E<n>`, for
    example `E4`); when the user confirms, the car is added at the end of the list and the run restarts from time 0.
-2. **Given** the window, **When** the user chooses to edit a car, **Then** the add/edit dialog opens with that car's
-   served floors, and confirming a change restarts the run from time 0 with the changed car.
+2. **Given** a car shown in the inspector, **When** the user presses Edit elevator, **Then** the add/edit dialog opens
+   with that car's served floors, and confirming a change restarts the run from time 0 with the changed car. Edit
+   elevator is unavailable while no car is inspected.
 3. **Given** the add/edit dialog, **When** the user confirms a served-floor set that breaks feature 001's
    configuration rules (for example floors outside the building, or a starting floor the car would no longer serve),
    **Then** the dialog shows each broken rule, nothing is changed, and the run is not restarted.
@@ -387,8 +390,9 @@ inputs.
   with the reason, and the previous run and list of cars MUST be kept.
 - **FR-031**: Reset MUST restart the run at time 0 with the current list of cars, method, file requests and runtime
   settings, paused.
-- **FR-032**: A building changed in the window MUST NOT be written back to any `config.json`; it lives only in the
-  window's run.
+- **FR-032**: A building changed in the window MUST NOT be written back to the user's `config.json` or to any other
+  file the user keeps; it lives only in the window's run. A temporary copy used to rebuild the run is validated first
+  and deleted after use.
 
 **Requests, saving and errors (items 8, 10)**
 

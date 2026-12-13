@@ -7,30 +7,41 @@ requirements and to assignment items 8, 10 and 12.
 
 The user's answer 4 says a method change "rebuilds the engine with `load_engine`". `load_engine(config_path,
 requests_path, runtime_path, *, dispatcher)` reads the building from a file and needs a request file, while the
-window's edited car list is never written to disk (FR-032) and a run may have no request file (FR-002).
+window's building may have been edited (it is never saved over the user's files, FR-032) and a run may have no
+request file (FR-002). The engine API must not change.
 
-- **Decision**: every (re)build goes through one function, `build_engine(source, building, method)`:
+- **Decision** (user, 2026-12-13): every (re)build goes through one function,
+  `build_engine(source, cars, method, runtime)`:
   1. `dispatcher = create_dispatcher(DispatcherParams(method, runtime.dispatcher.alpha, runtime.dispatcher.fallback),
      esp32=runtime.esp32)` (feature 004's registry; Remote gets the ESP32 settings and the runtime fallback).
-  2. With a request file: `engine = load_engine(source.config_path, source.requests_path, source.runtime_path,
-     dispatcher=dispatcher)`; then, if the window's current building differs from the file's, `engine.reset(building)`,
-     which re-validates the building and checks every file request against it (engine-api.md `reset`).
-  3. Without a request file: `engine = SimulationEngine(building, (), runtime, dispatcher)` (public constructor).
-  4. The previous engine's dispatcher is closed when it has a `close()` (RemoteDispatcher's socket).
+  2. With a request file and a building equal to the configuration file's: `engine = load_engine(source.config_path,
+     source.requests_path, source.runtime_path, dispatcher=dispatcher)`.
+  3. With a request file and an edited building: the building's document has already passed
+     `parse_simulation_config` (001's schema and rules; `CarList` never holds an invalid one, R2). It is written with
+     `json.dump` to `config.json` inside a `tempfile.TemporaryDirectory()`, and `load_engine` is called with that
+     path, the request file and the runtime file. The directory and the file are deleted when the call returns or
+     raises (a `with` block). A temporary directory, not `NamedTemporaryFile`, because on Windows an open
+     `NamedTemporaryFile` cannot be reopened by another `open()`.
+  4. Without a request file: `engine = SimulationEngine(cars.config, (), runtime, dispatcher)` (public constructor).
+  5. The previous engine's dispatcher is closed when it has a `close()` (RemoteDispatcher's socket).
 - **Rationale**: honours "rebuild with `load_engine`" (a fresh engine and a fresh dispatcher on every method
-  change), keeps the line-numbered request errors of `load_engine`, uses only names exported by
-  `assignment_3.engine`, `assignment_3.dispatch` and `assignment_3.model`, and never writes a configuration file.
-  `reset` already restores the same requests and runtime settings, so Reset, Add/Edit/Remove reuse the current
-  engine and only a method change or a new request file builds a new one.
-- **Known limit**: a request file loaded from the window (FR-033) is first checked by `load_engine` against the
-  building of the configuration file, then against the current building by `reset`. A file that only the edited
-  building can serve (a pair of floors no original car serves together) is refused with a correct, but stricter,
-  reason. This needs the edit dialog to add floors to a car; it is recorded in `docs/pr-005-notes.md`. Removing the
-  limit needs a public request reader in `assignment_3.engine` (an additive change to a shared interface, so a
-  question for the partner, not part of this feature).
+  change), keeps `load_engine`'s line-numbered request errors, and checks every file request against the building
+  the window actually shows, so a request file that only the edited building can serve loads. It uses only names
+  exported by `assignment_3.engine`, `assignment_3.dispatch` and `assignment_3.model`, and no file outside the
+  temporary directory is written. `reset` already restores the same requests and runtime settings and checks them
+  against the new building, so Reset and Add/Edit/Remove reuse the current engine with `engine.reset(new config)`;
+  only a method change or a new request file calls `build_engine`.
+- **Tests this decision needs**: (a) a request file that only the edited building can serve loads (a pair of floors
+  that no car of the configuration file serves together); (b) the temporary directory no longer exists after a
+  successful build and after a build that raises; (c) an edited building that breaks 001's rules is refused by
+  `CarList` before `load_engine` is called (a spy stands in for `load_engine`); (d) an unedited building calls
+  `load_engine` with the original configuration path and writes no temporary file.
 - **Alternatives considered**:
-  - *Write the edited building to a temporary `config.json` and call `load_engine` on it*: breaks the spirit of
-    FR-032 and needs a configuration serialiser that `assignment_3.model` does not have.
+  - *`load_engine` on the original configuration, then `engine.reset(edited building)`* (the first version of this
+    plan): checks a new request file against the configuration file's building first, so a file that only the edited
+    building can serve is refused. Rejected by the user.
+  - *A public request reader in `assignment_3.engine`*: would remove the need for a file, but changes a shared
+    interface (partner approval). Not needed.
   - *A switchable dispatcher wrapper inside one engine (swap the inner dispatcher, then `reset`)*: no rebuild, but
     contradicts the user's "rebuild" answer and hides the method behind an extra layer.
   - *Import `engine.requests_io.read_requests`*: an internal module; engine-api.md allows only
@@ -76,7 +87,8 @@ window's edited car list is never written to disk (FR-032) and a run may have no
 
 ## R5. Display-free view model (FR-037, SC-001, SC-006)
 
-- **Decision**: `view_model.frame_view(snapshot, layout, theme) -> FrameView`, a frozen value with everything to draw:
+- **Decision**: `view_model.frame_view(snapshot, layout, theme, view_state) -> FrameView` (`view_state` = the
+  session's method, state, speed and inspected car), a frozen value with everything to draw:
   per car (y position, door state, direction, persons/max, load/max, planned-stop ys, colour), per floor (waiting
   count, markers with car colours), panel figures (formatted strings), request rows, inspector rows. The tkinter
   painter only copies `FrameView` values onto items. No module except `canvas_view`, `panel`, `dialogs` and `app`

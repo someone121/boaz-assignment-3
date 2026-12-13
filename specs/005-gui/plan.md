@@ -14,8 +14,8 @@ A tkinter + Canvas window that drives feature 003's engine through its public in
 passengers, a live panel, a car inspector, and controls for pace, manual passengers (panel or click a floor), the
 allocation method, the car list, request files, reset and saving. All rules live in a display-free core
 (`RunSession`, `CarList`, `SpeedControl`, `FrameClock`, `Layout`, `Theme`, `frame_view`) tested without Tk; the Tk
-layer only paints `FrameView` values and forwards clicks. Runs are (re)built with `load_engine` plus `reset(current
-building)` (research R1); edited cars go through feature 001's `parse_simulation_config` (R2); the frame loop is a
+layer only paints `FrameView` values and forwards clicks. Runs are (re)built with `load_engine`; an edited building is passed
+through a temporary `config.json` that is validated first and deleted after use (research R1); edited cars go through feature 001's `parse_simulation_config` (R2); the frame loop is a
 delta-time `after()` loop (R3); static drawing is done once per run (R4).
 
 ## Technical Context
@@ -54,13 +54,13 @@ No item is left as NEEDS CLARIFICATION; the open technical points are resolved i
 
 | Principle | Check | Status |
 |---|---|---|
-| I. Contract First | No edit to `contracts/` or the schema; `config.json` stays `seed` + `building`; edited buildings are validated by 001's schema + 8 rules and never written (FR-027, FR-032); the demo config is a contract-valid file with a test. | PASS |
+| I. Contract First | No edit to `contracts/` or the schema; `config.json` stays `seed` + `building`; edited buildings are validated by 001's schema + 8 rules before use and are never written over the user's files; only a temporary copy for `load_engine` is written and deleted (FR-027, FR-032, research R1); the demo config is a contract-valid file with a test. | PASS |
 | II. Determinism | The GUI adds no randomness. Wall-clock frame times only change advance step sizes, which the engine guarantees do not affect results; SC-003 tests a window-driven run against headless byte for byte. | PASS |
 | III. Separation of Layers | New layer `gui`; uses only the engine's public API (load, advance, snapshot, add_request, reset, write_outputs), the dispatch registry and model loaders. GUI and headless share the engine. tkinter + Canvas only. The engine never learns which dispatcher it has (the GUI passes one in). | PASS |
 | IV. Dispatcher Strategy | Not changed. Method switching uses `create_dispatcher`; Remote keeps its timeout and fallback (004). | PASS |
 | V. Test-First | Every task starts with a failing test; core modules are display-free so all rules are unit-tested; coverage ≥ 80% on `assignment_3.gui` (SC-006). | PASS |
 | VI. Traceability | Spec, plan and contracts cite items 8, 10, 12 (and 9 for tests). | PASS |
-| VII. Simplicity | Standard library only; one session object, one view-model function; no threads, no plugin layer. The known limit of R1 is documented instead of adding a new shared API. | PASS |
+| VII. Simplicity | Standard library only; one session object, one view-model function; no threads, no plugin layer. Edited buildings reach `load_engine` through a temporary file instead of a new shared API (R1). | PASS |
 | Workflow: tracks | GUI moved to Track B by agreement (spec, Ownership). Shared files touched (`pyproject.toml` coverage source and marker, `README.md` section, new `config/` file) are listed in `docs/pr-005-notes.md`; no edit to `model/`, `engine/`, `dispatch/` source. | PASS |
 
 **Post-design re-check (after Phase 1)**: unchanged — PASS. The design adds no shared-interface change: the engine
@@ -108,6 +108,11 @@ src/assignment_3/gui/           # NEW package (Track B)
 
 tests/gui/                      # NEW
 ├── conftest.py                 # stand-in engine, recorded snapshots, tk_root fixture (skips without Tk)
+├── test_conftest.py            # the helpers themselves
+├── test_layering.py            # no tkinter / no internal imports in the core (FR-004)
+├── test_messages.py            # readable messages for every error (FR-035)
+├── test_error_paths.py         # every command × every error (SC-008)
+├── test_frame_time.py          # gui + slow: frame time under 40 ms (SC-002)
 ├── test_cars.py
 ├── test_pace.py
 ├── test_layout.py
@@ -115,6 +120,8 @@ tests/gui/                      # NEW
 ├── test_view_model.py          # SC-001 on real recorded runs
 ├── test_session.py             # commands, confirmations, refusals, FAILED, errors (SC-008)
 ├── test_session_engine.py      # with the real engine: build/rebuild, method switch, load requests
+│                               #   R1: edited-only requests load; temp dir removed (success and error);
+│                               #   invalid edit refused before load_engine; unedited uses the original path
 ├── test_window_vs_headless.py  # SC-003
 ├── test_cli.py                 # exit statuses, demo default, example config
 ├── test_demo_config.py         # FR-002
