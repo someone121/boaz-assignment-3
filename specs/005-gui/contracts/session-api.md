@@ -15,7 +15,7 @@ imports tkinter, so every rule is tested without a display (FR-037, SC-006). Typ
 
 | Module | Public names |
 |---|---|
-| `gui/session.py` | `RunSource`, `RunState`, `RunSession`, `CommandResult`, `UiMessage`, `build_engine`, `open_session` |
+| `gui/session.py` | `RunSource`, `RunState`, `RunSession`, `CommandResult`, `UiMessage`, `build_engine`, `build_engine_and_dispatcher`, `BuiltEngine`, `open_session` |
 | `gui/cars.py` | `CarList`, `CarDraft`, `CarEditRefused`, `next_car_id`, `MIN_CARS`, `MAX_CARS` |
 | `gui/pace.py` | `SpeedControl`, `FrameClock`, `MIN_SPEED`, `MAX_SPEED` |
 | `gui/layout.py` | `Layout` |
@@ -43,6 +43,11 @@ As research R1:
 
 Raises the loaders' and the registry's errors unchanged; the session turns them into messages. Writes no file
 outside the temporary directory.
+
+## `build_engine_and_dispatcher(source, cars, method, runtime) -> BuiltEngine`
+
+Same steps as `build_engine`, which wraps it; returns `BuiltEngine(engine, dispatcher)`, the engine and the dispatcher
+the session owns and closes (`RunSession.close()`). On any failure the dispatcher is closed before the error is raised.
 
 ## `RunSession` commands
 

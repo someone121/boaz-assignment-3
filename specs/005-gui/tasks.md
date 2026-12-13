@@ -187,7 +187,7 @@ car list, building the engine, the session state machine and the command line.
     uses `runtime.esp32` and the runtime fallback (an unreachable port with a short timeout still runs);
   - `open_session` with no `--config` uses `config/demo_3cars.config.json`; invalid files raise the loaders' errors
     unchanged.
-- [ ] T010 (items 8, 9) Implement the `RunSession` core in `src/assignment_3/gui/session.py`: `RunState`,
+- [X] T010 (items 8, 9) Implement the `RunSession` core in `src/assignment_3/gui/session.py`: `RunState`,
   `CommandResult` (`data-model.md CommandResult.ok`, `CommandResult.needs_confirmation`, `CommandResult.message`,
   `CommandResult.value`), the session fields (`data-model.md RunSession.source`, `RunSession.runtime`,
   `RunSession.cars`, `RunSession.method`, `RunSession.engine`, `RunSession.state`, `RunSession.speed`,

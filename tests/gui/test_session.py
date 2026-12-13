@@ -1,0 +1,424 @@
+"""Tests for the RunSession core (T010; FR-013, FR-015, FR-018, FR-035, FR-036, R3, R6)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, snapshot
+
+from assignment_3.engine import DispatcherAnswerError, EngineFailedError, SimulationEngine
+from assignment_3.gui.cars import CarList
+from assignment_3.gui.messages import UiMessage
+from assignment_3.gui.pace import SpeedControl
+from assignment_3.gui.session import (
+    CommandResult,
+    RunSession,
+    RunSource,
+    RunState,
+    open_session,
+)
+from assignment_3.model import (
+    DispatcherName,
+    Request,
+    Response,
+    Violation,
+    parse_runtime_config,
+    parse_simulation_config,
+)
+
+RUNTIME = parse_runtime_config({})
+NEEDS_SNAPSHOT = pytest.mark.skipif(
+    not hasattr(SimulationEngine, "snapshot"),
+    reason="needs 003 T019-T021 (SimulationEngine.snapshot), not on origin yet",
+)
+
+
+class _Dispatcher:
+    """Counts ``close`` calls."""
+
+    def __init__(self) -> None:
+        self.closed = 0
+
+    def close(self) -> None:
+        self.closed += 1
+
+
+class _NoCloseDispatcher:
+    """A dispatcher without ``close``."""
+
+
+def _document() -> dict[str, Any]:
+    return json.loads(Path(EXAMPLE_CONFIG).read_text(encoding="utf-8"))
+
+
+def _make(*snapshots: Any, dispatcher: object | None = None) -> tuple[RunSession, FakeEngine]:
+    cars = CarList.from_document(_document())
+    engine = FakeEngine(parse_simulation_config(_document()), snapshots)
+    session = RunSession(RunSource(Path(EXAMPLE_CONFIG)), RUNTIME, cars, engine, dispatcher)
+    return session, engine
+
+
+def _answer_error() -> DispatcherAnswerError:
+    return DispatcherAnswerError(
+        Request("R1", 1.0, 0, 5),
+        Response("R1", "E9"),
+        [Violation("runtime", 8, "/elevator_id", "no such car")],
+    )
+
+
+# --- new session ---------------------------------------------------------------------------
+
+
+def test_new_session_is_paused_at_time_zero() -> None:
+    session, engine = _make()
+    assert session.state is RunState.PAUSED
+    assert session.snapshot().time_s == 0.0
+    assert engine.advance_steps == []
+
+
+def test_new_session_fields() -> None:
+    session, engine = _make()
+    assert session.engine is engine
+    assert session.runtime is RUNTIME
+    assert session.method is RUNTIME.dispatcher.name
+    assert isinstance(session.speed, SpeedControl)
+    assert session.speed.factor == RUNTIME.gui.speed_factor
+    assert session.inspected is None
+    assert session.message is None
+    assert isinstance(session.cars, CarList)
+
+
+def test_advance_while_paused_calls_nothing() -> None:
+    session, engine = _make()
+    result = session.advance(0.1)
+    assert result.ok
+    assert engine.advance_steps == []
+    assert engine.snapshot_calls == 1  # only the first snapshot, taken at construction
+
+
+# --- start / pause / resume ----------------------------------------------------------------
+
+
+def test_start_runs() -> None:
+    session, _ = _make()
+    result = session.start()
+    assert result == CommandResult(ok=True)
+    assert session.state is RunState.RUNNING
+
+
+def test_start_while_running_is_refused_without_change() -> None:
+    session, _ = _make()
+    session.start()
+    assert not session.start().ok
+    assert not session.resume().ok
+    assert session.state is RunState.RUNNING
+
+
+def test_pause_then_resume() -> None:
+    session, engine = _make()
+    session.start()
+    assert session.pause().ok
+    assert session.state is RunState.PAUSED
+    session.advance(0.1)
+    assert engine.advance_steps == []
+    assert session.resume().ok
+    assert session.state is RunState.RUNNING
+
+
+def test_pause_while_paused_is_refused() -> None:
+    session, _ = _make()
+    assert not session.pause().ok
+    assert session.state is RunState.PAUSED
+
+
+def test_start_restarts_the_frame_clock() -> None:
+    ticks = iter([0.0, 100.0, 100.1])
+    session, _ = _make()
+    session.clock.now = lambda: next(ticks)
+    session.clock.tick()  # reference at 0.0
+    session.start()  # forgets the reference: the paused 100 s are not counted
+    assert session.clock.tick() == 0.0
+    assert session.clock.tick() == pytest.approx(0.1)
+
+
+# --- advance -------------------------------------------------------------------------------
+
+
+def test_advance_scales_by_speed() -> None:
+    session, engine = _make()
+    session.speed.factor = 2.0
+    session.start()
+    assert session.advance(0.1).ok
+    assert engine.advance_steps == [pytest.approx(0.2)]
+
+
+def test_a_three_second_gap_is_capped() -> None:
+    session, engine = _make()
+    session.speed.factor = 1.0
+    session.start()
+    session.advance(3.0)
+    assert engine.advance_steps == [0.25]
+
+
+def test_the_cap_applies_before_the_speed() -> None:
+    session, engine = _make()
+    session.speed.factor = 4.0
+    session.start()
+    session.advance(3.0)
+    assert engine.advance_steps == [1.0]
+
+
+def test_cap_follows_the_clocks_max_step() -> None:
+    session, engine = _make()
+    session.speed.factor = 1.0
+    session.clock.max_step_s = 0.1
+    session.start()
+    session.advance(3.0)
+    assert engine.advance_steps == [0.1]
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+def test_non_positive_or_nan_dt_does_not_call_the_engine(bad: float) -> None:
+    session, engine = _make()
+    session.start()
+    assert session.advance(bad).ok
+    assert engine.advance_steps == []
+    assert session.state is RunState.RUNNING
+
+
+def test_infinite_dt_is_capped_like_any_long_gap() -> None:
+    session, engine = _make()
+    session.speed.factor = 1.0
+    session.start()
+    assert session.advance(float("inf")).ok
+    assert engine.advance_steps == [0.25]
+
+
+def test_finished_snapshot_moves_to_finished_and_stops_advancing() -> None:
+    session, engine = _make(snapshot(time_s=1.0, finished=True))
+    session.start()
+    assert session.advance(0.1).ok
+    assert session.state is RunState.FINISHED
+    assert len(engine.advance_steps) == 1
+    assert session.advance(0.1).ok
+    assert len(engine.advance_steps) == 1
+
+
+def test_unfinished_snapshot_keeps_running() -> None:
+    session, _ = _make(snapshot(time_s=1.0, finished=False))
+    session.start()
+    session.advance(0.1)
+    assert session.state is RunState.RUNNING
+
+
+def test_finished_then_pause_then_start_advances_once_more() -> None:
+    session, engine = _make(snapshot(finished=True))
+    session.start()
+    session.advance(0.1)
+    assert session.pause().ok
+    assert session.state is RunState.PAUSED
+    assert session.start().ok
+    session.advance(0.1)
+    assert len(engine.advance_steps) == 2
+    assert session.state is RunState.FINISHED
+
+
+def test_start_is_refused_in_finished() -> None:
+    session, _ = _make(snapshot(finished=True))
+    session.start()
+    session.advance(0.1)
+    assert not session.start().ok
+    assert session.state is RunState.FINISHED
+
+
+# --- failures ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("error", [_answer_error(), EngineFailedError()])
+def test_engine_errors_move_to_failed_with_a_message(error: Exception) -> None:
+    session, engine = _make()
+    engine.fail_next("advance", error)
+    session.start()
+    result = session.advance(0.1)
+    assert not result.ok
+    assert session.state is RunState.FAILED
+    assert isinstance(result.message, UiMessage)
+    assert result.message.level == "error"
+    assert session.message == result.message
+    assert "Traceback" not in "".join(result.message.lines)
+
+
+def test_failed_engine_from_the_engine_state_moves_to_failed() -> None:
+    session, engine = _make()
+    engine.fail_engine()
+    session.start()
+    session.advance(0.1)
+    assert session.state is RunState.FAILED
+
+
+def test_failed_refuses_every_present_command() -> None:
+    session, engine = _make()
+    engine.fail_next("advance", EngineFailedError())
+    session.start()
+    session.advance(0.1)
+    shown = session.message
+    calls_before = list(engine.advance_steps)
+    for command in (session.start, session.resume, session.pause):
+        result = command()
+        assert not result.ok
+        assert result.message is not None
+    assert not session.advance(0.1).ok
+    assert engine.advance_steps == calls_before
+    assert session.state is RunState.FAILED
+    assert session.message == shown
+
+
+def test_unexpected_engine_error_fails_the_run_with_an_error_message() -> None:
+    session, engine = _make()
+    engine.fail_next("advance", RuntimeError("boom\nsecond line"))
+    session.start()
+    result = session.advance(0.1)
+    assert not result.ok
+    assert result.message is not None
+    assert result.message.level == "error"
+    assert session.state is RunState.FAILED
+    assert session.message == result.message
+
+
+def test_snapshot_error_while_advancing_fails_the_run() -> None:
+    session, engine = _make()
+    engine.fail_next("snapshot", RuntimeError("bad snapshot"))
+    session.start()
+    result = session.advance(0.1)
+    assert not result.ok
+    assert session.state is RunState.FAILED
+    assert session.message is not None
+    assert session.message.level == "error"
+
+
+# --- close ---------------------------------------------------------------------------------
+
+
+def test_close_closes_the_dispatcher_once() -> None:
+    dispatcher = _Dispatcher()
+    session, _ = _make(dispatcher=dispatcher)
+    assert session.close().ok
+    assert session.close().ok
+    assert dispatcher.closed == 1
+
+
+def test_close_without_a_dispatcher_or_without_close_is_safe() -> None:
+    assert _make()[0].close().ok
+    assert _make(dispatcher=_NoCloseDispatcher())[0].close().ok
+
+
+def test_close_works_in_failed_state() -> None:
+    dispatcher = _Dispatcher()
+    session, engine = _make(dispatcher=dispatcher)
+    engine.fail_next("advance", EngineFailedError())
+    session.start()
+    session.advance(0.1)
+    assert session.close().ok
+    assert dispatcher.closed == 1
+
+
+def test_close_error_does_not_escape() -> None:
+    class Broken:
+        def close(self) -> None:
+            raise OSError("socket gone")
+
+    session, _ = _make(dispatcher=Broken())
+    result = session.close()
+    assert not result.ok
+    assert result.message is not None
+    assert session.message is not None
+    assert session.message.level == "error"
+    assert session.close().ok  # already closed
+
+
+def test_commands_after_close_are_refused_without_engine_calls() -> None:
+    session, engine = _make()
+    session.close()
+    calls = engine.snapshot_calls
+    for command in (session.start, session.resume, session.pause):
+        assert not command().ok
+    assert not session.advance(0.1).ok
+    assert engine.advance_steps == []
+    assert engine.snapshot_calls == calls
+    assert session.state is RunState.PAUSED
+
+
+def test_advance_after_close_of_a_running_session_is_refused() -> None:
+    session, engine = _make()
+    session.start()
+    session.close()
+    assert not session.advance(0.1).ok
+    assert engine.advance_steps == []
+
+
+# --- snapshot ------------------------------------------------------------------------------
+
+
+def test_snapshot_is_the_engines() -> None:
+    expected = snapshot(time_s=2.5, elevators=[car_view("A", floor=1)])
+    session, _ = _make(expected)
+    assert session.snapshot() == expected
+
+
+def test_snapshot_after_advance_reuses_the_cached_one() -> None:
+    session, engine = _make()
+    session.start()
+    session.advance(0.1)
+    calls = engine.snapshot_calls
+    session.snapshot()
+    assert engine.snapshot_calls == calls  # the view costs no second engine.snapshot()
+
+
+def test_snapshot_while_paused_asks_the_engine() -> None:
+    first = snapshot(time_s=0.0)
+    later = snapshot(time_s=5.0)
+    session, engine = _make(first, later)
+    assert session.snapshot() == first  # taken at construction
+    assert session.snapshot() == later
+    assert engine.snapshot_calls == 2
+
+
+def test_failing_snapshot_returns_the_last_good_one_and_fails_the_run() -> None:
+    good = snapshot(time_s=2.5, elevators=[car_view("A", floor=1)])
+    session, engine = _make(good)
+    assert session.snapshot() == good
+    engine.fail_next("snapshot", RuntimeError("no snapshot"))
+    assert session.snapshot() == good
+    assert session.state is RunState.FAILED
+    assert session.message is not None
+    assert session.message.level == "error"
+
+
+def test_failing_first_snapshot_gives_an_idle_one_and_fails_the_run() -> None:
+    config = parse_simulation_config(_document())
+    engine = FakeEngine(config)
+    engine.fail_next("snapshot", RuntimeError("no snapshot"))
+    cars = CarList.from_document(_document())
+    session = RunSession(RunSource(Path(EXAMPLE_CONFIG)), RUNTIME, cars, engine)
+    assert session.state is RunState.FAILED
+    assert session.message is not None
+    shown = session.snapshot()
+    assert [c.elevator_id for c in shown.elevators] == [e.id for e in config.building.elevators]
+    assert shown.time_s == 0.0
+    assert not shown.finished
+
+
+# --- open_session --------------------------------------------------------------------------
+
+
+@NEEDS_SNAPSHOT
+def test_open_session_returns_a_paused_session_that_can_run_and_close() -> None:
+    session = open_session(RunSource.from_args(None, None, None))
+    assert isinstance(session, RunSession)
+    assert isinstance(session.engine, SimulationEngine)
+    assert session.state is RunState.PAUSED
+    assert session.method is DispatcherName.COST_INSERTION
+    assert session.close().ok

@@ -1,4 +1,4 @@
-"""Building the engine of a run: where it comes from and how it is (re)built (FR-001, FR-002, R1).
+"""The run session: building and controlling the engine of a run (FR-001, FR-013, FR-018, R1, R6).
 
 This module is display-free: it never imports tkinter. It only uses the package roots of the
 engine, dispatch and model layers.
@@ -9,20 +9,46 @@ from __future__ import annotations
 import json
 import tempfile
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
 
 from assignment_3.dispatch import Dispatcher, create_dispatcher
-from assignment_3.engine import EngineApi, SimulationEngine, load_engine
+from assignment_3.engine import (
+    Direction,
+    DoorState,
+    ElevatorView,
+    EngineApi,
+    LiveMetrics,
+    SimulationEngine,
+    Snapshot,
+    load_engine,
+)
 from assignment_3.model import (
     DispatcherName,
     DispatcherParams,
     RuntimeConfig,
+    SimulationConfig,
     load_runtime_config,
     load_simulation_config,
 )
 
 from .cars import CarList
+from .messages import UiMessage, message_for
+from .pace import FrameClock, SpeedControl
+
+__all__ = [
+    "DEMO_CONFIG_PATH",
+    "BuiltEngine",
+    "CommandResult",
+    "RunSession",
+    "RunSource",
+    "RunState",
+    "UiMessage",
+    "build_engine",
+    "build_engine_and_dispatcher",
+    "open_session",
+]
 
 DEMO_CONFIG_PATH: Path = Path(__file__).resolve().parents[3] / "config" / "demo_3cars.config.json"
 
@@ -58,26 +84,40 @@ class RunSource:
         return cls(DEMO_CONFIG_PATH if config is None else config, requests, runtime)
 
 
-# TODO(T010): replace OpenedRun with RunSession
-class OpenedRun(NamedTuple):
-    """What ``open_session`` loaded (the ``RunSession`` core of T010 will wrap these).
+class BuiltEngine(NamedTuple):
+    """A freshly built engine with the dispatcher it uses.
 
     Attributes:
-        source: The source that was opened.
-        runtime: The runtime settings.
-        cars: The unedited building.
-        engine: The first engine, built with the runtime's method.
+        engine: The engine at time 0.
+        dispatcher: The dispatcher inside the engine; the session closes it (R1 step 5).
     """
 
-    source: RunSource
-    runtime: RuntimeConfig
-    cars: CarList
     engine: EngineApi
+    dispatcher: Dispatcher
 
 
 def build_engine(
     source: RunSource, cars: CarList, method: DispatcherName, runtime: RuntimeConfig
 ) -> EngineApi:
+    """Build a fresh engine for the building the window shows (research R1).
+
+    Same as ``build_engine_and_dispatcher`` but drops the dispatcher handle.
+
+    Args:
+        source: Where the files come from.
+        cars: The current building.
+        method: The dispatcher to use.
+        runtime: The runtime settings.
+
+    Returns:
+        The engine at time 0.
+    """
+    return build_engine_and_dispatcher(source, cars, method, runtime).engine
+
+
+def build_engine_and_dispatcher(
+    source: RunSource, cars: CarList, method: DispatcherName, runtime: RuntimeConfig
+) -> BuiltEngine:
     """Build a fresh engine and dispatcher for the building the window shows (research R1).
 
     Args:
@@ -89,7 +129,7 @@ def build_engine(
             ``source.runtime_path`` (research R1).
 
     Returns:
-        The engine at time 0.
+        The engine at time 0 and its dispatcher.
 
     Raises:
         RequestFileError: A request file problem, listing every row.
@@ -98,12 +138,17 @@ def build_engine(
     params = DispatcherParams(method, runtime.dispatcher.alpha, runtime.dispatcher.fallback)
     dispatcher = create_dispatcher(params, esp32=runtime.esp32)
     try:
-        return _make_engine(source, cars, runtime, dispatcher)
+        return BuiltEngine(_make_engine(source, cars, runtime, dispatcher), dispatcher)
     except BaseException:
-        close = getattr(dispatcher, "close", None)
-        if callable(close):
-            close()
+        _close_dispatcher(dispatcher)
         raise
+
+
+def _close_dispatcher(dispatcher: object | None) -> None:
+    """Call ``close()`` on a dispatcher that has one."""
+    close = getattr(dispatcher, "close", None)
+    if callable(close):
+        close()
 
 
 def _make_engine(
@@ -124,14 +169,230 @@ def _make_engine(
         )
 
 
-def open_session(source: RunSource) -> OpenedRun:
+class RunState(StrEnum):
+    """The state of a run (data-model.md "RunState and RunSession")."""
+
+    PAUSED = "PAUSED"
+    RUNNING = "RUNNING"
+    FINISHED = "FINISHED"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True, slots=True)
+class CommandResult:
+    """What a session command returns; commands never raise for engine or user problems.
+
+    Attributes:
+        ok: ``False`` for a refusal or an error.
+        needs_confirmation: Only for restarting commands on a started run.
+        message: A message to show, or ``None``.
+        value: For example a new manual id or a save folder.
+    """
+
+    ok: bool
+    needs_confirmation: bool = False
+    message: UiMessage | None = None
+    value: str | None = None
+
+
+_FAILED_REFUSAL = UiMessage(
+    "warning", "Run failed", ("The run has stopped.", "Press Reset to start again.")
+)
+
+
+class RunSession:
+    """The display-free control logic of one run (research R6).
+
+    Attributes:
+        source: Where the run comes from.
+        runtime: The runtime settings, never changed by the window.
+        cars: The building the window shows.
+        method: The dispatcher in use.
+        engine: The engine of the run.
+        state: The current ``RunState``.
+        speed: The speed factor.
+        clock: The frame clock; restarted by ``start`` and ``resume``.
+        inspected: Id of the inspected car, or ``None``.
+        message: The last message to show, or ``None``.
+        dispatcher: The dispatcher inside ``engine``, closed by ``close``.
+    """
+
+    def __init__(
+        self,
+        source: RunSource,
+        runtime: RuntimeConfig,
+        cars: CarList,
+        engine: EngineApi,
+        dispatcher: object | None = None,
+        *,
+        method: DispatcherName | None = None,
+    ) -> None:
+        """Create a session in ``PAUSED`` at time 0.
+
+        Args:
+            source: Where the run comes from.
+            runtime: The runtime settings.
+            cars: The building.
+            engine: The engine built for ``cars``.
+            dispatcher: The engine's dispatcher, if it may need closing.
+            method: The dispatcher name; defaults to the runtime's.
+        """
+        self.source: RunSource = source
+        self.runtime: RuntimeConfig = runtime
+        self.cars: CarList = cars
+        self.method: DispatcherName = runtime.dispatcher.name if method is None else method
+        self.engine: EngineApi = engine
+        self.dispatcher: object | None = dispatcher
+        self.state: RunState = RunState.PAUSED
+        self.speed: SpeedControl = SpeedControl(runtime.gui.speed_factor)
+        self.clock: FrameClock = FrameClock()
+        self.inspected: str | None = None
+        self.message: UiMessage | None = None
+        self._closed = False
+        self._fresh = False
+        self._last_snapshot: Snapshot = _idle_snapshot(cars.config)
+        self._refresh_snapshot()
+
+    def snapshot(self) -> Snapshot:
+        """Return the engine's snapshot of the run now; never raises.
+
+        The snapshot taken by the last ``advance`` (or at construction) is returned once without
+        asking the engine again, so a frame costs one ``engine.snapshot()``. A command that
+        changes the engine (add passenger, reset, rebuild; later tasks) must call
+        ``_refresh_snapshot`` so the cache is not stale. If the engine fails, the last good
+        snapshot is returned, the run moves to ``FAILED`` and ``message`` is set.
+        """
+        if self._fresh:
+            self._fresh = False
+            return self._last_snapshot
+        self._refresh_snapshot()
+        self._fresh = False
+        return self._last_snapshot
+
+    def start(self) -> CommandResult:
+        """Start the run (accepted in ``PAUSED``)."""
+        return self._to_running()
+
+    def resume(self) -> CommandResult:
+        """Resume the run (accepted in ``PAUSED``)."""
+        return self._to_running()
+
+    def pause(self) -> CommandResult:
+        """Pause the run (accepted in ``RUNNING`` and ``FINISHED``)."""
+        if (refused := self._refused()) is not None:
+            return refused
+        if self.state in (RunState.RUNNING, RunState.FINISHED):
+            self.state = RunState.PAUSED
+            return CommandResult(ok=True)
+        return CommandResult(ok=False)
+
+    def advance(self, real_dt: float) -> CommandResult:
+        """Advance the engine by ``min(real_dt, clock.max_step_s) x speed`` while running (R3).
+
+        A no-op in ``PAUSED`` and ``FINISHED``, and for a ``real_dt`` that is not above zero.
+        Engine errors never escape: any exception from the engine moves the run to ``FAILED``
+        (FR-036; the engine may be half-advanced) and sets ``message``.
+
+        Args:
+            real_dt: Real seconds since the previous frame.
+
+        Returns:
+            ``ok=False`` with the error message on a failure or in ``FAILED``.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        if self.state is not RunState.RUNNING or not real_dt > 0:
+            return CommandResult(ok=True)
+        step = min(real_dt, self.clock.max_step_s) * self.speed.factor
+        try:
+            self.engine.advance(step)
+            snapshot = self.engine.snapshot()
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            return self._fail(error)
+        self._last_snapshot = snapshot
+        self._fresh = True
+        if snapshot.finished:
+            self.state = RunState.FINISHED
+        return CommandResult(ok=True)
+
+    def close(self) -> CommandResult:
+        """Close the dispatcher if it has ``close()``; safe to call twice."""
+        if self._closed:
+            return CommandResult(ok=True)
+        self._closed = True
+        try:
+            _close_dispatcher(self.dispatcher)
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            message = message_for(error)
+            self.message = message
+            return CommandResult(ok=False, message=message)
+        return CommandResult(ok=True)
+
+    def _to_running(self) -> CommandResult:
+        """Move ``PAUSED`` to ``RUNNING`` and restart the frame clock."""
+        if (refused := self._refused()) is not None:
+            return refused
+        if self.state is not RunState.PAUSED:
+            return CommandResult(ok=False)
+        self.state = RunState.RUNNING
+        self.clock.restart()
+        return CommandResult(ok=True)
+
+    def _refresh_snapshot(self) -> None:
+        """Take a snapshot from the engine into the cache; an error moves to ``FAILED``."""
+        try:
+            self._last_snapshot = self.engine.snapshot()
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            self._fail(error)
+        else:
+            self._fresh = True
+
+    def _fail(self, error: Exception) -> CommandResult:
+        """Record an engine error: show its message and move to ``FAILED``."""
+        message = message_for(error)
+        self.message = message
+        self.state = RunState.FAILED
+        return CommandResult(ok=False, message=message)
+
+    def _refused(self) -> CommandResult | None:
+        """Return the refusal for a closed or failed session, or ``None`` when allowed."""
+        if self._closed:
+            return CommandResult(ok=False)
+        if self.state is RunState.FAILED:
+            return CommandResult(ok=False, message=_FAILED_REFUSAL)
+        return None
+
+
+def _idle_snapshot(config: SimulationConfig) -> Snapshot:
+    """Return an empty snapshot at time 0 with one stopped car per configured elevator."""
+    cars = tuple(
+        ElevatorView(
+            elevator_id=e.id,
+            position=float(e.initial_floor),
+            floor=e.initial_floor,
+            direction=Direction.NONE,
+            door=DoorState.CLOSED,
+            riders=(),
+            persons=0,
+            load_kg=0.0,
+            queue=(),
+        )
+        for e in config.building.elevators
+    )
+    metrics = LiveMetrics(
+        avg_wait_s=None, avg_total_s=None, waiting=0, riding=0, delivered=0, failed_attempts=0
+    )
+    return Snapshot(0.0, cars, (), metrics, 0, False)
+
+
+def open_session(source: RunSource) -> RunSession:
     """Load the files of a run and build its first engine with the runtime's method.
 
     Args:
-        source: Where the run comes from; ``config_path=None`` selects the demo building.
+        source: Where the run comes from.
 
     Returns:
-        The resolved source, runtime, building and engine.
+        A ``PAUSED`` session at time 0.
 
     Raises:
         Exception: The loaders' errors, unchanged (``ConfigFileError``,
@@ -142,5 +403,5 @@ def open_session(source: RunSource) -> OpenedRun:
     load_simulation_config(source.config_path)
     document = json.loads(source.config_path.read_text(encoding="utf-8-sig"))
     cars = CarList.from_document(document)
-    engine = build_engine(source, cars, runtime.dispatcher.name, runtime)
-    return OpenedRun(source, runtime, cars, engine)
+    built = build_engine_and_dispatcher(source, cars, runtime.dispatcher.name, runtime)
+    return RunSession(source, runtime, cars, built.engine, built.dispatcher)
