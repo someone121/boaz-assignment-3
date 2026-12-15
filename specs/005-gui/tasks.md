@@ -439,7 +439,7 @@ when finished.
   example building and on the demo building, at ×1 and ×64, 200 loop iterations of `advance` + `frame_view` +
   `paint` take a median under 40 ms per frame on the development machine; record the measured median in
   `docs/pr-005-notes.md` "Validation".
-- [ ] T029 (items 8, 10, 12) Documentation: a "GUI (feature 005)" section in `README.md` (command, controls, the
+- [X] T029 (items 8, 10, 12) Documentation: a "GUI (feature 005)" section in `README.md` (command, controls, the
   method selector, the `TCL_LIBRARY` note, link to the quickstart), listed in `docs/pr-005-notes.md`; record in the
   notes the Track A → Track B ownership note and every shared-file edit with its commit.
 - [ ] T030 (items 8, 9) Coverage: run `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
