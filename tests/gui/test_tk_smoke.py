@@ -344,3 +344,148 @@ def test_close_still_closes_the_session_when_cancelling_fails(
     monkeypatch.undo()
     if app.pending is not None:
         tk_root.after_cancel(app.pending)
+
+
+# --- T018: live figures, request list and inspector -------------------------------------------
+
+
+def _scripted_session(*snaps: Snapshot) -> tuple[RunSession, FakeEngine]:
+    import json
+
+    document = json.loads(Path(EXAMPLE_CONFIG).read_text(encoding="utf-8"))
+    cars = CarList.from_document(document)
+    engine = FakeEngine(cars.config, snaps)
+    runtime = parse_runtime_config({})
+    return RunSession(RunSource(Path(EXAMPLE_CONFIG)), runtime, cars, engine), engine
+
+
+def _busy_snapshot() -> Snapshot:
+    return snapshot(
+        time_s=75.0,
+        elevators=[
+            car_view("E1", position=2.0, floor=2, riders=[rider("R2", src=0, dst=5)]),
+            car_view("E2", position=12.0, floor=12),
+        ],
+        waiting_by_floor={3: [waiting("R5", src=3, dst=0, elevator_id="E2", call_time_s=9.0)]},
+        pending_requests=4,
+    )
+
+
+def _centre(app: App, index: int, position: float) -> tuple[float, float]:
+    x0, y0, x1, y1 = app.layout.car_rect(index, position)
+    return (x0 + x1) / 2, (y0 + y1) / 2
+
+
+def test_panel_labels_show_the_panel_view(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        frame = app.step()
+        figures = app.figures
+        assert figures.text("time") == frame.panel.time_text == "01:15"
+        assert figures.text("state") == "Paused"
+        assert figures.text("method") == str(session.method)
+        assert figures.text("waiting") == "1"
+        assert figures.text("riding") == "1"
+        assert figures.text("pending") == "4"
+        assert figures.text("avg_wait") == "—"
+    finally:
+        app.close()
+
+
+def test_request_list_has_one_row_per_request_row(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        frame = app.step()
+        tree = app.requests.tree
+        items = tree.get_children()
+        assert len(items) == len(frame.requests) == 2
+        assert [tree.item(i, "values")[0] for i in items] == ["R5", "R2"]
+        assert tree.item(items[0], "values")[4] == "waiting"
+    finally:
+        app.close()
+
+
+def test_clicking_a_car_opens_its_inspector(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        app.step()
+        x, y = _centre(app, 1, 12.0)
+        app.on_canvas_click(x, y)
+        assert session.inspected == "E2"
+        assert app.inspector is not None
+        assert app.inspector.elevator_id == "E2"
+        assert "E2" in app.inspector.text()
+    finally:
+        app.close()
+
+
+def test_clicking_another_car_replaces_the_inspector(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        app.step()
+        app.on_canvas_click(*_centre(app, 0, 2.0))
+        first = app.inspector
+        assert first is not None and first.elevator_id == "E1"
+        app.on_canvas_click(*_centre(app, 1, 12.0))
+        assert session.inspected == "E2"
+        assert app.inspector is not None and app.inspector.elevator_id == "E2"
+        assert not first.window.winfo_exists()
+    finally:
+        app.close()
+
+
+def test_clicking_empty_canvas_keeps_the_choice(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        session.inspect("E1")
+        app.step()
+        app.on_canvas_click(1.0, 1.0)
+        assert session.inspected == "E1"
+    finally:
+        app.close()
+
+
+def test_closing_the_inspector_clears_the_choice(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        session.inspect("E1")
+        app.step()
+        assert app.inspector is not None
+        app.inspector.close()
+        assert session.inspected is None
+        app.step()
+        assert app.inspector is None
+    finally:
+        app.close()
+
+
+def test_inspector_closes_when_its_car_is_gone(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        session.inspect("E2")
+        app.step()
+        assert app.inspector is not None
+        session.cars = session.cars.remove_last()
+        session._drop_missing_inspection()
+        app.step()
+        assert app.inspector is None
+    finally:
+        app.close()
+
+
+def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    session.inspect("E1")
+    app.step()
+    inspector = app.inspector
+    assert inspector is not None
+    app.close()
+    assert not inspector.window.winfo_exists()

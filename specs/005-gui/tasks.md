@@ -310,7 +310,7 @@ in US2; until then the smoke test starts the session directly).
   - **SC-001** for the inspector on `recorded_run` snapshots: floor, direction, door, load, stops in serving order,
     riders with id/src/dst/weight;
   - `inspect("E9")` for a missing car is refused; the inspector is cleared when its car disappears after a rebuild.
-- [ ] T018 [US3] (item 8) Show the live figures, the request list (a `ttk.Treeview` filled from `RequestRow`s) and
+- [X] T018 [US3] (item 8) Show the live figures, the request list (a `ttk.Treeview` filled from `RequestRow`s) and
   the method name in `panel.py` **[Tk]**, and the inspector in `src/assignment_3/gui/dialogs.py` **[Tk]**
   (`InspectorPanel`, opened by clicking a car via `Layout.car_at`, updated every frame, closed with its car)
   (FR-016 – FR-019).

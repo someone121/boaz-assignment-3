@@ -1,8 +1,8 @@
-"""The control panel's pace controls (FR-013, FR-014, FR-015).
+"""The control panel: pace controls, live figures and the request list (FR-013 - FR-018).
 
 Start / Pause / Resume share one button whose text and action follow ``ControlStates``;
 Faster and Slower change ``RunSession.speed`` and the label shows ``SpeedControl.label``.
-Later stories add their controls to the same panel.
+The figures and the request list copy the frame's ``PanelView`` and ``RequestRow``s.
 """
 
 from __future__ import annotations
@@ -11,9 +11,9 @@ from collections.abc import Callable
 from tkinter import ttk
 
 from .session import RunSession
-from .view_model import ControlStates
+from .view_model import ControlStates, PanelView, RequestRow
 
-__all__ = ["PaceControls"]
+__all__ = ["FiguresPanel", "PaceControls", "RequestList"]
 
 
 def _set_enabled(button: ttk.Button, enabled: bool) -> None:
@@ -91,3 +91,122 @@ class PaceControls:
         """Halve the speed."""
         if self._session.slower().ok:
             self._on_change()
+
+
+# (key, caption) of each live figure, in display order (FR-016, FR-017).
+_FIGURES: tuple[tuple[str, str], ...] = (
+    ("time", "Time"),
+    ("state", "State"),
+    ("method", "Method"),
+    ("waiting", "Waiting"),
+    ("riding", "Riding"),
+    ("delivered", "Delivered"),
+    ("failed", "Failed attempts"),
+    ("pending", "Still to come"),
+    ("avg_wait", "Average wait"),
+)
+
+
+class FiguresPanel:
+    """The live figures: time, state, method, counts and the average wait (FR-016, FR-017).
+
+    Attributes:
+        frame: The frame holding the figures.
+    """
+
+    def __init__(self, parent: ttk.Frame) -> None:
+        """Build one caption and one value label per figure inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+        """
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        self.frame.columnconfigure(1, weight=1)
+        self._values: dict[str, ttk.Label] = {}
+        for row, (key, caption) in enumerate(_FIGURES):
+            ttk.Label(self.frame, text=caption, style="Muted.TLabel").grid(
+                row=row, column=0, sticky="w"
+            )
+            value = ttk.Label(self.frame, text="", anchor="e")
+            value.grid(row=row, column=1, sticky="e")
+            self._values[key] = value
+
+    def update(self, panel: PanelView) -> None:
+        """Show the figures of one frame.
+
+        Args:
+            panel: The panel figures.
+        """
+        texts = {
+            "time": panel.time_text,
+            "state": panel.state_text,
+            "method": panel.method_text,
+            "waiting": str(panel.waiting),
+            "riding": str(panel.riding),
+            "delivered": str(panel.delivered),
+            "failed": str(panel.failed_attempts),
+            "pending": str(panel.pending),
+            "avg_wait": panel.avg_wait_text,
+        }
+        for key, text in texts.items():
+            label = self._values[key]
+            if label.cget("text") != text:
+                label.configure(text=text)
+
+    def text(self, key: str) -> str:
+        """Return the shown value of one figure (``time``, ``state``, ``avg_wait``, ...)."""
+        return str(self._values[key].cget("text"))
+
+
+_REQUEST_COLUMNS: tuple[tuple[str, str, int], ...] = (
+    ("id", "Request", 64),
+    ("src", "From", 40),
+    ("dst", "To", 40),
+    ("car", "Car", 40),
+    ("status", "Status", 60),
+)
+
+
+class RequestList:
+    """The request list: one ``ttk.Treeview`` row per ``RequestRow`` (FR-018).
+
+    Attributes:
+        frame: The frame holding the list.
+        tree: The tree view.
+    """
+
+    def __init__(self, parent: ttk.Frame) -> None:
+        """Build the list inside ``parent``; it takes the remaining height.
+
+        Args:
+            parent: The panel frame.
+        """
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="both", expand=True, pady=(10, 0))
+        names = [name for name, _, _ in _REQUEST_COLUMNS]
+        self.tree = ttk.Treeview(self.frame, columns=names, show="headings", height=8)
+        for name, heading, width in _REQUEST_COLUMNS:
+            self.tree.heading(name, text=heading)
+            self.tree.column(name, width=width, anchor="center", stretch=True)
+        scroll = ttk.Scrollbar(self.frame, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
+        self._shown: tuple[RequestRow, ...] = ()
+
+    def update(self, rows: tuple[RequestRow, ...]) -> None:
+        """Show ``rows``; the tree is rebuilt only when the rows changed.
+
+        Args:
+            rows: The request rows of one frame.
+        """
+        if rows == self._shown:
+            return
+        top = self.tree.yview()[0]
+        self.tree.delete(*self.tree.get_children())
+        for row in rows:
+            values = (row.request_id, row.src, row.dst, row.elevator_id, row.status)
+            self.tree.insert("", "end", values=values)
+        self.tree.yview_moveto(top)
+        self._shown = rows

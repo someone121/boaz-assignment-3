@@ -8,17 +8,19 @@ whenever the session's building changes. Every widget uses the dark theme.
 from __future__ import annotations
 
 import logging
+import math
 import tkinter
 from tkinter import ttk
 
 from .canvas_view import CanvasView
+from .dialogs import InspectorPanel
 from .layout import Layout
 from .messages import message_for
 from .pace import FrameClock
-from .panel import PaceControls
+from .panel import FiguresPanel, PaceControls, RequestList
 from .session import RunSession
 from .theme import DARK, Theme
-from .view_model import FrameView, frame_view
+from .view_model import FrameView, InspectorView, frame_view
 
 __all__ = ["FRAME_MS", "App", "apply_theme", "run_window"]
 
@@ -112,11 +114,16 @@ class App:
         self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
         self._message.pack(side="bottom", fill="x")
         self.controls = PaceControls(self.panel, session, self._paint)
+        self.figures = FiguresPanel(self.panel)
+        self.requests = RequestList(self.panel)
+        self.inspector: InspectorPanel | None = None
+        self._positions: tuple[float, ...] = ()
         self._shown_config = session.cars.config
         self.layout = self._layout_for(width, height)
         self._canvas_view = CanvasView(self.canvas)
         self._canvas_view.draw_static(self.layout, session.cars.config, theme)
         self.canvas.bind("<Configure>", self.on_configure)
+        self.canvas.bind("<Button-1>", self._on_click_event)
         self.step()
 
     def schedule(self) -> None:
@@ -159,6 +166,20 @@ class App:
         if self.last_frame is not None:
             self._paint()
 
+    def on_canvas_click(self, x: float, y: float) -> None:
+        """Handle a click on the canvas: a car opens its inspector (FR-019).
+
+        Args:
+            x: Canvas x coordinate.
+            y: Canvas y coordinate.
+        """
+        index = self.layout.car_at(x, y, self._positions)
+        if index is None:
+            return
+        elevators = self.session.cars.config.building.elevators
+        if self.session.inspect(elevators[index].id).ok:
+            self._paint()
+
     def message_text(self) -> str:
         """Return the text of the message line (empty when there is no message)."""
         return str(self._message.cget("text"))
@@ -172,6 +193,7 @@ class App:
             return
         self._closed = True
         try:
+            self._close_inspector()
             if self.pending is not None:
                 self.root.after_cancel(self.pending)
                 self.pending = None
@@ -186,12 +208,47 @@ class App:
         """Build the frame from the session and paint it."""
         session = self.session
         view_state = session.view_state()
-        frame = frame_view(session.snapshot(), self.layout, self.theme, view_state)
+        snapshot = session.snapshot()
+        position_of = {car.elevator_id: car.position for car in snapshot.elevators}
+        self._positions = tuple(
+            position_of.get(e.id, math.nan) for e in view_state.config.building.elevators
+        )
+        frame = frame_view(snapshot, self.layout, self.theme, view_state)
         self._canvas_view.paint(frame)
         self.controls.update(frame.controls, view_state.speed_text)
+        self.figures.update(frame.panel)
+        self.requests.update(frame.requests)
+        self._sync_inspector(frame.inspector)
         self._show_message()
         self.last_frame = frame
         return frame
+
+    def _sync_inspector(self, view: InspectorView | None) -> None:
+        """Open, update or close the inspector window to match the frame."""
+        if view is None:
+            self._close_inspector()
+            return
+        if self.inspector is not None and self.inspector.elevator_id != view.elevator_id:
+            self._close_inspector()
+        if self.inspector is None:
+            self.inspector = InspectorPanel(self.root, view, self.theme, self._on_inspector_closed)
+        else:
+            self.inspector.show(view)
+
+    def _close_inspector(self) -> None:
+        """Close the inspector window, if one is open, without changing the session."""
+        if self.inspector is not None:
+            inspector, self.inspector = self.inspector, None
+            inspector.destroy()
+
+    def _on_inspector_closed(self) -> None:
+        """The user closed the inspector: clear the session's choice."""
+        self.inspector = None
+        self.session.inspect(None)
+
+    def _on_click_event(self, event: tkinter.Event[tkinter.Misc]) -> None:
+        """Forward a ``<Button-1>`` event to ``on_canvas_click``."""
+        self.on_canvas_click(event.x, event.y)
 
     def _loop(self) -> None:
         """One scheduled frame, then schedule the next.

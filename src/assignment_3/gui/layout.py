@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 from assignment_3.model import Floors
 
+__all__ = ["Layout"]
+
 _MAX_LABEL_MARGIN = 60.0
 _LABEL_FRACTION = 0.15
 _SIDE_MARGIN = 8.0

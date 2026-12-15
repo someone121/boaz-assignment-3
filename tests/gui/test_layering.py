@@ -64,10 +64,6 @@ def test_every_module_is_classified() -> None:
     assert not unknown, f"add these modules to DISPLAY_FREE or TK_MODULES: {sorted(unknown)}"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="gui modules arrive task by task; drop this marker when dialogs.py lands (US6)",
-)
 def test_all_planned_modules_exist() -> None:
     assert DISPLAY_FREE | TK_MODULES | ENTRY <= _present()
 
