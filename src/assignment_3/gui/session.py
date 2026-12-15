@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -36,7 +37,7 @@ from assignment_3.model import (
     load_simulation_config,
 )
 
-from .cars import CarList
+from .cars import CarDraft, CarEditRefused, CarList
 from .messages import UiMessage, message_for
 from .pace import FrameClock, SpeedControl
 from .view_model import ViewState
@@ -428,6 +429,99 @@ class RunSession:
         self.method = name
         return self._install(built)
 
+    def add_car(self, draft: CarDraft, confirmed: bool = False) -> CommandResult:
+        """Add a copy of the first car serving ``draft.served_floors`` (FR-026, FR-028).
+
+        Args:
+            draft: The dialog's values (the new id is chosen by ``CarList.add``).
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            As ``_change_cars``.
+        """
+        return self._change_cars(lambda cars: cars.add(draft.served_floors), confirmed)
+
+    def edit_car(self, draft: CarDraft, confirmed: bool = False) -> CommandResult:
+        """Change the floors ``draft.elevator_id`` serves (FR-029).
+
+        Args:
+            draft: The dialog's values.
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            As ``_change_cars``.
+        """
+        return self._change_cars(
+            lambda cars: cars.with_floors(draft.elevator_id, draft.served_floors), confirmed
+        )
+
+    def remove_car(self, confirmed: bool = False) -> CommandResult:
+        """Remove the last car; refused with one car left (FR-028, FR-030).
+
+        Args:
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            As ``_change_cars``.
+        """
+        return self._change_cars(lambda cars: cars.remove_last(), confirmed)
+
+    def reset(self) -> CommandResult:
+        """Restart the run at 0 for the current building (the only command in ``FAILED``).
+
+        Manual ids restart at ``M1``. A failing ``engine.reset`` keeps the state and shows
+        the error (FR-031, FR-036).
+
+        Returns:
+            ``ok=False`` with the error message if the engine refused the reset.
+        """
+        if self._closed:
+            return CommandResult(ok=False)
+        try:
+            self.engine.reset(self.cars.config)
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            message = message_for(error)
+            self.message = message
+            return CommandResult(ok=False, message=message)
+        self._restarted()
+        return CommandResult(ok=True)
+
+    def _change_cars(self, change: Callable[[CarList], CarList], confirmed: bool) -> CommandResult:
+        """Apply a car-list change and reset the engine to it, restarting ``PAUSED`` at 0.
+
+        Args:
+            change: Builds the new ``CarList`` (raises ``CarEditRefused`` on a rule).
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            ``needs_confirmation`` on a started run without ``confirmed``; a refusal with the
+            broken rules or the engine's request rows, the old cars and engine kept.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        if self._started() and not confirmed:
+            return CommandResult(ok=False, needs_confirmation=True)
+        try:
+            cars = change(self.cars)
+        except CarEditRefused as error:
+            return CommandResult(
+                ok=False, message=UiMessage("warning", "Car change refused", error.lines)
+            )
+        try:
+            self.engine.reset(cars.config)
+        except Exception as error:  # noqa: BLE001 - R6: a refused reset keeps the old run
+            return CommandResult(ok=False, message=message_for(error))
+        self.cars = cars
+        self._restarted()
+        return CommandResult(ok=True)
+
+    def _restarted(self) -> None:
+        """Record that the engine restarted at 0: ``PAUSED``, no message, fresh snapshot."""
+        self.state = RunState.PAUSED
+        self.message = None
+        self._drop_missing_inspection()
+        self._refresh_snapshot()
+
     def _started(self) -> bool:
         """Return whether the run has moved past time 0 (a restart then needs confirmation)."""
         return self._last_snapshot.time_s > 0
@@ -439,10 +533,7 @@ class RunSession:
         is shown.
         """
         old, self.engine, self.dispatcher = self.dispatcher, built.engine, built.dispatcher
-        self.state = RunState.PAUSED
-        self.message = None
-        self._drop_missing_inspection()
-        self._refresh_snapshot()
+        self._restarted()
         try:
             _close_dispatcher(old)
         except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session

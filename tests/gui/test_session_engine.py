@@ -413,6 +413,36 @@ def test_remote_selected_with_an_unreachable_esp32_runs_on_fallback(tmp_path: Pa
         run.close()
 
 
+def test_removing_the_only_car_for_a_request_is_refused_with_the_rows(tmp_path: Path) -> None:
+    config_path = _write_config(tmp_path, _split_building())
+    source = RunSource(config_path, _write_requests(tmp_path, ["R1,0.000,0,2"]), None)
+    cars = CarList.from_document(_split_building())
+    built = session.build_engine_and_dispatcher(source, cars, DispatcherName.FCFS, _runtime())
+    run = session.RunSession(source, _runtime(), cars, built.engine, built.dispatcher)
+    try:
+        result = run.remove_car()
+        assert not result.ok
+        assert result.message is not None
+        assert any("R1" in line for line in result.message.lines)
+        assert run.cars is cars
+        assert run.snapshot().pending_requests == 1
+    finally:
+        run.close()
+
+
+def test_adding_a_car_resets_the_real_engine(tmp_path: Path) -> None:
+    source, cars = _split_source(tmp_path)
+    cars = _edited_cars(cars)
+    built = session.build_engine_and_dispatcher(source, cars, DispatcherName.FCFS, _runtime())
+    run = session.RunSession(source, _runtime(), cars, built.engine, built.dispatcher)
+    try:
+        assert run.add_car(run.cars.draft_for_add()).ok
+        assert [e.elevator_id for e in run.snapshot().elevators] == ["E1", "E2", "E3"]
+        assert run.engine.run_to_completion().delivered == 1
+    finally:
+        run.close()
+
+
 def test_from_args_keeps_given_paths(tmp_path: Path) -> None:
     config, requests, runtime = tmp_path / "c.json", tmp_path / "r.csv", tmp_path / "rt.json"
     assert RunSource.from_args(config, requests, runtime) == RunSource(config, requests, runtime)

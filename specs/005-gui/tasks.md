@@ -381,7 +381,7 @@ requests; the panel names CostInsertion.
 **Independent Test**: 3-car building → remove → 2 shafts at 0:00; add → a copy of the first car with a new id; an
 invalid floor edit is refused with the rule.
 
-- [ ] T023 [US6] (items 8, 9) Add `add_car(draft, confirmed)`, `edit_car(draft, confirmed)`, `remove_car(confirmed)`
+- [X] T023 [US6] (items 8, 9) Add `add_car(draft, confirmed)`, `edit_car(draft, confirmed)`, `remove_car(confirmed)`
   and `reset()` to `RunSession` (session-api.md table; uses `CarList` from T008 and `engine.reset`) (FR-026,
   FR-028 – FR-031).
 

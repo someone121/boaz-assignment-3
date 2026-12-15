@@ -13,11 +13,13 @@ from assignment_3.dispatch import Esp32SettingsMissingError
 from assignment_3.engine import (
     DispatcherAnswerError,
     EngineFailedError,
+    RequestFileError,
     RequestRejectedError,
+    RowProblem,
     SimulationEngine,
 )
 from assignment_3.gui import session as session_module
-from assignment_3.gui.cars import CarList
+from assignment_3.gui.cars import CarDraft, CarList
 from assignment_3.gui.messages import UiMessage
 from assignment_3.gui.pace import MAX_SPEED, MIN_SPEED, FrameClock, SpeedControl
 from assignment_3.gui.session import (
@@ -732,6 +734,126 @@ def test_old_dispatcher_close_error_does_not_undo_the_switch(
     assert result.ok
     assert session.engine is builds.built[0][0]
     assert session.method is DispatcherName.FCFS
+
+
+# --- cars and reset (T023, FR-026, FR-028 - FR-031) -------------------------------------------
+
+
+def _started(*extra: Any) -> tuple[RunSession, FakeEngine]:
+    session, engine = _make(snapshot(time_s=8.0), *extra)
+    return session, engine
+
+
+def test_car_changes_on_a_started_run_need_confirmation() -> None:
+    session, engine = _started()
+    cars = session.cars
+    add = session.add_car(cars.draft_for_add())
+    edit = session.edit_car(CarDraft("E2", (0, 10, 12), "E2"))
+    remove = session.remove_car()
+    for result in (add, edit, remove):
+        assert result.needs_confirmation and not result.ok
+    assert session.cars is cars
+    assert engine.reset_configs == []
+
+
+def test_add_car_at_time_zero_resets_the_engine_with_the_new_building() -> None:
+    session, engine = _make()
+    result = session.add_car(session.cars.draft_for_add())
+    assert result.ok
+    assert [e.id for e in session.cars.config.building.elevators] == ["E1", "E2", "E3"]
+    assert engine.reset_configs == [session.cars.config]
+    assert session.state is RunState.PAUSED
+
+
+def test_confirmed_edit_restarts_paused_at_zero() -> None:
+    session, engine = _make()
+    session.start()
+    session.advance(0.5)
+    assert session.snapshot().time_s > 0
+    assert session.edit_car(CarDraft("E2", (0, 10, 12), "E2")).needs_confirmation
+    result = session.edit_car(CarDraft("E2", (0, 10, 12), "E2"), confirmed=True)
+    assert result.ok
+    assert session.cars.edited
+    assert engine.reset_configs == [session.cars.config]
+    assert session.state is RunState.PAUSED
+    assert session.snapshot().time_s == 0.0
+
+
+def test_refused_edit_keeps_the_old_cars_and_engine() -> None:
+    session, engine = _make()
+    cars = session.cars
+    result = session.edit_car(CarDraft("E2", (0, 12), "E2"))
+    assert not result.ok
+    assert result.message is not None and result.message.lines
+    assert session.cars is cars
+    assert engine.reset_configs == []
+
+
+def test_engine_reset_refusal_keeps_the_old_cars() -> None:
+    session, engine = _make()
+    cars = session.cars
+    engine.fail_next("reset", RequestFileError([RowProblem(2, "R1", "no elevator serves 1 and 2")]))
+    result = session.remove_car()
+    assert not result.ok
+    assert result.message is not None
+    assert any("no elevator serves" in line for line in result.message.lines)
+    assert session.cars is cars
+
+
+def test_remove_car_at_one_car_is_refused() -> None:
+    session, engine = _make()
+    assert session.remove_car().ok
+    assert session.cars.count == 1
+    result = session.remove_car()
+    assert not result.ok
+    assert session.cars.count == 1
+
+
+def test_removing_the_inspected_car_clears_the_inspector() -> None:
+    session, _ = _make()
+    session.inspect("E2")
+    assert session.remove_car().ok
+    assert session.inspected is None
+
+
+def test_car_changes_refused_in_failed() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert not session.add_car(session.cars.draft_for_add()).ok
+    assert not session.remove_car().ok
+    assert engine.reset_configs == []
+
+
+def test_reset_from_failed_returns_to_paused_at_zero() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert session.state is RunState.FAILED
+    result = session.reset()
+    assert result.ok
+    assert session.state is RunState.PAUSED
+    assert session.message is None
+    assert engine.reset_configs == [session.cars.config]
+    assert session.snapshot().time_s == 0.0
+
+
+def test_reset_restarts_manual_ids() -> None:
+    session, _ = _make()
+    session.add_passenger(0, 5)
+    session.reset()
+    assert session.add_passenger(0, 5).value == "M1"
+
+
+def test_failed_reset_keeps_the_state_and_shows_the_error() -> None:
+    session, engine = _make()
+    engine.fail_next("reset", RequestFileError([RowProblem(2, "R1", "bad row")]))
+    result = session.reset()
+    assert not result.ok
+    assert result.message is not None
+    assert session.state is RunState.PAUSED
 
 
 # --- inspect (T017, FR-019) ------------------------------------------------------------------
