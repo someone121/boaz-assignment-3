@@ -20,9 +20,11 @@ with the ECC `tdd-guide` agent:
 2. **Green**: the minimal implementation that passes them.
 3. **Refactor**: tidy up while staying green.
 
-Board-only code (`firmware/esp32/src/`: Wi-Fi, TCP server, NVS, USB serial) cannot run on the host. For it, the
-"test" is the board build (`pio run -e esp32s3`) plus the quickstart step named in the task, recorded in
-`docs/pr-006-notes.md`. Keep that code thin: every decision it makes lives in a host-tested library.
+**Board glue exception** (plan.md Complexity Tracking): every decision the board layer makes lives in a host-tested library, written test-first:
+- `lib/board_logic`: whether to replace or keep a client, which Wi-Fi settings to use and when to fall back, how saved settings are encoded;
+- `lib/wire` and `lib/console`.
+
+Only the Arduino calls in `firmware/esp32/src/` (WiFi, WiFiServer, Preferences, USB serial) have no host test. For them, the check is the board build (`pio run -e esp32s3`) plus the quickstart step named in the task, recorded in `docs/pr-006-notes.md`. A glue file that grows a decision (an `if` on data rather than a call) moves that decision into `lib/board_logic` first, with a test.
 
 **Commands** (PowerShell, from the repository root; `pio` = `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"`):
 - host tests: `pio test -d firmware/esp32 -e native` (needs a 64-bit gcc or WSL, quickstart §0);
@@ -82,7 +84,7 @@ Push the branch at the end of every phase.
   - **Green**:
     - `fp_guard.h`: `static_assert(FLT_EVAL_METHOD == 0, ...)` and the `is_iec559` check (research R3);
     - `limits.h`: the constants of research R5;
-    - a small `fp_self_test()` function, reused by the board at boot (T019).
+    - a small `fp_self_test()` function, reused by the board at boot (T020).
 
 ---
 
@@ -110,7 +112,7 @@ Push the branch at the end of every phase.
   - a repeated floor, an empty list, and a list over `MAX_LIST_FLOORS` are refused;
   - the `Model` struct is static (no heap) and resets fully, including `next_seq = 0` (data-model.md **Model.next_seq**).
 - [ ] T007 Message reading and writing in `firmware/esp32/lib/wire/messages.{h,cpp}` (item 11), including the static arena `ArduinoJson::Allocator` (research R2, R5). Tests in `test/test_messages/`:
-  - lines are classified by key (`building`, then `queue`, then `src`; anything else is "unknown message");
+  - lines are classified by key, checked in this order: `building`, then `queue`, then `src` (spec FR-002); anything else is "unknown message";
   - **SimulationConfigIn**: every check in data-model.md **SimulationConfigIn**, **ElevatorConfig** (`id`, `max_persons`, `max_weight_kg`, door times, speed, acceleration, `boarding_time_s.mean`) and **Floors**:
     - one passing and one failing case per check;
     - `4.0` is accepted as an integer and `4.5` is refused;
@@ -134,21 +136,23 @@ Push the branch at the end of every phase.
 
 **Independent Test**: `pio test -d firmware/esp32 -e native -f test_parity_vectors` reports 15 files, 0 mismatches.
 
-- [ ] T008 [US1] Dispatcher interface and Session in `firmware/esp32/lib/elevator_core/dispatcher.h` and `firmware/esp32/lib/wire/session.{h,cpp}` (item 11; data-model.md **Session state machine**, **Collection**; contracts/device-server.md). Tests in `test/test_session/`, using a fake dispatcher that records calls:
-  - every row of the device-server.md "Per line" table;
-  - UNCONFIGURED drops states and requests;
-  - a bad `SimulationConfig` discards the old model;
-  - states are matched by id in any order;
-  - unknown and duplicate ids;
-  - the group-restart rule (data-model.md "Starting a new group"): after a bad `Request` line, the next full group is answered, while a repeat inside an incomplete group means no answer;
-  - an id over 63 bytes gets no answer;
-  - the dispatcher is called only with a complete, valid collection;
-  - settings are applied only at `SimulationConfig` (data-model.md **Settings.pending**);
-  - a disconnect or new client resets the session to UNCONFIGURED.
+- [ ] T008 [US1] Dispatcher interface, Settings and Session in `firmware/esp32/lib/elevator_core/dispatcher.h` and `firmware/esp32/lib/wire/session.{h,cpp}` (item 11; data-model.md **Session state machine**, **Collection**, **Settings.algo**, **Settings.alpha**, **Settings.pending**; contracts/device-server.md).
+  - **Settings**: the `Settings` struct and its API are defined here (stage a change; apply it at `SimulationConfig`). T021's console only parses commands into it.
+  - Tests in `test/test_session/`, using a fake dispatcher that records calls:
+    - every row of the device-server.md "Per line" table;
+    - UNCONFIGURED drops states and requests;
+    - a bad `SimulationConfig` discards the old model;
+    - states are matched by id in any order;
+    - unknown and duplicate ids;
+    - the group-restart rule (data-model.md "Starting a new group"; spec FR-005): after a bad `Request` line, the next full group is answered, while a repeat inside an incomplete valid group means no answer;
+    - an id over 63 bytes gets no answer;
+    - the dispatcher is called only with a complete, valid collection;
+    - a staged setting is applied only at the next `SimulationConfig`, and `pending` is cleared then;
+    - a disconnect or new client resets the session to UNCONFIGURED.
 - [ ] T009 [US1] The parity replay harness in `firmware/esp32/test/test_parity_vectors/test_main.cpp` (items 11, 9; FR-017; research R9 "Per vector file"):
   - the vectors path is built from `__FILE__`;
   - one `RUN_TEST` per file;
-  - the header line is read for `algorithm` and `params.alpha`, which are applied through the Settings API and never fed to the session;
+  - the header line is read for `algorithm` and `params.alpha`, which are applied through T008's Settings API and never fed to the session;
   - contract lines are fed to the session;
   - each output is compared with the expected `Response`, and the `score_gap` line is read for `near_tie`;
   - every mismatch is printed as `file request_id expected actual near_tie`, then the test fails once at the end.
@@ -156,7 +160,7 @@ Push the branch at the end of every phase.
   - Expected now: **red** for all 15 files (no algorithms yet).
 - [ ] T010 [P] [US1] Port `motion.py` to `firmware/esp32/lib/elevator_core/motion.{h,cpp}` (items 5, 11; research R4):
   - `stopping_distance`, `travel_time` with `std::sqrt`, and `STOP_TOLERANCE`.
-  - Tests in `test/test_motion/`: about 20 cases (zero distance, short trips that never reach max speed, long trips, the parity and example elevators' parameters), compared bit for bit with Python's results. The expected values are produced with `float.hex` by a committed script `firmware/esp32/test/gen/gen_motion_cases.py` (run with `uv run python`) and written to `test/test_motion/cases.h`.
+  - Tests in `test/test_motion/`: at least 20 cases (zero distance, short trips that never reach max speed, long trips, the parity and example elevators' parameters), compared bit for bit with Python's results. The expected values are produced with `float.hex` by a committed script `firmware/esp32/test/gen/gen_motion_cases.py` (run with `uv run python`) and written to `test/test_motion/cases.h`.
 - [ ] T011 [P] [US1] Port `common.py` to `firmware/esp32/lib/elevator_core/common.{h,cpp}` (items 5, 11):
   - the functions: the states check by id, `has_room` (absent counts as room, data-model.md **ElevatorStateIn.persons** / **.load_kg**), `direction` from the queue, `candidates` (eligible; then those with room, else all eligible: 004 FR-003), and `pick_min` with ties to config order;
   - ids are compared only with `strcmp == 0`, never ordered.
@@ -164,18 +168,18 @@ Push the branch at the end of every phase.
 - [ ] T012 [US1] Port `sweep.py` `estimate_plan` to `firmware/esp32/lib/elevator_core/sweep.{h,cpp}` (items 5, 11; research R4 "Lists keep their order", "Stack"):
   - the stop order, the stop times, `_idle_direction` (riders win ties), and `_check_floors` returning a refusal status when `src == dst` or a floor is not served;
   - the work arrays are static.
-  - Tests in `test/test_sweep/`: about 15 plans (idle, up, down, reversal, mixed riders and waiting, partial-floor elevator), compared with Python's `estimate_plan` output (stop floors exactly, times bit for bit). The expected values come from a committed generator `firmware/esp32/test/gen/gen_sweep_cases.py`.
+  - Tests in `test/test_sweep/`: at least 15 plans (idle, up, down, reversal, mixed riders and waiting, partial-floor elevator), compared with Python's `estimate_plan` output (stop floors exactly, times bit for bit). The expected values come from a committed generator `firmware/esp32/test/gen/gen_sweep_cases.py`.
 - [ ] T013 [US1] Port `fcfs.py` to `firmware/esp32/lib/elevator_core/fcfs.{h,cpp}` and register it in the dispatcher (items 5, 11).
-  - Unit tests in `test/test_fcfs/`: the free time and the choice.
+  - Unit tests in `test/test_fcfs/`: the free time and the choice, including `src == dst` being answered.
   - Green: `fcfs_basic`, `fcfs_edge`, `fcfs_soak` and `fcfs_example` pass in T009's harness.
 - [ ] T014 [US1] Port `scan.py` to `firmware/esp32/lib/elevator_core/scan.{h,cpp}` and register it (items 5, 11).
-  - Unit tests in `test/test_scan/`: the moving-toward group, the source at the reported floor, an idle elevator, and the nearest fallback.
+  - Unit tests in `test/test_scan/`: the moving-toward group, the source at the reported floor, an idle elevator, the nearest fallback, and `src == dst` being answered.
   - Green: all 4 `scan_*` files pass.
 - [ ] T015 [US1] Port `cost_insertion.py` to `firmware/esp32/lib/elevator_core/cost_insertion.{h,cpp}` and register it (items 5, 11; research R4 "Order of steps", "`reconcile` in full", "`seq`"; data-model.md **RememberedPassenger**, **Model.next_seq**, **Model.book**).
   - Unit tests in `test/test_cost_insertion/`:
     - the book drops the earliest entry at the 65th;
     - `reconcile` removes delivered passengers, re-classifies, a RIDING passenger can go back to WAITING, and `persons` drops the earliest riders;
-    - a refusal after the states check has still reconciled the book;
+    - a refusal after the states check has still reconciled the book (spec Edge Cases "Side effects before a refusal");
     - `src == dst` gives no answer;
     - alpha 0 vs alpha 1.
   - Green: all 7 `costins_*` files pass, including `CAPX` and the long ids.
@@ -195,28 +199,38 @@ Push the branch at the end of every phase.
   - It reuses `assignment_3.dispatch.parity` readers.
   - It sends only contract lines (no header, `Response` or `score_gap`).
   - It groups the files by algorithm and alpha, with an operator prompt (the prompt can be skipped with `--yes` for tests).
-  - Tests in `tests/scripts/test_esp32_parity.py`, against a fake TCP server that answers from the vector's expected responses:
+  - It measures each answer's time, from the start of sending the group's states to the reply line, the same span `RemoteDispatcher` measures, and reports min/avg/max per file (SC-004 on the soak streams).
+  - The logic is in plain functions. Tests in `tests/scripts/test_esp32_parity.py` load the script by path with `importlib.util.spec_from_file_location`, since `scripts/` is not a package. They run against a fake TCP server that answers from the vector's expected responses:
     - 0 mismatches gives exit code 0;
     - a server that answers one request wrong gives a mismatch report with `near_tie` and exit code 1;
     - a server that stays silent gives "missing" after the guard timeout;
-    - the header and `score_gap` lines are never sent.
+    - the header and `score_gap` lines are never sent;
+    - the timing figures are reported.
 - [ ] T017 [P] [US2] The parity tool's run mode in `scripts/esp32_parity.py` (items 11, 12, 9; contracts/parity-tool.md "run").
-  - It runs the engine twice through the public loader: local, then `create_dispatcher(name=Remote, fallback=<same>)`.
+  - It runs the engine twice through `load_engine(config, requests, runtime, dispatcher=...)`: local, then `create_dispatcher(name=Remote, fallback=<same>)`.
   - It compares `output.csv` byte for byte.
   - It prints `RemoteDispatcher.stats()`.
   - It writes only to a temporary folder.
-  - Tests: a fake TCP server backed by the local Python dispatcher gives identical files, 0 fallbacks and exit code 0. A server that drops every 10th answer gives fallbacks > 0 and exit code 1.
-- [ ] T018 [US2] Board networking in `firmware/esp32/src/board_net.{h,cpp}` (item 11; research R8; contracts/device-server.md "Listening"):
-  - the access point from `secrets.h` (or the example placeholders with a warning); a password under 8 characters falls back with a log line;
-  - optional station mode with the 15 s fallback to the access point;
-  - `WiFiServer` on 5000, `setNoDelay(true)`;
-  - one client, where a new one replaces the old one;
-  - the logs of contracts/console.md.
-  - **Check**: the board build, then quickstart §3 and §5 (the IP log line, `Test-NetConnection 192.168.4.1 -Port 5000`), recorded in `docs/pr-006-notes.md`.
-- [ ] T019 [US2] Wire everything in `firmware/esp32/src/main.cpp` (item 11):
+  - Tests (same loading as T016): a fake TCP server backed by the local Python dispatcher gives identical files, 0 fallbacks and exit code 0. A server that drops every 10th answer gives fallbacks > 0 and exit code 1.
+- [ ] T018 [US2] Board decisions, host-tested, in `firmware/esp32/lib/board_logic/client_slot.{h,cpp}` and `net_config.{h,cpp}` (item 11; research R8; contracts/device-server.md "Listening"; plan.md Complexity Tracking). Tests in `test/test_board_logic/`:
+  - **ClientSlot**: no client then accept; a new client while one is active replaces it and asks for a session reset; a disconnect empties the slot and asks for a reset; the log lines `client connected`, `client replaced … by …` and `client closed` (contracts/console.md).
+  - **NetConfig** from the compile-time secrets:
+    - the access point by default;
+    - a password under 8 characters or missing falls back to the placeholder with a warning;
+    - station mode when `STA_SSID` is set;
+    - the station timeout of 15 s (measured with a clock passed in) falls back to the access point;
+    - after a station drop, return to "joining" without a reboot (FR-013).
+- [ ] T019 [US2] Board networking glue in `firmware/esp32/src/board_net.{h,cpp}` (item 11). It only forwards T018's decisions to `WiFi.softAP` / `WiFi.begin`, `WiFiServer` on 5000 and `setNoDelay(true)`.
+  - **Check** (recorded in `docs/pr-006-notes.md`):
+    - the board build;
+    - quickstart §3 and §5: the IP log line, and `Test-NetConnection 192.168.4.1 -Port 5000`;
+    - **Wi-Fi drop and re-join** (spec FR-013, Edge Cases): turn the PC's Wi-Fi off and on, re-join `elevator-dispatch`, and the board accepts a new client without a reboot. In station mode, restart the router or hotspot, and the board re-joins or falls back to its access point.
+- [ ] T020 [US2] Wire everything in `firmware/esp32/src/main.cpp` (item 11):
   - setup: run `fp_self_test()` (T003) and log `fp self-test ok` (or halt with a log line if it fails), start the network, and create the session with the default settings;
-  - loop: accept or replace the client (and reset the session), feed the available bytes to the framer, pass each line to the session, and write any `Response` in one call;
-  - **Check**: quickstart §3 and §6. `esp32_parity.py vectors` gives 15 files with 0 mismatches and 0 missing (SC-002), and `run --algo CostInsertion` is identical with 0 fallbacks and a latency max under 200 ms (SC-003, SC-004). Record the numbers in `docs/pr-006-notes.md`.
+  - loop: let `ClientSlot` accept or replace the client (and reset the session), feed the available bytes to the framer, pass each line to the session, and write any `Response` in one call;
+  - **Check**: quickstart §3 and §6. Record the numbers in `docs/pr-006-notes.md`.
+    - `esp32_parity.py vectors` gives 15 files with 0 mismatches and 0 missing (SC-002), and the soak files' answer time max is under 200 ms (SC-004).
+    - `run --algo CostInsertion` is identical, with 0 fallbacks and a latency max under 200 ms (SC-003, SC-004).
 
 **Checkpoint**: item 11 can be demonstrated end to end with CostInsertion.
 
@@ -228,19 +242,19 @@ Push the branch at the end of every phase.
 
 **Independent Test**: quickstart §4, then `esp32_parity.py run` for each algorithm, identical with 0 fallbacks.
 
-- [ ] T020 [P] [US3] The console parser and settings in `firmware/esp32/lib/console/console.{h,cpp}` (items 11, 12; contracts/console.md; data-model.md **Settings.algo**, **Settings.alpha**, **Settings.pending**). Tests in `test/test_console/`:
+- [ ] T021 [P] [US3] The console parser in `firmware/esp32/lib/console/console.{h,cpp}` (items 11, 12; contracts/console.md). It parses commands into T008's Settings (data-model.md **Settings.algo**, **Settings.alpha**); it does not define Settings. Tests in `test/test_console/`:
   - every command and reply text;
   - case-insensitive keywords;
   - `alpha` refuses `-1`, `abc`, `1e400` (not finite) and `0.5x`, and changes nothing;
   - `algo lifo` is refused;
-  - `pending` is set by a change and cleared when the session applies it at `SimulationConfig`;
+  - an accepted change stages `pending`;
   - the `show` line format with `%.17g`.
-- [ ] T021 [US3] NVS settings and the console on the board in `firmware/esp32/src/board_settings.{h,cpp}` and `firmware/esp32/src/main.cpp` (item 11; research R7):
-  - `Preferences` namespace `dispatch`;
-  - load at boot, with the default `costins` and 1.0 on a first flash;
-  - save on each accepted change;
-  - read console lines from USB serial;
-  - log the `show` line at boot and when a change is applied.
+- [ ] T022 [P] [US3] Settings storage format in `firmware/esp32/lib/board_logic/settings_codec.{h,cpp}` (item 11; research R7). Tests in `test/test_board_logic/`:
+  - encode the Settings to the stored values (NVS keys `algo`, `alpha`) and decode them back;
+  - with no stored values (first flash), the defaults are `costins` and alpha 1.0;
+  - a stored value that is corrupt or out of range (an unknown algorithm name, a negative or non-finite alpha) gives the defaults and a warning, never a crash.
+- [ ] T023 [US3] NVS and console glue in `firmware/esp32/src/board_settings.{h,cpp}` and `firmware/esp32/src/main.cpp` (item 11).
+  - It only forwards: `Preferences` namespace `dispatch` ↔ T022's codec; USB serial lines → T021's parser; save on each accepted change; log the `show` line at boot and when a change is applied.
   - **Check**: quickstart §4, including the power-cycle keeping `scan`. Then `esp32_parity.py run` for FCFS, SCAN and CostInsertion, plus the `costins_a0_alpha_design` vector with `alpha 0` (US3 scenarios 1–5, SC-003). Record the results in `docs/pr-006-notes.md`.
 
 ---
@@ -251,25 +265,25 @@ Push the branch at the end of every phase.
 
 **Independent Test**: the host noise test passes, and the board survives the tool's noise mode with the vectors still passing.
 
-- [ ] T022 [P] [US4] A host noise test in `firmware/esp32/test/test_robustness/test_main.cpp` (items 11, 9; SC-005; spec US4 scenarios 1–4):
+- [ ] T024 [P] [US4] A host noise test in `firmware/esp32/test/test_robustness/test_main.cpp` (items 11, 9; SC-005; spec US4 scenarios 1–4):
   - a deterministic sequence of at least 100 bad lines is interleaved into `fcfs_edge` and `costins_a1_edge` at every group boundary and inside groups: not JSON, bad numbers, unknown messages, over-long lines, ids over 63 bytes, unknown and duplicate states, requests before config, a bad `SimulationConfig` followed by a valid one;
   - every valid request after each recovery point still gets the vector's answer;
   - nothing is answered for a request whose group was broken;
   - no line ever produces output except a `Response`.
-- [ ] T023 [US4] Noise mode for the tool and the board check (items 11, 9).
-  - Add `--noise` to `esp32_parity.py vectors`: it sends the same bad lines between groups and expects no answer to them (contracts/parity-tool.md: add the option there in the same task).
+- [ ] T025 [US4] The tool's noise mode and the board check (items 11, 9).
+  - Implement `--noise` in `esp32_parity.py vectors` as contracts/parity-tool.md describes: it sends the same bad lines between groups and expects no answer to them.
   - Test it with the fake server.
-  - Then run it on the board: the vectors still give 0 mismatches, and the board's log shows the `dropped:` reasons and no reboot. Record this in `docs/pr-006-notes.md`.
+  - Then run it on the board (quickstart §7): the vectors still give 0 mismatches, and the board's log shows the `dropped:` reasons and no reboot. Record this in `docs/pr-006-notes.md`.
 
 ---
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T024 [P] Documentation (items 11, 9):
+- [ ] T026 [P] Documentation (items 11, 9):
   - a "Firmware (feature 006)" section in `README.md`: what it is, the board, the first setup (secrets, build, flash), the console commands and the hardware parity check, with links to the quickstart and contracts;
   - fix the stale "proposed 31-byte `request_id` limit" in `parity/README.md` to the 63-byte limit of parity-vectors.md rule 9. This is a documentation fix in a Track B file, not a vector change;
   - list both files in `docs/pr-006-notes.md` "Shared-file edits".
-- [ ] T025 Walk the whole [quickstart.md](quickstart.md) §0–§8 on the board and in CI, and record each step's result in `docs/pr-006-notes.md` "Validation" (SC-001 to SC-006).
+- [ ] T027 Walk the whole [quickstart.md](quickstart.md) §0–§8 on the board and in CI, and record each step's result in `docs/pr-006-notes.md` "Validation" (SC-001 to SC-006).
   - Confirm `git status` shows no `secrets.h`.
   - Confirm `git diff main -- contracts/ src/assignment_3/ parity/vectors/ parity/inputs/` is empty.
 
@@ -280,18 +294,19 @@ Push the branch at the end of every phase.
 - **Setup (T001–T003)**: T001 first; T002 and T003 after it, in parallel.
 - **Foundational (T004–T007)**: T004, T005 and T006 in parallel; T007 needs T004 and T006. They block every story.
 - **US1 (T008–T015)**:
-  - T008, then T009 (the harness needs the session);
+  - T008, then T009 (the harness needs the session and Settings);
   - T010 and T011 in parallel (they can also start right after Phase 2);
   - T012 needs T010 and T011;
-  - T013, T014 and T015 need T009 and T012 (T013 and T014 only need T011, but are checked by T009);
+  - T013, T014 and T015 need T009 and T012;
   - T013, T014 and T015 touch different files and can be done in any order.
-- **US2 (T016–T019)**:
+- **US2 (T016–T020)**:
   - T016 and T017 are Python only and can start any time after Phase 2;
   - T018 needs T001;
-  - T019 needs US1 complete, T018 and T016–T017 (for its check).
-- **US3 (T020–T021)**: T020 after T008; T021 after T019 and T020.
-- **US4 (T022–T023)**: T022 after US1; T023 after T016 and T019.
-- **Polish (T024–T025)**: after the stories they describe; T025 last.
+  - T019 needs T018;
+  - T020 needs US1 complete, T019 and T016–T017 (for its check).
+- **US3 (T021–T023)**: T021 after T008; T022 after T008; T023 after T020, T021 and T022.
+- **US4 (T024–T025)**: T024 after US1; T025 after T016 and T020.
+- **Polish (T026–T027)**: after the stories they describe; T027 last.
 
 ### Parallel examples
 
@@ -299,8 +314,8 @@ Push the branch at the end of every phase.
 After T001:            T002 ‖ T003
 Phase 2:               T004 ‖ T005 ‖ T006   → T007
 US1 ports:             T010 ‖ T011          → T012 → T013 → T014 → T015
-While US1 runs:        T016 ‖ T017 (Python tool, other files)
-After US1:             T018 ‖ T020 ‖ T022
+While US1 runs:        T016 ‖ T017 ‖ T018 (Python tool, board logic: other files)
+After US1:             T019 ‖ T021 ‖ T022 ‖ T024
 ```
 
 ## Implementation Strategy

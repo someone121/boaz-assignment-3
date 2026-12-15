@@ -51,7 +51,7 @@ uv run python scripts/esp32_parity.py run --algo SCAN
 uv run python scripts/esp32_parity.py run --algo FCFS
 ```
 
-Set the board's algorithm from the console before each `run` (the tool prompts in `vectors` mode). Expected: 15 files, 0 mismatches, 0 missing; each run identical with 0 fallbacks; latency max < 200 ms.
+Set the board's algorithm from the console before each `run` (the tool prompts in `vectors` mode). Expected: 15 files, 0 mismatches, 0 missing; each run identical with 0 fallbacks; latency max < 200 ms in `run`, and answer time max < 200 ms for every file in `vectors` (including the soak files).
 
 ## 7. Robustness — US4, SC-005
 
@@ -59,7 +59,13 @@ Set the board's algorithm from the console before each `run` (the tool prompts i
 pio test -d firmware/esp32 -e native -f test_session
 ```
 
-plus, on the board: `uv run python scripts/esp32_parity.py vectors --files "parity/vectors/fcfs_edge.jsonl"` after typing garbage lines into a raw TCP client (`ncat 192.168.4.1 5000`, if installed): the board stays up and the vectors still pass.
+plus `pio test -d firmware/esp32 -e native -f test_robustness` (100+ bad lines on the host), then on the board:
+
+```powershell
+uv run python scripts/esp32_parity.py vectors --noise --files "parity/vectors/*_edge.jsonl"
+```
+
+Expected: 0 mismatches, 0 missing, 0 unexpected; the serial log shows `dropped:` reasons and no reboot.
 
 ## 8. CI
 

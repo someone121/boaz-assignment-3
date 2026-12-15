@@ -8,7 +8,7 @@
 
 ## Summary
 
-Firmware for the team's ESP32-S3 that is the TCP server of feature 004's wire protocol and answers each `Request` with the same elevator as the Python dispatchers (FCFS, SCAN, CostInsertion). The design keeps all logic in portable C++17 libraries (`elevator_core`, `wire`, `console`) that compile both for the board and for host tests. The host tests replay the 15 parity vectors in CI, without hardware. A thin Arduino layer adds Wi-Fi (own access point by default), the single-client TCP server, the USB serial console and NVS settings. Numbers are parsed to Python's exact doubles by quoting number tokens before ArduinoJson and converting them with `strtod` ([research R2](research.md#r2-numbers-must-parse-to-pythons-double-parity-vectorsmd-rule-3)). A Python tool, `scripts/esp32_parity.py`, runs the vectors and a full simulation against the real board.
+Firmware for the team's ESP32-S3 that is the TCP server of feature 004's wire protocol and answers each `Request` with the same elevator as the Python dispatchers (FCFS, SCAN, CostInsertion). The design keeps all logic in portable C++17 libraries (`elevator_core`, `wire`, `console`, `board_logic`) that compile both for the board and for host tests. The host tests replay the 15 parity vectors in CI, without hardware. A thin Arduino layer adds Wi-Fi (own access point by default), the single-client TCP server, the USB serial console and NVS settings. Numbers are parsed to Python's exact doubles by quoting number tokens before ArduinoJson and converting them with `strtod` ([research R2](research.md#r2-numbers-must-parse-to-pythons-double-parity-vectorsmd-rule-3)). A Python tool, `scripts/esp32_parity.py`, runs the vectors and a full simulation against the real board.
 
 ## Technical Context
 
@@ -50,7 +50,7 @@ Firmware for the team's ESP32-S3 that is the TCP server of feature 004's wire pr
 | II. Determinism | Single-threaded loop. No randomness on the board. Ties follow config order; ids are compared only for equality, never ordered. The same messages give the same answers (proven by the vectors). | PASS |
 | III. Separation of Layers | The firmware is the `comms`/hardware side. The portable core has no Arduino or network code. The tool uses only public package APIs (engine loader, `create_dispatcher`, `RemoteDispatcher.stats()`, parity readers). | PASS |
 | IV. Dispatcher parity | `configure` before `assign` ("not configured" means no answer). States are matched by id. Eligibility and room follow the Python rules. Same algorithms, operation order and arithmetic. Python `observe` is not needed. Parity is proven on the host (CI) and on the board. | PASS |
-| V. Test-First | Each module starts with a failing Unity test. The parity replay test exists before the algorithms (it fails until they are right). The tool is tested with a fake server. | PASS |
+| V. Test-First | Each module starts with a failing Unity test. The parity replay test exists before the algorithms (it fails until they are right). The tool is tested with a fake server. The board layer's decisions are host-tested too: whether to replace or keep a client, which Wi-Fi settings to use and when to fall back, and how saved settings are encoded and decoded, all in `lib/board_logic`. Only thin Arduino calls in `src/` remain without a host test; they are a recorded exception (Complexity Tracking), checked by the board build and named quickstart steps. | PASS (with recorded exception) |
 | VI. Traceability | The spec, this plan and the tasks cite items 11, 5, 9 and 12. | PASS |
 | VII. Simplicity | No extra dependency beyond the fixed stack (ArduinoJson v7, Arduino WiFi and Preferences are part of it). Unity ships with PlatformIO. The tool adds no package. | PASS |
 | Tracks | Every file is Track B (`firmware/`, `scripts/`, `tests/scripts/` or a new test folder). The only shared file is `.github/workflows/ci.yml` (one new job). It is listed in the PR notes. | PASS |
@@ -99,15 +99,22 @@ firmware/esp32/
 │   │   ├── messages.{h,cpp}     # read SimulationConfig/ElevatorState/Request; write Response
 │   │   ├── framer.{h,cpp}       # LineFramer
 │   │   └── session.{h,cpp}      # state machine of data-model.md
-│   └── console/                 # portable: command parsing and Settings validation
-│       └── console.{h,cpp}
-├── src/
+│   ├── console/                 # portable: console command parsing into Settings
+│   │   └── console.{h,cpp}
+│   └── board_logic/             # portable: every decision the board layer makes
+│       ├── client_slot.{h,cpp}  # replace/keep a client, session reset
+│       ├── net_config.{h,cpp}   # AP/STA choice, password and placeholder fallback, 15 s station timeout
+│       └── settings_codec.{h,cpp} # Settings <-> stored values (NVS keys), defaults, rejecting bad stored values
+├── src/                         # Arduino glue only (no decisions)
 │   ├── main.cpp                 # setup/loop: wires board pieces to session and console
-│   ├── board_net.cpp            # Wi-Fi AP/STA, WiFiServer, single client
-│   └── board_settings.cpp       # Preferences (NVS) load/save
+│   ├── board_net.{h,cpp}        # WiFi/WiFiServer calls driven by net_config and client_slot
+│   └── board_settings.{h,cpp}   # Preferences calls driven by settings_codec
 └── test/                        # Unity, env native
-    ├── test_number_tag/  test_framer/  test_messages/  test_session/
-    ├── test_console/  test_motion_sweep/
+    ├── test_smoke/  test_fp/  test_number_tag/  test_framer/  test_model/  test_messages/
+    ├── test_session/  test_motion/  test_common/  test_sweep/
+    ├── test_fcfs/  test_scan/  test_cost_insertion/
+    ├── test_console/  test_board_logic/  test_robustness/
+    ├── gen/                     # Python generators of expected values (float.hex)
     └── test_parity_vectors/     # FR-017: all 15 files through Session
 
 scripts/esp32_parity.py          # FR-018 tool (vectors, run)
@@ -128,7 +135,11 @@ tests/scripts/test_esp32_parity.py   # tool logic against a fake TCP server
 
 ## Complexity Tracking
 
-No constitution violations. One design choice is recorded for reviewers:
+One recorded exception to constitution V, plus design choices for reviewers:
+
+| Exception | Why needed | How it is kept small and checked |
+|---|---|---|
+| Arduino glue in `firmware/esp32/src/` (WiFi, WiFiServer, Preferences, USB serial calls) has no failing host test first | These calls only exist on the board; there is no host implementation of the ESP32 Wi-Fi stack or NVS to test against, and adding a mock layer would be speculative code (constitution VII). | Every decision lives in `lib/board_logic`, `lib/wire` or `lib/console` and is test-first. The glue only forwards calls. It is checked by the board build in CI and by the quickstart steps named in tasks T018, T019 and T021, with results recorded in `docs/pr-006-notes.md`. |
 
 | Choice | Why needed | Simpler alternative rejected because |
 |---|---|---|
