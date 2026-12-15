@@ -59,7 +59,7 @@ Push the branch at the end of every phase.
 
 **Purpose**: a PlatformIO project that builds for the board and runs host tests, with strict floating point, and CI.
 
-- [ ] T001 Create the PlatformIO project in `firmware/esp32/` (items 11, 9). It replaces `firmware/esp32/.gitkeep`.
+- [x] T001 Create the PlatformIO project in `firmware/esp32/` (items 11, 9). It replaces `firmware/esp32/.gitkeep`.
   - **`platformio.ini`**, with the flags of research R3 and R9:
     - `[env]`: `build_flags = -std=gnu++17 -ffp-contract=off -fno-fast-math -O2 -DARDUINOJSON_USE_DOUBLE=1`; `build_unflags = -std=gnu++11 -std=gnu++14 -std=gnu++2a -std=gnu++2b`; `lib_deps = bblanchon/ArduinoJson@^7`.
     - `[env:esp32s3]`: `platform = espressif32`, `board = lolin_s3_mini`, `framework = arduino`, `monitor_speed = 115200`.
