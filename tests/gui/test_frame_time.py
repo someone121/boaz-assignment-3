@@ -53,16 +53,21 @@ def test_median_frame_time_is_under_40_ms(
     session = open_session(source)
     app = App(tk_root, session, clock=FrameClock(_StepClock()), theme=DARK)
     try:
-        for src, dst in ((0, 9), (9, 0), (3, 12), (12, 1)):
-            session.add_passenger(src, dst)
+        # Enough manual traffic that even x64 (about 213 simulated seconds) stays busy.
+        for k in range(40):
+            session.add_passenger(k % 13, 12 - k % 13 if k % 13 != 6 else 0)
         session.speed.factor = speed
         session.start()
         durations = []
-        for _ in range(FRAMES):
+        for frame in range(FRAMES):
+            if frame % 20 == 0:  # top up the traffic between frames, outside the timing
+                session.add_passenger(0, 12)
             begin = time.perf_counter()
             app.step()
             tk_root.update_idletasks()
             durations.append(time.perf_counter() - begin)
+        # The frames measured are busy ones: the run is still going at the end.
+        assert not session.snapshot().finished
         median = statistics.median(durations)
         print(f"\n{source.config_path.name} x{speed:g}: median {median * 1000:.2f} ms")
         assert median < MEDIAN_LIMIT_S

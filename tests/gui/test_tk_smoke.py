@@ -847,6 +847,19 @@ def test_load_requests_button_rebuilds_the_run(tk_root: tkinter.Toplevel) -> Non
         app.close()
 
 
+def test_loading_clears_an_earlier_save_message(tk_root: tkinter.Toplevel, tmp_path: Path) -> None:
+    from tests.gui.conftest import EXAMPLE_REQUESTS
+
+    app, _ = _file_app(tk_root, open_file=str(EXAMPLE_REQUESTS), folder=str(tmp_path))
+    try:
+        app.files.save_button.invoke()
+        assert "Saved to" in app.files.result_text()
+        app.files.load_button.invoke()
+        assert app.files.result_text() == ""
+    finally:
+        app.close()
+
+
 def test_save_results_button_writes_the_files_and_shows_the_folder(
     tk_root: tkinter.Toplevel, tmp_path: Path
 ) -> None:

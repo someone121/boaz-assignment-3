@@ -422,7 +422,9 @@ class FileButtons:
         result, _ = confirmed_command(
             lambda confirmed: session.load_requests(path, confirmed=confirmed), self._ask
         )
-        if not result.ok and result.message is not None:
+        if result.ok:
+            self._result.configure(text="")  # an earlier "Saved to" no longer describes this run
+        elif result.message is not None:
             session.message = result.message
         self._on_change()
 

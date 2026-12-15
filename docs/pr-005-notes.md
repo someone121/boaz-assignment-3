@@ -26,8 +26,8 @@ file in `engine/`, `dispatch/`, `model/` or `contracts/`.
 
   | Building | ×1 | ×64 |
   |---|---|---|
-  | example (`contracts/example.config.json` + example requests) | 1.28 ms | 2.40 ms |
-  | demo (`config/demo_3cars.config.json`, 4 manual passengers) | 1.23 ms | 0.96 ms |
+  | example (`contracts/example.config.json` + example requests) | 2.01 ms | 1.94 ms |
+  | demo (`config/demo_3cars.config.json`, 40 manual passengers plus one every 20 frames, run still busy at the end) | 1.73 ms | 1.32 ms |
 
 - Coverage (T030, SC-006, `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
   tests/gui -m "not slow"`, 2026-12-15): **96%** of `assignment_3.gui` (lines and branches; target 80%).
