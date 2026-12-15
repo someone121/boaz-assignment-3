@@ -106,7 +106,7 @@ Push the branch at the end of every phase.
   - a `\r\n` ending;
   - an empty line, which is ignored;
   - a line over 8192 bytes, which is dropped whole up to the next `\n`, gives one "line too long" event, and is followed by a correctly framed line.
-- [ ] T006 [P] Model types and Floors in `firmware/esp32/lib/elevator_core/model.{h,cpp}` (items 11, 5). Tests in `test/test_model/`, citing data-model.md **Floors** and **ElevatorConfig**:
+- [x] T006 [P] Model types and Floors in `firmware/esp32/lib/elevator_core/model.{h,cpp}` (items 11, 5). Tests in `test/test_model/`, citing data-model.md **Floors** and **ElevatorConfig**:
   - a range `{min,max}` is never expanded, and membership is checked at both ends and outside;
   - a list given in any order is sorted, and membership uses a binary search;
   - a repeated floor, an empty list, and a list over `MAX_LIST_FLOORS` are refused;
