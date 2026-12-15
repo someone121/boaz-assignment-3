@@ -435,7 +435,7 @@ when finished.
   `RunSession` command and every error the engine or loaders can raise for it (from `FakeEngine` schedules), the
   command returns a `CommandResult` with an `error` message, no exception escapes, and the state is unchanged or
   `FAILED` (dispatcher errors only); in `FAILED` only `reset` is accepted. Fix any gap in `session.py`.
-- [ ] T028 (item 8) Add the frame-time check `tests/gui/test_frame_time.py` (`gui` and `slow` markers, SC-002): on the
+- [X] T028 (item 8) Add the frame-time check `tests/gui/test_frame_time.py` (`gui` and `slow` markers, SC-002): on the
   example building and on the demo building, at ×1 and ×64, 200 loop iterations of `advance` + `frame_view` +
   `paint` take a median under 40 ms per frame on the development machine; record the measured median in
   `docs/pr-005-notes.md` "Validation".
