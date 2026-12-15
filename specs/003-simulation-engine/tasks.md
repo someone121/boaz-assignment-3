@@ -396,7 +396,7 @@ requests, reset and finished-run behaviour.
 
   Tests first, in `tests/engine/test_manual_requests.py`, covering every point above, plus `manual_requests` in the
   summary.
-- [ ] T021 [US4] Implement `reset(config=None)` in `src/assignment_3/engine/engine.py` (FR-029; research R13).
+- [X] T021 [US4] Implement `reset(config=None)` in `src/assignment_3/engine/engine.py` (FR-029; research R13).
   - It validates through `parse_simulation_config(config.to_contract())` and re-checks the file requests against
     the new building.
   - Only then it discards the run state, sets time to 0, restarts `M1`, places the cars at `initial_floor` with

@@ -144,10 +144,14 @@ class SimulationEngine:
         self._dispatcher = dispatcher
         self._rng = rng
         self._requests = requests
+        dispatcher.configure(config)
         self._start_run()
 
     def _start_run(self) -> None:
-        """Put the run at time 0: cars at their initial floors, nobody in it, dispatcher set."""
+        """Put the run at time 0: cars at their initial floors, nobody in it.
+
+        The dispatcher must already be configured for ``self._config``.
+        """
         self._time_s = 0.0
         self._next_request = 0
         self._cars = tuple(
@@ -161,7 +165,6 @@ class SimulationEngine:
         self._failed: DispatcherAnswerError | None = None
         self._end_time_s: float | None = None
         self._snapshot: Snapshot | None = None  # cached until the next event or time change
-        self._dispatcher.configure(self._config)
         self._update_finished(0.0)
 
     @property
@@ -437,6 +440,39 @@ class SimulationEngine:
         self._manual_counter += 1
         self._process_instant(t)  # a joiner's re-request, or a door phase of zero length
         return request.request_id
+
+    def reset(self, config: SimulationConfig | None = None) -> None:
+        """Restart the run from time 0, with ``config`` or the current configuration (FR-029, R13).
+
+        ``config`` is validated first (schema and rules, as for a file), then every file request
+        is checked against its building (rule 6, too-heavy). Then ``dispatcher.configure(config)``
+        is called, and only then the run state is thrown away: time 0, cars at their initial
+        floors with doors closed, manual ids from ``M1``. The same requests and runtime are used.
+        A failed engine is usable again afterwards.
+
+        Args:
+            config: The new configuration, possibly with other elevators; ``None`` keeps the
+                current one.
+
+        Raises:
+            ContractValidationError: If the configuration is invalid; nothing changes.
+            RequestFileError: If a file request cannot be served by the new building; nothing
+                changes.
+            Exception: Whatever ``dispatcher.configure`` raises. The run is kept as it was,
+                but the dispatcher may now be set up for ``config``: reset again before going
+                on.
+        """
+        new = self._config if config is None else config
+        parse_simulation_config(new.to_contract())
+        rng = SimulationRandom(new.seed)
+        rows = tuple(enumerate(self._requests, start=2))
+        problems = _building_problems(rows, new.building, rng, self._runtime.passenger_weight_kg)
+        if problems:
+            raise RequestFileError(_by_line(problems))
+        self._dispatcher.configure(new)
+        self._config = new
+        self._rng = rng
+        self._start_run()
 
     # --- snapshots ----------------------------------------------------------------------------
 
