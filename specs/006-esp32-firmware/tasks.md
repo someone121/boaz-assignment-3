@@ -94,7 +94,7 @@ Push the branch at the end of every phase.
 
 **⚠️ CRITICAL**: no user-story work begins until this phase is complete.
 
-- [ ] T004 [P] Number quoting in `firmware/esp32/lib/wire/number_tag.{h,cpp}` (item 11; research R2). Tests in `test/test_number_tag/`:
+- [x] T004 [P] Number quoting in `firmware/esp32/lib/wire/number_tag.{h,cpp}` (item 11; research R2). Tests in `test/test_number_tag/`:
   - numbers outside strings are quoted: `{"a":0.8,"b":[1,-2,3e5]}` becomes `{"a":"0.8","b":["1","-2","3e5"]}`;
   - text inside strings is untouched, including `\"`, `\\` and `é` escapes and digits inside ids;
   - `true`, `false` and `null` are untouched;

@@ -18,7 +18,7 @@ Read from a line with key `building`. Only the fields the algorithms use are kep
 
 | Field | Type | Check |
 |---|---|---|
-| `id` | string, 1–63 bytes | length; no U+001F |
+| `id` | string, 1–63 bytes | length; no NUL byte (`\u0000`), which a C string cannot hold. The contract only requires a non-empty string, and the engine never produces a NUL. |
 | `floors` | Floors | as above |
 | `initial_floor` | integer | present and a whole number (unused by the algorithms) |
 | `max_persons` | integer | ≥ 1 |
