@@ -16,16 +16,11 @@ import pytest
 from tests.gui.conftest import EXAMPLE_CONFIG, EXAMPLE_REQUESTS
 
 from assignment_3.dispatch import create_dispatcher
-from assignment_3.engine import SimulationEngine, load_engine
+from assignment_3.engine import load_engine
 from assignment_3.gui.cars import CarList
 from assignment_3.gui.pace import MAX_SPEED, FrameClock
 from assignment_3.gui.session import RunSession, RunSource, RunState, build_engine_and_dispatcher
 from assignment_3.model import DispatcherName, DispatcherParams, parse_runtime_config
-
-pytestmark = pytest.mark.skipif(
-    not hasattr(SimulationEngine, "snapshot"),
-    reason="needs 003 T019-T021 (SimulationEngine.snapshot/add_request/reset), not on origin yet",
-)
 
 METHODS = (DispatcherName.FCFS, DispatcherName.SCAN, DispatcherName.COST_INSERTION)
 RUNTIME = parse_runtime_config({})

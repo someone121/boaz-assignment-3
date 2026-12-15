@@ -25,7 +25,6 @@ from assignment_3.engine import (
     MetricsSummary,
     OutputFiles,
     RiderView,
-    SimulationEngine,
     Snapshot,
     WaitingView,
     load_engine,
@@ -44,9 +43,6 @@ MAX_RECORDED_STEPS = 10_000
 TK_SKIP_REASON = (
     "Tk cannot start (research R9: a stale TCL_LIBRARY points to another Python's Tcl); "
     "see quickstart section 0: Remove-Item Env:TCL_LIBRARY"
-)
-ENGINE_SKIP_REASON = (
-    "needs 003 T019-T021 (SimulationEngine.snapshot/add_request/reset), not on origin yet"
 )
 
 _FAILABLE = ("advance", "snapshot", "add_request", "reset", "run_to_completion", "write_outputs")
@@ -284,8 +280,6 @@ class FakeEngine:
 @pytest.fixture(scope="module")
 def recorded_run() -> tuple[SimulationConfig, tuple[Snapshot, ...]]:
     """The real engine on the example files with FCFS, a snapshot every 5 s until finished."""
-    if not hasattr(SimulationEngine, "snapshot"):
-        pytest.skip(ENGINE_SKIP_REASON)
     from assignment_3.dispatch import FcfsDispatcher
 
     engine = load_engine(EXAMPLE_CONFIG, EXAMPLE_REQUESTS, dispatcher=FcfsDispatcher())

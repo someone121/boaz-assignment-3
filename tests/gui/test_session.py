@@ -30,10 +30,6 @@ from assignment_3.model import (
 )
 
 RUNTIME = parse_runtime_config({})
-NEEDS_SNAPSHOT = pytest.mark.skipif(
-    not hasattr(SimulationEngine, "snapshot"),
-    reason="needs 003 T019-T021 (SimulationEngine.snapshot), not on origin yet",
-)
 
 
 class _Dispatcher:
@@ -414,7 +410,6 @@ def test_failing_first_snapshot_gives_an_idle_one_and_fails_the_run() -> None:
 # --- open_session --------------------------------------------------------------------------
 
 
-@NEEDS_SNAPSHOT
 def test_open_session_returns_a_paused_session_that_can_run_and_close() -> None:
     session = open_session(RunSource.from_args(None, None, None))
     assert isinstance(session, RunSession)

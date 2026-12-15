@@ -28,10 +28,6 @@ from assignment_3.model import (
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "contracts" / "example.config.json"
-NEEDS_SNAPSHOT = pytest.mark.skipif(
-    not hasattr(SimulationEngine, "snapshot"),
-    reason="needs 003 T019-T021 (SimulationEngine.snapshot/add_request/reset), not on origin yet",
-)
 
 
 def _car(elevator_id: str, floors: list[int]) -> dict[str, Any]:
@@ -211,7 +207,6 @@ def test_no_request_file_gives_an_engine_without_requests(tmp_path: Path) -> Non
     assert summary.requests == 0
 
 
-@NEEDS_SNAPSHOT
 def test_no_request_file_has_no_pending_requests(tmp_path: Path) -> None:
     cars = CarList.from_document(_split_building())
     source = RunSource(_write_config(tmp_path, _split_building()), None, None)

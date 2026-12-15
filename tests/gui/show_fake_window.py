@@ -1,10 +1,10 @@
 """Open the GUI window against a scripted fake engine (dev aid, not a test).
 
-Until 003's ``snapshot``/``add_request``/``reset`` land, the real engine cannot drive the window.
-This script animates the demo building with a ``FakeEngine`` whose snapshots are computed from
-its clock: each car shuttles over the floors it serves, opening its door at every stop, and a few
-passengers wait on changing floors. Press Start, Pause, Faster and Slower to try the pace
-controls.
+The real engine drives the window through ``python -m assignment_3.gui``; this script is for
+looking at the drawing without a request file. It animates the demo building with a
+``FakeEngine`` whose snapshots are computed from its clock: each car shuttles over the floors
+it serves, opening its door at every stop, and a few passengers wait on changing floors. Press
+Start, Pause, Faster and Slower to try the pace controls.
 
 Run from the repository root::
 
