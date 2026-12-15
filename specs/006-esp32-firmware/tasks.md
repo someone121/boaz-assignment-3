@@ -71,7 +71,7 @@ Push the branch at the end of every phase.
   - **Done when**:
     - `pio run -e esp32s3` and `pio test -e native` both succeed;
     - `git check-ignore firmware/esp32/include/secrets.h` confirms that file is ignored.
-- [ ] T002 CI for the firmware (items 9, 11).
+- [x] T002 CI for the firmware (items 9, 11).
   - If `.github/workflows/ci.yml` is not on this branch, bring it unchanged from `005-gui` with `git checkout 005-gui -- .github/workflows/ci.yml`.
   - Change the `firmware` job's build to `pio run -d firmware/esp32 -e esp32s3`.
   - Add a job `firmware-native` that runs `pio test -d firmware/esp32 -e native` on `ubuntu-latest` (spec FR-017, FR-019).
