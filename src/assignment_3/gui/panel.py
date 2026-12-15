@@ -78,12 +78,7 @@ class PaceControls:
     def _on_run(self) -> None:
         """Pause a running run; otherwise start or resume it."""
         session = self._session
-        if self._run_pauses:
-            result = session.pause()
-        elif session.snapshot().time_s > 0:
-            result = session.resume()
-        else:
-            result = session.start()
+        result = session.pause() if self._run_pauses else session.resume()
         if result.ok:
             self._on_change()
 

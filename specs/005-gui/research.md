@@ -104,7 +104,7 @@ request file (FR-002). The engine API must not change.
   the speed and the state `PAUSED | RUNNING | FINISHED | FAILED`. Commands return a `CommandResult` (`ok`, message,
   `needs_confirmation`) instead of opening dialogs, so the tkinter layer asks for confirmation and repeats the command
   with `confirmed=True`. Every engine and loader exception is caught at the session boundary and turned into a
-  readable `UiMessage` (FR-035); `DispatcherAnswerError` moves to `FAILED`, where only `reset()` is accepted (FR-036).
+  readable `UiMessage` (FR-035); `DispatcherAnswerError` moves to `FAILED`, where only `reset()` is accepted (FR-036). An `OSError` or an unexpected exception during `advance` also moves to `FAILED` (the engine may be half-advanced); an unexpected one is a bug and is logged with its traceback. The window's frame loop catches and logs errors in painting so it never stops.
 - **Rationale**: confirmation, refusal and failure rules become plain unit tests against a stand-in engine.
 - **Alternatives considered**: logic inside tkinter callbacks (untestable without a display).
 

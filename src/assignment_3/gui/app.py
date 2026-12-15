@@ -7,11 +7,13 @@ whenever the session's building changes. Every widget uses the dark theme.
 
 from __future__ import annotations
 
+import logging
 import tkinter
 from tkinter import ttk
 
 from .canvas_view import CanvasView
 from .layout import Layout
+from .messages import message_for
 from .pace import FrameClock
 from .panel import PaceControls
 from .session import RunSession
@@ -22,6 +24,8 @@ __all__ = ["FRAME_MS", "App", "apply_theme", "run_window"]
 
 FRAME_MS = 16
 """Period of the frame loop in milliseconds."""
+
+_LOG = logging.getLogger(__name__)
 
 _START_SIZE = (960, 720)
 _PANEL_WIDTH = 280
@@ -94,6 +98,7 @@ class App:
         self.pending: str | None = None
         self.last_frame: FrameView | None = None
         self._closed = False
+        self._loop_failed = False
         apply_theme(root, theme)
         root.configure(background=theme.panel)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -159,16 +164,23 @@ class App:
         return str(self._message.cget("text"))
 
     def close(self) -> None:
-        """Stop the loop, close the session once and destroy a ``Tk`` root."""
+        """Stop the loop, close the session once and destroy a ``Tk`` root.
+
+        The session is closed and the root destroyed even if cancelling the frame fails.
+        """
         if self._closed:
             return
         self._closed = True
-        if self.pending is not None:
-            self.root.after_cancel(self.pending)
-            self.pending = None
-        self.session.close()
-        if isinstance(self.root, tkinter.Tk):
-            self.root.destroy()
+        try:
+            if self.pending is not None:
+                self.root.after_cancel(self.pending)
+                self.pending = None
+        finally:
+            try:
+                self.session.close()
+            finally:
+                if isinstance(self.root, tkinter.Tk):
+                    self.root.destroy()
 
     def _paint(self) -> FrameView:
         """Build the frame from the session and paint it."""
@@ -182,11 +194,22 @@ class App:
         return frame
 
     def _loop(self) -> None:
-        """One scheduled frame, then schedule the next."""
+        """One scheduled frame, then schedule the next.
+
+        An error while building or painting the frame is a bug: it is logged, shown on the
+        message line, and the loop goes on so the window stays responsive.
+        """
         self.pending = None
         if self._closed:
             return
-        self.step()
+        try:
+            self.step()
+        except Exception as error:  # noqa: BLE001 - a Tk callback must not kill the loop
+            if not self._loop_failed:
+                _LOG.error("error in the frame loop", exc_info=error)
+                self._loop_failed = True
+            self.session.message = message_for(error)
+            self._show_message()
         self.schedule()
 
     def _layout_for(self, width: int, height: int) -> Layout:
@@ -217,6 +240,19 @@ def run_window(session: RunSession) -> None:
     root = tkinter.Tk()
     root.title("Elevators or Not to Be")
     root.geometry(f"{_START_SIZE[0]}x{_START_SIZE[1]}")
-    app = App(root, session)
-    app.schedule()
-    root.mainloop()
+    try:
+        app = App(root, session)
+    except BaseException:
+        try:
+            session.close()
+        finally:
+            root.destroy()
+        raise
+    try:
+        app.schedule()
+        root.mainloop()
+    finally:
+        try:
+            app.close()
+        except tkinter.TclError:
+            pass  # the window was already destroyed

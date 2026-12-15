@@ -300,3 +300,47 @@ def test_pace_buttons_follow_the_control_states(tk_root: tkinter.Toplevel) -> No
         assert app.controls.slower_button.instate(["disabled"])
     finally:
         app.close()
+
+
+# --- frame loop robustness (review of T012-T016) ------------------------------------------------
+
+
+def test_an_error_while_painting_keeps_the_loop_alive_and_shows_a_message(
+    tk_root: tkinter.Toplevel, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    session, _ = _session()
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+
+        def broken(frame: object) -> None:
+            raise RuntimeError("paint bug")
+
+        monkeypatch.setattr(app._canvas_view, "paint", broken)
+        with caplog.at_level("ERROR", logger="assignment_3.gui.app"):
+            app._loop()
+        assert app.pending is not None
+        assert "Unexpected problem" in app.message_text()
+        assert any(r.exc_info for r in caplog.records)
+    finally:
+        app.close()
+
+
+def test_close_still_closes_the_session_when_cancelling_fails(
+    tk_root: tkinter.Toplevel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, _ = _session()
+    closed: list[bool] = []
+    monkeypatch.setattr(session, "close", lambda: closed.append(True))
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    app.schedule()
+
+    def refuse(_id: str) -> None:
+        raise tkinter.TclError("gone")
+
+    monkeypatch.setattr(app.root, "after_cancel", refuse)
+    with pytest.raises(tkinter.TclError):
+        app.close()
+    assert closed == [True]
+    monkeypatch.undo()
+    if app.pending is not None:
+        tk_root.after_cancel(app.pending)

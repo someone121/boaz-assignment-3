@@ -72,7 +72,7 @@ pause or rebuild so that paused time is not counted.
 | `FINISHED` | Pause | `PAUSED` (Start later goes to `RUNNING`, and the next advance returns to `FINISHED` if still finished) |
 | `PAUSED`, `RUNNING`, `FINISHED` | `DispatcherAnswerError` or `EngineFailedError` | `FAILED` (FR-036) |
 | `FAILED` | Reset | `PAUSED` at time 0; every other command is refused |
-| `RUNNING` | any other exception from the engine during `advance` (or its snapshot) | `FAILED` too: the engine may be half-advanced, so only Reset is accepted |
+| `RUNNING` | an `OSError` (ESP32 link) or any other exception from the engine during `advance` (or its snapshot) | `FAILED` too: the engine may be half-advanced, so only Reset is accepted; an exception that is neither an `EngineError` nor an `OSError` is a bug and its traceback is logged |
 
 `RunSession` fields:
 

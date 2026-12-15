@@ -59,7 +59,7 @@ exception is turned into a `UiMessage` by `message_for` (FR-035). A refused comm
 | `start()` / `resume()` | `PAUSED` | → `RUNNING`; restarts the frame clock. |
 | `pause()` | `RUNNING`, `FINISHED` | → `PAUSED`. |
 | `faster()` / `slower()` | any but `FAILED` | Double / halve the speed within ×1/8–×64. |
-| `advance(real_dt)` | `RUNNING` | `engine.advance(real_dt × speed)`; → `FINISHED` when the snapshot says finished; → `FAILED` on `DispatcherAnswerError`/`EngineFailedError`. No-op in other states. |
+| `advance(real_dt)` | `RUNNING` | `engine.advance(real_dt × speed)`; → `FINISHED` when the snapshot says finished; → `FAILED` on `DispatcherAnswerError`/`EngineFailedError` (any `EngineError`) or an `OSError` from the ESP32 link; any other exception is a bug: → `FAILED` as well (the engine may be half-advanced) and its traceback is logged. In `FAILED`, `snapshot()` returns the last good snapshot without asking the engine. No-op in other states. |
 | `add_passenger(src, dst)` | `PAUSED`, `RUNNING`, `FINISHED` | `engine.add_request`; `value` = new id (`M<n>`); `RequestRejectedError` → refused with its `reasons`. `FINISHED` → `RUNNING`; `PAUSED` stays `PAUSED`. |
 | `choose_method(name, confirmed)` | any but `FAILED` | Same method: no-op. Started run and not confirmed: `needs_confirmation`. Else `build_engine(...)` with `name` and the current `CarList`; on success closes the old dispatcher → `PAUSED` at 0. Build errors: refused, old engine kept. |
 | `add_car(draft, confirmed)` / `edit_car(draft, confirmed)` | any but `FAILED` | Confirmation as above. New `CarList` (refusal: contract violations) → `engine.reset(new config)` (refusal: `RequestFileError` rows) → `PAUSED` at 0. |

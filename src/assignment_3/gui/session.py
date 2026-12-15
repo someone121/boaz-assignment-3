@@ -7,6 +7,7 @@ engine, dispatch and model layers.
 from __future__ import annotations
 
 import json
+import logging
 import tempfile
 from dataclasses import dataclass
 from enum import StrEnum
@@ -19,6 +20,7 @@ from assignment_3.engine import (
     DoorState,
     ElevatorView,
     EngineApi,
+    EngineError,
     LiveMetrics,
     SimulationEngine,
     Snapshot,
@@ -196,6 +198,8 @@ class CommandResult:
     value: str | None = None
 
 
+_LOG = logging.getLogger(__name__)
+
 _FAILED_REFUSAL = UiMessage(
     "warning", "Run failed", ("The run has stopped.", "Press Reset to start again.")
 )
@@ -261,9 +265,10 @@ class RunSession:
         asking the engine again, so a frame costs one ``engine.snapshot()``. A command that
         changes the engine (add passenger, reset, rebuild; later tasks) must call
         ``_refresh_snapshot`` so the cache is not stale. If the engine fails, the last good
-        snapshot is returned, the run moves to ``FAILED`` and ``message`` is set.
+        snapshot is returned, the run moves to ``FAILED`` and ``message`` is set. In ``FAILED``
+        the engine is not asked again: the last good snapshot is returned until a reset.
         """
-        if self._fresh:
+        if self._fresh or self.state is RunState.FAILED:
             self._fresh = False
             return self._last_snapshot
         self._refresh_snapshot()
@@ -302,8 +307,10 @@ class RunSession:
         """Advance the engine by ``min(real_dt, clock.max_step_s) x speed`` while running (R3).
 
         A no-op in ``PAUSED`` and ``FINISHED``, and for a ``real_dt`` that is not above zero.
-        Engine errors never escape: any exception from the engine moves the run to ``FAILED``
-        (FR-036; the engine may be half-advanced) and sets ``message``.
+        Engine errors never escape (R6). An ``EngineError`` (FR-036) or an ``OSError`` (the
+        ESP32 link) moves the run to ``FAILED`` and sets ``message``. Any other exception is a
+        bug: the run moves to ``FAILED`` too, because the engine may be half-advanced, and the
+        traceback is logged.
 
         Args:
             real_dt: Real seconds since the previous frame.
@@ -374,7 +381,13 @@ class RunSession:
             self._fresh = True
 
     def _fail(self, error: Exception) -> CommandResult:
-        """Record an engine error: show its message and move to ``FAILED``."""
+        """Record an engine error: show its message and move to ``FAILED``.
+
+        An error that is neither an ``EngineError`` nor an ``OSError`` is a bug, so its
+        traceback is logged as well.
+        """
+        if not isinstance(error, EngineError | OSError):
+            _LOG.error("unexpected error from the engine", exc_info=error)
         message = message_for(error)
         self.message = message
         self.state = RunState.FAILED

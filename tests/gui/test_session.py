@@ -481,3 +481,43 @@ def test_resume_does_not_count_paused_time() -> None:
     now[0] += 0.05
     session.advance(session.clock.tick())
     assert engine.advance_steps == pytest.approx([0.1, 0.05])
+
+
+# --- error policy (review of T012-T016) -------------------------------------------------------
+
+
+def test_engine_and_connection_errors_fail_without_a_traceback_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for error in (EngineFailedError(), ConnectionResetError("link lost")):
+        session, engine = _make()
+        session.start()
+        engine.fail_next("advance", error)
+        with caplog.at_level("ERROR", logger="assignment_3.gui.session"):
+            session.advance(0.1)
+        assert session.state is RunState.FAILED
+        assert caplog.records == []
+
+
+def test_a_bug_in_the_engine_fails_the_run_and_logs_the_traceback(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", TypeError("bug"))
+    with caplog.at_level("ERROR", logger="assignment_3.gui.session"):
+        session.advance(0.1)
+    assert session.state is RunState.FAILED
+    assert [r.exc_info[0] for r in caplog.records if r.exc_info] == [TypeError]
+
+
+def test_a_failed_session_stops_asking_the_engine_for_snapshots() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    before = engine.snapshot_calls
+    last = session.snapshot()
+    for _ in range(5):
+        assert session.snapshot() is last
+    assert engine.snapshot_calls == before
