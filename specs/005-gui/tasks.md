@@ -365,7 +365,7 @@ requests; the panel names CostInsertion.
   - Remote with an unreachable ESP32 (short timeout) runs to the end on fallback answers and the panel's method is
     still Remote;
   - the four selectable names are FCFS, SCAN, CostInsertion and Remote, in that order.
-- [ ] T022 [US5] (items 8, 12) Add the method selector **[Tk]** to `panel.py` (a read-only `ttk.Combobox` with the four
+- [X] T022 [US5] (items 8, 12) Add the method selector **[Tk]** to `panel.py` (a read-only `ttk.Combobox` with the four
   names, the session's method selected) and the restart confirmation (a `messagebox.askyesno` wrapper injected for
   tests) (FR-023, FR-025).
 

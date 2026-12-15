@@ -10,14 +10,21 @@ from __future__ import annotations
 import logging
 import math
 import tkinter
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from .canvas_view import CanvasView
 from .dialogs import InspectorPanel, PassengerDialog
 from .layout import Layout
 from .messages import message_for
 from .pace import FrameClock
-from .panel import FiguresPanel, PaceControls, PassengerControls, RequestList
+from .panel import (
+    Ask,
+    FiguresPanel,
+    MethodSelector,
+    PaceControls,
+    PassengerControls,
+    RequestList,
+)
 from .session import CommandResult, RunSession
 from .theme import DARK, Theme
 from .view_model import FrameView, InspectorView, frame_view
@@ -81,6 +88,7 @@ class App:
         *,
         clock: FrameClock | None = None,
         theme: Theme = DARK,
+        ask: Ask | None = None,
     ) -> None:
         """Build the window for ``session`` and paint the first frame.
 
@@ -91,7 +99,9 @@ class App:
             session: The run to show.
             clock: The frame clock; replaces ``session.clock`` (tests pass a fake one).
             theme: The colours.
+            ask: The restart question; defaults to a ``messagebox.askyesno`` on ``root``.
         """
+        self.ask: Ask = ask if ask is not None else self._ask_yes_no
         self.root = root
         self.session = session
         self.theme = theme
@@ -114,6 +124,7 @@ class App:
         self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
         self._message.pack(side="bottom", fill="x")
         self.controls = PaceControls(self.panel, session, self._paint)
+        self.method = MethodSelector(self.panel, session, self.ask, self._paint)
         self.passengers = PassengerControls(
             self.panel, session, tuple(session.cars.config.building.floors), self._paint
         )
@@ -259,6 +270,7 @@ class App:
         self._canvas_view.paint(frame)
         self.controls.update(frame.controls, view_state.speed_text)
         self.passengers.update(frame.controls)
+        self.method.update(frame.controls)
         self.figures.update(frame.panel)
         self.requests.update(frame.requests)
         self._sync_inspector(frame.inspector)
@@ -288,6 +300,10 @@ class App:
         """The user closed the inspector: clear the session's choice."""
         self.inspector = None
         self.session.inspect(None)
+
+    def _ask_yes_no(self, title: str, text: str) -> bool:
+        """Ask a yes/no question in a dialog over the window."""
+        return bool(messagebox.askyesno(title, text, parent=self.root))
 
     def _on_click_event(self, event: tkinter.Event[tkinter.Misc]) -> None:
         """Forward a ``<Button-1>`` event to ``on_canvas_click``."""

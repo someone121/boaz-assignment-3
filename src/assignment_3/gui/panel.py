@@ -10,10 +10,23 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from tkinter import ttk
 
-from .session import CommandResult, RunSession
+from assignment_3.model import DispatcherName
+
+from .session import METHOD_NAMES, CommandResult, RunSession
 from .view_model import ControlStates, PanelView, RequestRow
 
-__all__ = ["FiguresPanel", "PaceControls", "PassengerControls", "RequestList", "result_lines"]
+__all__ = [
+    "RESTART_TEXT",
+    "RESTART_TITLE",
+    "Ask",
+    "FiguresPanel",
+    "MethodSelector",
+    "PaceControls",
+    "PassengerControls",
+    "RequestList",
+    "confirmed_command",
+    "result_lines",
+]
 
 
 def _set_enabled(button: ttk.Button, enabled: bool) -> None:
@@ -174,6 +187,90 @@ class PassengerControls:
         self._result.configure(text=result_lines(result))
         if result.ok:
             self._on_change()
+
+
+Ask = Callable[[str, str], bool]
+"""Asks the user a yes/no question ``(title, text)``; injected so tests need no dialog."""
+
+RESTART_TITLE = "Restart the run?"
+RESTART_TEXT = "This change restarts the simulation at 0:00. Continue?"
+
+
+def confirmed_command(
+    command: Callable[[bool], CommandResult], ask: Ask
+) -> tuple[CommandResult, bool]:
+    """Run a restarting command, asking the user first when the session needs it.
+
+    Args:
+        command: Calls the session command with ``confirmed``.
+        ask: The yes/no question.
+
+    Returns:
+        The final result and whether the user declined the restart.
+    """
+    result = command(False)
+    if not result.needs_confirmation:
+        return result, False
+    if not ask(RESTART_TITLE, RESTART_TEXT):
+        return result, True
+    return command(True), False
+
+
+class MethodSelector:
+    """A read-only combobox with the four dispatchers (FR-023, FR-025).
+
+    Attributes:
+        frame: The frame holding the selector.
+        picker: The combobox; it always shows the session's method between commands.
+    """
+
+    def __init__(
+        self,
+        parent: ttk.Frame,
+        session: RunSession,
+        ask: Ask,
+        on_change: Callable[[], object],
+    ) -> None:
+        """Build the selector inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+            session: The run whose dispatcher is switched.
+            ask: Asks before restarting a started run.
+            on_change: Called after every command, to repaint the window.
+        """
+        self._session = session
+        self._ask = ask
+        self._on_change = on_change
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        ttk.Label(self.frame, text="Method", style="Muted.TLabel").pack(side="left")
+        self.picker = ttk.Combobox(self.frame, values=list(METHOD_NAMES), state="readonly")
+        self.picker.pack(side="left", fill="x", expand=True, padx=(6, 0))
+        self.picker.set(str(session.method))
+        self.picker.bind("<<ComboboxSelected>>", self.on_selected)
+
+    def update(self, controls: ControlStates) -> None:
+        """Enable the selector per the state and show the session's method.
+
+        Args:
+            controls: Which controls are enabled.
+        """
+        self.picker.state(["readonly", "!disabled"] if controls.choose_method else ["disabled"])
+        if self.picker.get() != str(self._session.method):
+            self.picker.set(str(self._session.method))
+
+    def on_selected(self, _event: object = None) -> None:
+        """Switch to the chosen method; a refusal or a declined restart restores the old one."""
+        name = DispatcherName(self.picker.get())
+        session = self._session
+        result, _declined = confirmed_command(
+            lambda confirmed: session.choose_method(name, confirmed=confirmed), self._ask
+        )
+        if not result.ok and result.message is not None:
+            session.message = result.message
+        self.picker.set(str(session.method))
+        self._on_change()
 
 
 # (key, caption) of each live figure, in display order (FR-016, FR-017).

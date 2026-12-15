@@ -558,6 +558,86 @@ def test_floor_click_in_failed_opens_no_dialog(tk_root: tkinter.Toplevel) -> Non
         app.close()
 
 
+# --- T022: method selector ---------------------------------------------------------------------
+
+
+class _Asker:
+    """Records restart questions and gives a fixed answer."""
+
+    def __init__(self, answer: bool) -> None:
+        self.answer = answer
+        self.asked: list[str] = []
+
+    def __call__(self, title: str, text: str) -> bool:
+        self.asked.append(title)
+        return self.answer
+
+
+def _select(app: App, name: str) -> None:
+    app.method.picker.set(name)
+    app.method.on_selected()
+
+
+def test_method_picker_lists_the_four_methods(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK, ask=_Asker(True))
+    try:
+        assert list(app.method.picker.cget("values")) == [
+            "FCFS",
+            "SCAN",
+            "CostInsertion",
+            "Remote",
+        ]
+        assert app.method.picker.get() == str(session.method)
+    finally:
+        app.close()
+
+
+def test_choosing_a_method_at_time_zero_does_not_ask(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    asker = _Asker(False)
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK, ask=asker)
+    try:
+        _select(app, "FCFS")
+        assert asker.asked == []
+        assert str(session.method) == "FCFS"
+        assert app.figures.text("method") == "FCFS"
+    finally:
+        app.close()
+
+
+def test_choosing_after_start_asks_and_no_keeps_the_run(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    asker = _Asker(False)
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK, ask=asker)
+    try:
+        session.start()
+        session.advance(0.1)
+        engine = session.engine
+        _select(app, "FCFS")
+        assert len(asker.asked) == 1
+        assert session.engine is engine
+        assert app.method.picker.get() == str(session.method) == "CostInsertion"
+    finally:
+        app.close()
+
+
+def test_choosing_after_start_and_yes_restarts(tk_root: tkinter.Toplevel) -> None:
+    session, _ = _session()
+    asker = _Asker(True)
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK, ask=asker)
+    try:
+        session.start()
+        session.advance(0.1)
+        _select(app, "SCAN")
+        assert len(asker.asked) == 1
+        assert str(session.method) == "SCAN"
+        assert session.state is RunState.PAUSED
+        assert app.figures.text("time") == "00:00"
+    finally:
+        app.close()
+
+
 def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None:
     session, _ = _scripted_session(_busy_snapshot())
     app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
