@@ -22,6 +22,7 @@ from assignment_3.engine import (
     EngineApi,
     EngineError,
     LiveMetrics,
+    RequestRejectedError,
     SimulationEngine,
     Snapshot,
     load_engine,
@@ -360,6 +361,37 @@ class RunSession:
             return refused
         self.speed.slower()
         return CommandResult(ok=True)
+
+    def add_passenger(self, src: int, dst: int) -> CommandResult:
+        """Add a manual passenger (accepted in ``PAUSED``, ``RUNNING`` and ``FINISHED``).
+
+        A ``FINISHED`` run goes back to ``RUNNING``; a ``PAUSED`` one stays paused. The
+        snapshot is refreshed at once, so the next frame shows the passenger (SC-004).
+
+        Args:
+            src: Source floor.
+            dst: Destination floor.
+
+        Returns:
+            ``value`` = the new id (``M1``, ``M2``, ...); a ``RequestRejectedError`` is a
+            refusal carrying the engine's reasons, the run unchanged. Any other engine error
+            moves the run to ``FAILED``.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        try:
+            request_id = self.engine.add_request(src, dst)
+        except RequestRejectedError as error:
+            return CommandResult(ok=False, message=message_for(error))
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            return self._fail(error)
+        self._refresh_snapshot()
+        if self.state is RunState.FAILED:
+            return CommandResult(ok=False, message=self.message)
+        if self.state is RunState.FINISHED:
+            self.state = RunState.RUNNING
+            self.clock.restart()
+        return CommandResult(ok=True, value=request_id)
 
     def inspect(self, elevator_id: str | None) -> CommandResult:
         """Set or clear the inspected car (accepted in every state, FR-019).

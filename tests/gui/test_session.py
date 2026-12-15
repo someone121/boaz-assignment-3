@@ -9,7 +9,12 @@ from typing import Any
 import pytest
 from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, snapshot
 
-from assignment_3.engine import DispatcherAnswerError, EngineFailedError, SimulationEngine
+from assignment_3.engine import (
+    DispatcherAnswerError,
+    EngineFailedError,
+    RequestRejectedError,
+    SimulationEngine,
+)
 from assignment_3.gui.cars import CarList
 from assignment_3.gui.messages import UiMessage
 from assignment_3.gui.pace import MAX_SPEED, MIN_SPEED, FrameClock, SpeedControl
@@ -516,6 +521,76 @@ def test_a_failed_session_stops_asking_the_engine_for_snapshots() -> None:
     for _ in range(5):
         assert session.snapshot() is last
     assert engine.snapshot_calls == before
+
+
+# --- add_passenger (T019, FR-020 - FR-022, SC-004) ---------------------------------------------
+
+
+def test_add_passenger_returns_the_new_ids() -> None:
+    session, engine = _make()
+    first = session.add_passenger(3, 9)
+    second = session.add_passenger(9, 0)
+    assert (first.ok, first.value) == (True, "M1")
+    assert (second.ok, second.value) == (True, "M2")
+    assert engine.added_requests == [(3, 9), (9, 0)]
+
+
+def test_add_passenger_refusal_carries_the_engine_reasons() -> None:
+    session, engine = _make()
+    engine.fail_next("add_request", RequestRejectedError(3, 3, ["source equals destination"]))
+    result = session.add_passenger(3, 3)
+    assert not result.ok
+    assert result.message is not None
+    assert result.message.title == "Passenger refused"
+    assert "source equals destination" in result.message.lines
+    assert session.state is RunState.PAUSED
+
+
+def test_add_passenger_refreshes_the_snapshot() -> None:
+    later = snapshot(time_s=0.0, elevators=[car_view("E1"), car_view("E2", floor=12)])
+    session, engine = _make(snapshot(), later)
+    session.snapshot()
+    calls = engine.snapshot_calls
+    session.add_passenger(3, 9)
+    assert engine.snapshot_calls == calls + 1
+    assert session.snapshot() is later
+
+
+def test_add_passenger_in_finished_returns_to_running() -> None:
+    session, _ = _make(snapshot(finished=True))
+    session.start()
+    session.advance(0.1)
+    assert session.state is RunState.FINISHED
+    assert session.add_passenger(0, 5).ok
+    assert session.state is RunState.RUNNING
+
+
+def test_add_passenger_in_paused_stays_paused() -> None:
+    session, _ = _make(snapshot(finished=True))
+    session.start()
+    session.advance(0.1)
+    assert session.pause().ok
+    assert session.state is RunState.PAUSED
+    assert session.add_passenger(0, 5).ok
+    assert session.state is RunState.PAUSED
+
+
+def test_add_passenger_refused_in_failed() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    result = session.add_passenger(0, 5)
+    assert not result.ok
+    assert engine.added_requests == []
+
+
+def test_add_passenger_engine_failure_moves_to_failed() -> None:
+    session, engine = _make()
+    engine.fail_next("add_request", EngineFailedError())
+    result = session.add_passenger(0, 5)
+    assert not result.ok
+    assert session.state is RunState.FAILED
 
 
 # --- inspect (T017, FR-019) ------------------------------------------------------------------

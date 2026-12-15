@@ -322,6 +322,38 @@ def test_open_session_without_config_uses_the_demo() -> None:
     assert opened.engine.run_to_completion().dispatcher == "CostInsertion"
 
 
+def test_manual_passenger_is_shown_at_once_and_delivered() -> None:
+    """SC-004: the next frame already shows M1 at its source floor; it is then delivered."""
+    opened = open_session(RunSource.from_args(None, None, None))
+    try:
+        result = opened.add_passenger(5, 9)
+        assert (result.ok, result.value) == (True, "M1")
+        assert [w.request_id for w in opened.snapshot().waiting_at(5)] == ["M1"]
+        assert opened.add_passenger(9, 1).value == "M2"
+        opened.start()
+        for _ in range(10_000):
+            if opened.state is session.RunState.FINISHED:
+                break
+            opened.advance(opened.clock.max_step_s)
+        assert opened.state is session.RunState.FINISHED
+        assert opened.snapshot().metrics.delivered == 2
+    finally:
+        opened.close()
+
+
+def test_refused_manual_passenger_leaves_the_engine_unchanged() -> None:
+    opened = open_session(RunSource.from_args(None, None, None))
+    try:
+        before = opened.snapshot()
+        result = opened.add_passenger(3, 3)
+        assert not result.ok
+        assert result.message is not None and result.message.lines
+        assert opened.snapshot() == before
+        assert opened.add_passenger(3, 9).value == "M1"
+    finally:
+        opened.close()
+
+
 def test_from_args_keeps_given_paths(tmp_path: Path) -> None:
     config, requests, runtime = tmp_path / "c.json", tmp_path / "r.csv", tmp_path / "rt.json"
     assert RunSource.from_args(config, requests, runtime) == RunSource(config, requests, runtime)

@@ -327,7 +327,7 @@ in US2; until then the smoke test starts the session directly).
 
 **Independent Test**: click floor 3, choose 9 → `M1` appears and is delivered; 3 → 3 is refused with the reason.
 
-- [ ] T019 [US4] (items 8, 9) Add `add_passenger(src, dst)` to `RunSession` (session-api.md table) (FR-020 –
+- [X] T019 [US4] (items 8, 9) Add `add_passenger(src, dst)` to `RunSession` (session-api.md table) (FR-020 –
   FR-022, SC-004).
 
   Tests first, in `tests/gui/test_session.py` (`FakeEngine`) and `tests/gui/test_session_engine.py` (real engine):
