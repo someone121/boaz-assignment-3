@@ -445,7 +445,7 @@ when finished.
 - [X] T030 (items 8, 9) Coverage: run `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
   tests/gui -m "not slow"`; reach ≥ 80% line coverage on `assignment_3.gui` (SC-006), adding tests for any uncovered
   branch with behaviour; record the figure per module in `docs/pr-005-notes.md`.
-- [ ] T031 (items 8, 10, 12) Run [quickstart.md](quickstart.md) §0–§2 in PowerShell and record the results in
+- [X] T031 (items 8, 10, 12) Run [quickstart.md](quickstart.md) §0–§2 in PowerShell and record the results in
   `docs/pr-005-notes.md`; list §3 (the manual demo checklist, SC-005) for the user to walk through, and note its
   outcome once done.
 

@@ -45,6 +45,17 @@ file in `engine/`, `dispatch/`, `model/` or `contracts/`.
   The uncovered lines of `app.py` are mostly `run_window` (the real `mainloop`) and the default
   `messagebox` / `filedialog` wrappers, which the tests replace.
 
+- Quickstart §0–§2 (T031, PowerShell, 2026-12-15):
+  - §0 `import tkinter` check prints `Tk OK`.
+  - §1 whole default suite: 10679 passed, 33 deselected (`slow`); ruff check and format clean;
+    `git diff --exit-code main -- contracts/` gives no output (exit 0).
+  - §2 the window opens and stays up for the demo and for the example building with
+    `example.requests.csv`; `--requests missing.csv` prints `error: File problem` /
+    `No such file or directory (missing.csv)` and exits with status 2. At the start size (960×720)
+    the panel asks for 735 px; the request list shrinks to fit and every control stays visible.
+  - §3 (manual demo checklist, SC-005): **not yet walked through**; it needs a person at the window.
+    Outcome to be recorded here.
+
 ## Follow-ups
 
 - Done in T018: the strict `xfail` on `test_all_planned_modules_exist` was removed when
