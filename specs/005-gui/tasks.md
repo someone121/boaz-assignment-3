@@ -442,7 +442,7 @@ when finished.
 - [X] T029 (items 8, 10, 12) Documentation: a "GUI (feature 005)" section in `README.md` (command, controls, the
   method selector, the `TCL_LIBRARY` note, link to the quickstart), listed in `docs/pr-005-notes.md`; record in the
   notes the Track A → Track B ownership note and every shared-file edit with its commit.
-- [ ] T030 (items 8, 9) Coverage: run `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
+- [X] T030 (items 8, 9) Coverage: run `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
   tests/gui -m "not slow"`; reach ≥ 80% line coverage on `assignment_3.gui` (SC-006), adding tests for any uncovered
   branch with behaviour; record the figure per module in `docs/pr-005-notes.md`.
 - [ ] T031 (items 8, 10, 12) Run [quickstart.md](quickstart.md) §0–§2 in PowerShell and record the results in

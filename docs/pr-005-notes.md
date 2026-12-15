@@ -29,6 +29,22 @@ file in `engine/`, `dispatch/`, `model/` or `contracts/`.
   | example (`contracts/example.config.json` + example requests) | 1.28 ms | 2.40 ms |
   | demo (`config/demo_3cars.config.json`, 4 manual passengers) | 1.23 ms | 0.96 ms |
 
+- Coverage (T030, SC-006, `uv run --no-sync pytest --cov=assignment_3.gui --cov-report=term-missing
+  tests/gui -m "not slow"`, 2026-12-15): **96%** of `assignment_3.gui` (lines and branches; target 80%).
+
+  | Module | Cover | Module | Cover |
+  |---|---|---|---|
+  | `app.py` | 88% | `messages.py` | 100% |
+  | `canvas_view.py` | 98% | `pace.py` | 95% |
+  | `cars.py` | 100% | `panel.py` | 94% |
+  | `cli.py` | 97% | `session.py` | 99% |
+  | `dialogs.py` | 95% | `theme.py` | 100% |
+  | `layout.py` | 100% | `view_model.py` | 99% |
+  | `__main__.py` | 0% (runs only as `python -m`) | `__init__.py` | 100% |
+
+  The uncovered lines of `app.py` are mostly `run_window` (the real `mainloop`) and the default
+  `messagebox` / `filedialog` wrappers, which the tests replace.
+
 ## Follow-ups
 
 - Done in T018: the strict `xfail` on `test_all_planned_modules_exist` was removed when
