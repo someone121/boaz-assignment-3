@@ -6,8 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from invariants import check_run
+from invariants import check_floor_steps, check_run
 
+from assignment_3.engine import Direction, DoorState, ElevatorView, LiveMetrics, Snapshot
 from assignment_3.model import (
     Request,
     RuntimeConfig,
@@ -220,3 +221,46 @@ def test_failed_attempt_left_in_output_is_reported(
     rows = _rows("R1", 1, 2, ("0.00", "4.00", "11.00")) + _rows("R1-2", 1, 2, ("4", "6", "13"))
     problems = _check(tmp_path, config, runtime, [Request("R1", 0.0, 1, 2)], rows, failed)
     assert problems == ["R1: failed attempt still has rows in output.csv"]
+
+
+# --- floor-jump check (T019) ------------------------------------------------------------------
+
+
+class _ScriptedFloors:
+    """Reports the scripted floors of one car, one per ``advance``; finished after the last."""
+
+    def __init__(self, floors: list[int]) -> None:
+        self.floors = floors
+        self.step = 0
+
+    def advance(self, dt_s: float) -> None:
+        self.step += 1
+
+    def snapshot(self) -> Snapshot:
+        floor = self.floors[min(self.step, len(self.floors) - 1)]
+        car = ElevatorView(
+            "E1", float(floor), floor, Direction.NONE, DoorState.CLOSED, (), 0, 0.0, ()
+        )
+        return Snapshot(
+            float(self.step),
+            (car,),
+            (),
+            LiveMetrics(None, None, 0, 0, 0, 0),
+            0,
+            self.step >= len(self.floors) - 1,
+        )
+
+
+def test_floor_steps_of_one_pass() -> None:
+    assert check_floor_steps(_ScriptedFloors([0, 1, 2, 2, 1, 0])) == []
+
+
+def test_a_floor_jump_is_reported() -> None:
+    problems = check_floor_steps(_ScriptedFloors([0, 1, 3, 4]))
+    assert problems == ["E1: floor 1 -> 3 between 1.00 and 2.00"]
+
+
+def test_a_run_that_never_finishes_is_reported() -> None:
+    assert check_floor_steps(_ScriptedFloors([0] * 10), max_steps=3) == [
+        "run not finished after 3 steps"
+    ]

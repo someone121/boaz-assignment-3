@@ -366,7 +366,7 @@ requests, reset and finished-run behaviour.
 **Independent Test**: drive the engine through `EngineApi` only and compare with the headless run of the same inputs
 (quickstart §6).
 
-- [ ] T019 [US4] Implement `SimulationEngine.snapshot()` in `src/assignment_3/engine/engine.py` (FR-022, FR-027;
+- [X] T019 [US4] Implement `SimulationEngine.snapshot()` in `src/assignment_3/engine/engine.py` (FR-022, FR-027;
   research R10, R15).
   - It builds the frozen views of [engine-api.md](contracts/engine-api.md): fractional position, last floor,
     direction, door state, riders in boarding order, persons and load, queue; waiting passengers per floor in call
@@ -384,7 +384,7 @@ requests, reset and finished-run behaviour.
   - live metrics are `None` before any pickup or delivery, and their averages and counts match a hand-worked run;
   - `waiting_at`;
   - `snapshot` works on a failed engine.
-- [ ] T020 [US4] Implement `add_request(src, dst)` in `src/assignment_3/engine/engine.py` (FR-028; clarify Q3, Q4).
+- [X] T020 [US4] Implement `add_request(src, dst)` in `src/assignment_3/engine/engine.py` (FR-028; clarify Q3, Q4).
   - Ids are `M1`, `M2`, …, from `data-model.md Engine run.manual_counter`. The passenger is marked
     `data-model.md PassengerRun.manual`.
   - The request is checked with rule 6 and too-heavy. A refused request raises `RequestRejectedError` with its
@@ -396,7 +396,7 @@ requests, reset and finished-run behaviour.
 
   Tests first, in `tests/engine/test_manual_requests.py`, covering every point above, plus `manual_requests` in the
   summary.
-- [ ] T021 [US4] Implement `reset(config=None)` in `src/assignment_3/engine/engine.py` (FR-029; research R13).
+- [X] T021 [US4] Implement `reset(config=None)` in `src/assignment_3/engine/engine.py` (FR-029; research R13).
   - It validates through `parse_simulation_config(config.to_contract())` and re-checks the file requests against
     the new building.
   - Only then it discards the run state, sets time to 0, restarts `M1`, places the cars at `initial_floor` with
@@ -413,7 +413,7 @@ requests, reset and finished-run behaviour.
   - the counter restarts;
   - a reset after a `DispatcherAnswerError` recovers;
   - the run after a reset equals a fresh run.
-- [ ] T022 [US4] Write the contract tests in `tests/contract/test_engine_api.py`: one test per `EngineApi` operation
+- [X] T022 [US4] Write the contract tests in `tests/contract/test_engine_api.py`: one test per `EngineApi` operation
   and per documented error, run against `SimulationEngine` (SC-007).
   - `isinstance(engine, EngineApi)`.
   - The contract's fake-engine sketch passes as `EngineApi`.

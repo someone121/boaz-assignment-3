@@ -16,11 +16,18 @@ from assignment_3.dispatch import Dispatcher, create_dispatcher
 from assignment_3.engine.api import (
     Direction,
     DispatcherAnswerError,
+    ElevatorView,
     EngineFailedError,
+    FloorWaiting,
+    LiveMetrics,
     MetricsSummary,
     OutputFiles,
     RequestFileError,
+    RequestRejectedError,
+    RiderView,
     RowProblem,
+    Snapshot,
+    WaitingView,
 )
 from assignment_3.engine.car import Car, CarState
 from assignment_3.engine.metrics import Journey, build_summary
@@ -137,10 +144,14 @@ class SimulationEngine:
         self._dispatcher = dispatcher
         self._rng = rng
         self._requests = requests
+        dispatcher.configure(config)
         self._start_run()
 
     def _start_run(self) -> None:
-        """Put the run at time 0: cars at their initial floors, nobody in it, dispatcher set."""
+        """Put the run at time 0: cars at their initial floors, nobody in it.
+
+        The dispatcher must already be configured for ``self._config``.
+        """
         self._time_s = 0.0
         self._next_request = 0
         self._cars = tuple(
@@ -153,7 +164,7 @@ class SimulationEngine:
         self._events = EventLog()
         self._failed: DispatcherAnswerError | None = None
         self._end_time_s: float | None = None
-        self._dispatcher.configure(self._config)
+        self._snapshot: Snapshot | None = None  # cached until the next event or time change
         self._update_finished(0.0)
 
     @property
@@ -189,6 +200,7 @@ class SimulationEngine:
 
     def _advance_to(self, target: float) -> None:
         """Process every event up to and including ``target``, then set the time to it."""
+        self._snapshot = None
         while (event_time := self._next_event_time()) is not None and event_time <= target:
             self._time_s = event_time
             self._process_instant(event_time)
@@ -361,6 +373,7 @@ class SimulationEngine:
             DispatcherAnswerError: If the answer is invalid; the passenger is not added and the
                 engine is failed.
         """
+        self._snapshot = None
         request = run.to_request()
         states = tuple(car.to_state(t) for car in self._cars)
         response = self._dispatcher.assign(request, states)
@@ -384,6 +397,190 @@ class SimulationEngine:
             dwell = self._board(car, run, t)
             car.fix_departure_direction()
             car.extend_dwell(dwell)
+
+    def add_request(self, src: int, dst: int) -> str:
+        """Add a passenger at the current time and assign them at once (FR-028, R2.1).
+
+        The request is checked with rule 6 and too-heavy first; a refused one changes nothing
+        and uses no id. An accepted one gets the next id ``M1``, ``M2``, ... and is assigned
+        after every event of the current instant (R2.1): those are handled first, which matters
+        at time 0 before the first ``advance`` and right after a reset. It is allowed on a
+        finished run, which is then unfinished until the passenger is delivered.
+
+        If the dispatcher answers the manual request itself invalidly, the id is not used. If a
+        later event of the same instant fails (for example the re-request of a joiner who does
+        not fit), the id is used: the passenger is part of the run and of its output files.
+
+        Args:
+            src: The floor the passenger calls from.
+            dst: The destination floor.
+
+        Returns:
+            The new request id.
+
+        Raises:
+            EngineFailedError: If an earlier dispatcher answer was invalid.
+            RequestRejectedError: If ``src == dst``, no elevator stops at both floors, or the
+                passenger is heavier than every elevator that does.
+            DispatcherAnswerError: If the dispatcher answers invalidly now; the engine is then
+                failed.
+            RuntimeError: If events at this instant never run out (a bug, as in ``advance``).
+        """
+        self._check_not_failed()
+        t = self._time_s
+        request = Request(f"M{self._manual_counter}", t, src, dst)
+        problems = _building_problems(
+            ((0, request),), self._config.building, self._rng, self._runtime.passenger_weight_kg
+        )
+        if problems:
+            raise RequestRejectedError(src, dst, (problem.message for problem in problems))
+        self._snapshot = None
+        self._process_instant(t)  # events due now come first (time 0, or just after a reset)
+        self._call(self._new_passenger(request, manual=True), t)
+        self._manual_counter += 1
+        self._process_instant(t)  # a joiner's re-request, or a door phase of zero length
+        return request.request_id
+
+    def reset(self, config: SimulationConfig | None = None) -> None:
+        """Restart the run from time 0, with ``config`` or the current configuration (FR-029, R13).
+
+        ``config`` is validated first (schema and rules, as for a file), then every file request
+        is checked against its building (rule 6, too-heavy). Then ``dispatcher.configure(config)``
+        is called, and only then the run state is thrown away: time 0, cars at their initial
+        floors with doors closed, manual ids from ``M1``. The same requests and runtime are used.
+        A failed engine is usable again afterwards.
+
+        Args:
+            config: The new configuration, possibly with other elevators; ``None`` keeps the
+                current one.
+
+        Raises:
+            ContractValidationError: If the configuration is invalid; nothing changes.
+            RequestFileError: If a file request cannot be served by the new building; nothing
+                changes.
+            Exception: Whatever ``dispatcher.configure`` raises. The run is kept as it was,
+                but the dispatcher may now be set up for ``config``: reset again before going
+                on.
+        """
+        new = self._config if config is None else config
+        parse_simulation_config(new.to_contract())
+        rng = SimulationRandom(new.seed)
+        rows = tuple(enumerate(self._requests, start=2))
+        problems = _building_problems(rows, new.building, rng, self._runtime.passenger_weight_kg)
+        if problems:
+            raise RequestFileError(_by_line(problems))
+        self._dispatcher.configure(new)
+        self._config = new
+        self._rng = rng
+        self._start_run()
+
+    # --- snapshots ----------------------------------------------------------------------------
+
+    def snapshot(self) -> Snapshot:
+        """Return the run at the current time (FR-027, R15).
+
+        The snapshot is built once and reused until the next event or time change, so taking
+        it changes nothing and costs almost nothing when repeated. It also works on a failed
+        engine.
+
+        Returns:
+            The frozen picture of the run now.
+        """
+        if self._snapshot is None:
+            self._snapshot = self._build_snapshot()
+        return self._snapshot
+
+    def _build_snapshot(self) -> Snapshot:
+        """Build the frozen views of the cars, the waiting passengers and the metrics."""
+        t = self._time_s
+        return Snapshot(
+            time_s=t,
+            elevators=tuple(self._car_view(car, t) for car in self._cars),
+            floors=self._floor_views(),
+            metrics=self._live_metrics(),
+            pending_requests=len(self._requests) - self._next_request,
+            finished=self._is_finished(),
+        )
+
+    def _car_view(self, car: Car, t: float) -> ElevatorView:
+        """One car at ``t``: position, last floor, direction, doors, riders and queue."""
+        riders = tuple(
+            RiderView(
+                request_id=run.request_id,
+                original_request_id=run.original_request_id,
+                src=run.src,
+                dst=run.dst,
+                weight_kg=run.weight_kg,
+            )
+            for run in map(self._run_of, car.riders)
+        )
+        return ElevatorView(
+            elevator_id=car.elevator_id,
+            position=car.position(t),
+            floor=car.last_floor(t),
+            direction=car.direction,
+            door=car.door_state,
+            riders=riders,
+            persons=car.persons,
+            load_kg=car.load_kg,
+            queue=car.route(t),
+        )
+
+    def _floor_views(self) -> tuple[FloorWaiting, ...]:
+        """Passengers assigned and waiting, per floor ascending, each floor in call order."""
+        by_floor: dict[int, list[PassengerRun]] = {}
+        for car in self._cars:
+            for run in map(self._run_of, car.assigned_waiting):
+                by_floor.setdefault(run.src, []).append(run)
+        return tuple(
+            FloorWaiting(
+                floor=floor,
+                waiting=tuple(
+                    self._waiting_view(run)
+                    for run in sorted(by_floor[floor], key=lambda run: run.call_order)
+                ),
+            )
+            for floor in sorted(by_floor)
+        )
+
+    @staticmethod
+    def _waiting_view(run: PassengerRun) -> WaitingView:
+        """The view of one assigned, waiting passenger."""
+        if run.elevator_id is None:  # only assigned passengers are in a car's waiting list
+            raise RuntimeError(f"{run.request_id} waits without an assigned elevator")
+        return WaitingView(
+            request_id=run.request_id,
+            original_request_id=run.original_request_id,
+            src=run.src,
+            dst=run.dst,
+            elevator_id=run.elevator_id,
+            call_time_s=run.call_time_s,
+            original_time_s=run.original_time_s,
+        )
+
+    def _live_metrics(self) -> LiveMetrics:
+        """Figures so far, in one pass over the passengers (FR-022, R10).
+
+        ``waiting`` counts every passenger not yet picked up. On a failed engine this includes a
+        re-request whose call was refused, which no floor shows (it has no assigned elevator).
+        """
+        waits: list[float] = []
+        totals: list[float] = []
+        counts = dict.fromkeys(PassengerStatus, 0)
+        for run in self._passengers.values():
+            counts[run.status] += 1
+            if run.pickup_s is not None:
+                waits.append(run.pickup_s - run.original_time_s)
+            if run.dropoff_s is not None:
+                totals.append(run.dropoff_s - run.original_time_s)
+        return LiveMetrics(
+            avg_wait_s=math.fsum(waits) / len(waits) if waits else None,
+            avg_total_s=math.fsum(totals) / len(totals) if totals else None,
+            waiting=counts[PassengerStatus.WAITING],
+            riding=counts[PassengerStatus.RIDING],
+            delivered=counts[PassengerStatus.DELIVERED],
+            failed_attempts=len(self._events.failed),
+        )
 
     # --- end of the run -----------------------------------------------------------------------
 

@@ -9,7 +9,8 @@ Works only from the written files and the run's inputs, so it checks any run the
   weights from ``passenger_weight`` keyed on the original id (at one time, DROPOFFs come first);
 - every DROPOFF is later than the passenger's original call.
 
-The floor-jump check needs positions over time and is added from snapshots in T019.
+``check_floor_steps`` (T019) adds the floor-jump check: it drives an engine in small steps and
+checks from its snapshots that each car's floor changes by at most 1 between two of them.
 """
 
 from __future__ import annotations
@@ -18,7 +19,9 @@ import csv
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Protocol
 
+from assignment_3.engine import Snapshot
 from assignment_3.model import (
     Request,
     RuntimeConfig,
@@ -26,6 +29,19 @@ from assignment_3.model import (
     SimulationRandom,
     passenger_weight,
 )
+
+
+class _SteppedEngine(Protocol):
+    """What ``check_floor_steps`` needs: ``EngineApi``'s ``advance`` and ``snapshot``."""
+
+    def advance(self, dt_s: float) -> None:
+        """Move time forward."""
+        ...
+
+    def snapshot(self) -> Snapshot:
+        """The run now."""
+        ...
+
 
 _EXPECTED = ("ASSIGN", "PICKUP", "DROPOFF")
 _WEIGHT_TOLERANCE_KG = 1e-9
@@ -171,4 +187,39 @@ def check_run(
     problems += _check_delivery(requests, by_id, final)
     kept = [row for row in rows if row["request_id"] in by_id]
     problems += _check_capacity(config, runtime, kept, original)
+    return problems
+
+
+def check_floor_steps(
+    engine: _SteppedEngine, *, step_s: float = 0.05, max_steps: int = 1_000_000
+) -> list[str]:
+    """Advance ``engine`` in ``step_s`` steps until finished; report every floor jump.
+
+    The step must be short enough that no car covers a whole floor in one step (with top speeds
+    of a few floors per second, 0.05 s is plenty). Each car's ``floor`` may change by at most 1
+    between two consecutive snapshots (FR-005, constitution V).
+
+    Args:
+        engine: The engine to drive; left finished (or at ``max_steps``).
+        step_s: The step in seconds.
+        max_steps: Stops a run that never finishes.
+
+    Returns:
+        One message per jump, plus one if the run did not finish; empty if none.
+    """
+    problems: list[str] = []
+    previous = engine.snapshot()
+    for _ in range(max_steps):
+        if previous.finished:
+            return problems
+        engine.advance(step_s)
+        current = engine.snapshot()
+        for before, after in zip(previous.elevators, current.elevators, strict=True):
+            if abs(after.floor - before.floor) > 1:
+                problems.append(
+                    f"{after.elevator_id}: floor {before.floor} -> {after.floor} between "
+                    f"{previous.time_s:.2f} and {current.time_s:.2f}"
+                )
+        previous = current
+    problems.append(f"run not finished after {max_steps} steps")
     return problems
