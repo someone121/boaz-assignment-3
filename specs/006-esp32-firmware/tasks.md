@@ -100,7 +100,7 @@ Push the branch at the end of every phase.
   - `true`, `false` and `null` are untouched;
   - grammar failures make the line "bad number": `01`, `1.`, `.5`, `+1`, `1e`, `-`, `NaN`, `Infinity`;
   - the worst case, a maximum line of one-digit queue entries, fits the 3 × `MAX_LINE_BYTES` buffer, and a line whose quoted copy does not fit is "line too long".
-- [ ] T005 [P] Line framer in `firmware/esp32/lib/wire/framer.{h,cpp}` (item 11; data-model.md LineFramer). Tests in `test/test_framer/`:
+- [x] T005 [P] Line framer in `firmware/esp32/lib/wire/framer.{h,cpp}` (item 11; data-model.md LineFramer). Tests in `test/test_framer/`:
   - a line split over several `feed` calls;
   - several lines in one call;
   - a `\r\n` ending;
