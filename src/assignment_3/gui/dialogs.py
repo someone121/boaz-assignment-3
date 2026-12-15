@@ -10,12 +10,13 @@ import tkinter
 from collections.abc import Callable, Sequence
 from tkinter import ttk
 
+from .cars import CarDraft
 from .panel import result_lines
 from .session import CommandResult
 from .theme import Theme
 from .view_model import InspectorView
 
-__all__ = ["InspectorPanel", "PassengerDialog", "inspector_text"]
+__all__ = ["CarDialog", "InspectorPanel", "PassengerDialog", "inspector_text"]
 
 
 def inspector_text(view: InspectorView) -> str:
@@ -102,6 +103,95 @@ class PassengerDialog:
             self.cancel()
             return
         self._error.configure(text=result_lines(result))
+
+    def error_text(self) -> str:
+        """Return the refusal shown, or an empty string."""
+        return str(self._error.cget("text"))
+
+    def cancel(self) -> None:
+        """Close the dialog."""
+        self.destroy()
+        self._on_done()
+
+    def destroy(self) -> None:
+        """Close the window without calling ``on_done`` (the app closes)."""
+        if self.window.winfo_exists():
+            self.window.destroy()
+
+
+class CarDialog:
+    """Choose the floors a car serves: one checkbox per building floor (FR-026, FR-029).
+
+    A refusal (a broken contract rule or an unserved request) is shown in the dialog,
+    which stays open.
+
+    Attributes:
+        window: The top-level window.
+        draft: The values the dialog opened with.
+        floor_vars: One ``BooleanVar`` per building floor, ticked when served.
+    """
+
+    def __init__(
+        self,
+        parent: tkinter.Misc,
+        title: str,
+        draft: CarDraft,
+        floors: Sequence[int],
+        theme: Theme,
+        on_confirm: Callable[[CarDraft], CommandResult],
+        on_done: Callable[[], object],
+    ) -> None:
+        """Open the dialog.
+
+        Args:
+            parent: The main window.
+            title: The window title, for example ``Add car E4``.
+            draft: The car's id and the floors to tick.
+            floors: The building floors, lowest first.
+            theme: The colours.
+            on_confirm: Applies the chosen draft (asks before a restart when needed).
+            on_done: Called once when the window closes.
+        """
+        self.draft = draft
+        self._on_confirm = on_confirm
+        self._on_done = on_done
+        self.window = tkinter.Toplevel(parent)
+        self.window.title(title)
+        self.window.configure(background=theme.panel)
+        self.window.protocol("WM_DELETE_WINDOW", self.cancel)
+        frame = ttk.Frame(self.window, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="Floors this car stops at").pack(side="top", anchor="w")
+        grid = ttk.Frame(frame)
+        grid.pack(side="top", fill="x", pady=(4, 0))
+        served = set(draft.served_floors)
+        self.floor_vars: dict[int, tkinter.BooleanVar] = {}
+        for index, floor in enumerate(sorted(floors, reverse=True)):
+            var = tkinter.BooleanVar(self.window, value=floor in served)
+            ttk.Checkbutton(grid, text=str(floor), variable=var).grid(
+                row=index % 12, column=index // 12, sticky="w", padx=(0, 8)
+            )
+            self.floor_vars[floor] = var
+        self._error = ttk.Label(frame, text="", style="Warning.TLabel", wraplength=300)
+        self._error.pack(side="top", fill="x", pady=(6, 0))
+        buttons = ttk.Frame(frame)
+        buttons.pack(side="top", fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="OK", command=self.confirm).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=self.cancel).pack(side="right")
+
+    def chosen(self) -> CarDraft:
+        """Return the draft with the ticked floors, ascending."""
+        floors = tuple(sorted(f for f, var in self.floor_vars.items() if var.get()))
+        return CarDraft(self.draft.elevator_id, floors, self.draft.template_id)
+
+    def confirm(self) -> None:
+        """Apply the ticked floors; close on success, otherwise show why and stay open."""
+        result = self._on_confirm(self.chosen())
+        if result.ok:
+            self.cancel()
+            return
+        if result.message is not None:
+            self._error.configure(text="\n".join((result.message.title, *result.message.lines)))
 
     def error_text(self) -> str:
         """Return the refusal shown, or an empty string."""

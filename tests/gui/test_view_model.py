@@ -225,6 +225,12 @@ def test_car_buttons_respect_one_to_eight_cars(config: SimulationConfig) -> None
     assert (eight.add_car, eight.remove_car) == (False, True)
 
 
+def test_edit_needs_an_inspected_car(config: SimulationConfig) -> None:
+    none = control_states(_state(config), car_count=2, time_s=0.0)
+    some = control_states(_state(config, inspected="E1"), car_count=2, time_s=0.0)
+    assert (none.edit_car, some.edit_car) == (False, True)
+
+
 def test_frame_carries_the_controls(config: SimulationConfig, layout: Layout) -> None:
     snap = snapshot(time_s=4.0, elevators=[car_view("E1"), car_view("E2")])
     state = _state(config, state="RUNNING")

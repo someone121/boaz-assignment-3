@@ -314,7 +314,7 @@ def control_states(view_state: ViewState, car_count: int, time_s: float) -> Cont
         reset=True,
         add_car=car_count < MAX_CARS,
         remove_car=car_count > MIN_CARS,
-        edit_car=True,
+        edit_car=view_state.inspected is not None,
         choose_method=True,
         load_requests=True,
         save_results=True,

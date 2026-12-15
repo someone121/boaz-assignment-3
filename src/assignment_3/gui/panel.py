@@ -19,6 +19,7 @@ __all__ = [
     "RESTART_TEXT",
     "RESTART_TITLE",
     "Ask",
+    "CarButtons",
     "FiguresPanel",
     "MethodSelector",
     "PaceControls",
@@ -269,6 +270,81 @@ class MethodSelector:
         if not result.ok and result.message is not None:
             session.message = result.message
         self.picker.set(str(session.method))
+        self._on_change()
+
+
+class CarButtons:
+    """Add, Edit, Remove and Reset (FR-026 - FR-031).
+
+    Add and Edit open the car dialog through the callbacks; Remove and Reset command the
+    session directly, asking before a restart.
+
+    Attributes:
+        frame: The frame holding the buttons.
+        add_button: Opens the dialog for a new car.
+        edit_button: Opens the dialog for the inspected car.
+        remove_button: Removes the last car.
+        reset_button: Restarts the run at 0.
+    """
+
+    def __init__(
+        self,
+        parent: ttk.Frame,
+        session: RunSession,
+        ask: Ask,
+        on_add: Callable[[], object],
+        on_edit: Callable[[], object],
+        on_change: Callable[[], object],
+    ) -> None:
+        """Build the buttons inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+            session: The run whose cars change.
+            ask: Asks before restarting a started run.
+            on_add: Opens the add dialog.
+            on_edit: Opens the edit dialog for the inspected car.
+            on_change: Called after every command, to repaint the window.
+        """
+        self._session = session
+        self._ask = ask
+        self._on_change = on_change
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        for column in range(2):
+            self.frame.columnconfigure(column, weight=1)
+        self.add_button = ttk.Button(self.frame, text="Add car", command=on_add)
+        self.edit_button = ttk.Button(self.frame, text="Edit car", command=on_edit)
+        self.remove_button = ttk.Button(self.frame, text="Remove car", command=self._on_remove)
+        self.reset_button = ttk.Button(self.frame, text="Reset", command=self._on_reset)
+        buttons = (self.add_button, self.edit_button, self.remove_button, self.reset_button)
+        for index, button in enumerate(buttons):
+            button.grid(row=index // 2, column=index % 2, sticky="ew", padx=1, pady=1)
+
+    def update(self, controls: ControlStates) -> None:
+        """Enable the buttons per the state.
+
+        Args:
+            controls: Which controls are enabled.
+        """
+        _set_enabled(self.add_button, controls.add_car)
+        _set_enabled(self.edit_button, controls.edit_car)
+        _set_enabled(self.remove_button, controls.remove_car)
+        _set_enabled(self.reset_button, controls.reset)
+
+    def _on_remove(self) -> None:
+        """Remove the last car, asking first on a started run."""
+        session = self._session
+        result, _ = confirmed_command(
+            lambda confirmed: session.remove_car(confirmed=confirmed), self._ask
+        )
+        if not result.ok and result.message is not None:
+            session.message = result.message
+        self._on_change()
+
+    def _on_reset(self) -> None:
+        """Restart the run at 0."""
+        self._session.reset()
         self._on_change()
 
 

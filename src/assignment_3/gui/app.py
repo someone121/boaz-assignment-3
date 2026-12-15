@@ -10,20 +10,24 @@ from __future__ import annotations
 import logging
 import math
 import tkinter
+from collections.abc import Callable
 from tkinter import messagebox, ttk
 
 from .canvas_view import CanvasView
-from .dialogs import InspectorPanel, PassengerDialog
+from .cars import CarDraft, CarEditRefused
+from .dialogs import CarDialog, InspectorPanel, PassengerDialog
 from .layout import Layout
 from .messages import message_for
 from .pace import FrameClock
 from .panel import (
     Ask,
+    CarButtons,
     FiguresPanel,
     MethodSelector,
     PaceControls,
     PassengerControls,
     RequestList,
+    confirmed_command,
 )
 from .session import CommandResult, RunSession, RunState
 from .theme import DARK, Theme
@@ -124,7 +128,16 @@ class App:
         self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
         self._message.pack(side="bottom", fill="x")
         self.controls = PaceControls(self.panel, session, self._paint)
-        self.method = MethodSelector(self.panel, session, self.ask, self._paint)
+        self.method = MethodSelector(self.panel, session, self.ask, self.refresh)
+        self.cars = CarButtons(
+            self.panel,
+            session,
+            self.ask,
+            self._open_add_dialog,
+            self._open_edit_dialog,
+            self.refresh,
+        )
+        self.car_dialog: CarDialog | None = None
         self.passengers = PassengerControls(
             self.panel, session, tuple(session.cars.config.building.floors), self._paint
         )
@@ -203,6 +216,80 @@ class App:
             return
         self._open_passenger_dialog(floor)
 
+    def refresh(self) -> FrameView:
+        """Repaint after a command; redraw the static layer first if the building changed.
+
+        Returns:
+            The frame painted.
+        """
+        if self.session.cars.config is not self._shown_config:
+            self.redraw()
+            if self.last_frame is not None:
+                return self.last_frame
+        return self._paint()
+
+    def _open_add_dialog(self) -> None:
+        """Open the car dialog for a new car (a copy of the first car)."""
+        draft = self.session.cars.draft_for_add()
+        session = self.session
+        self._open_car_dialog(
+            f"Add car {draft.elevator_id}",
+            draft,
+            lambda chosen: self._apply_car_change(
+                lambda confirmed: session.add_car(chosen, confirmed=confirmed)
+            ),
+        )
+
+    def _open_edit_dialog(self) -> None:
+        """Open the car dialog for the inspected car (Edit is disabled without one)."""
+        elevator_id = self.session.inspected
+        if elevator_id is None:
+            return
+        try:
+            draft = self.session.cars.draft_for_edit(elevator_id)
+        except CarEditRefused:
+            return
+        session = self.session
+        self._open_car_dialog(
+            f"Edit car {elevator_id}",
+            draft,
+            lambda chosen: self._apply_car_change(
+                lambda confirmed: session.edit_car(chosen, confirmed=confirmed)
+            ),
+        )
+
+    def _open_car_dialog(
+        self, title: str, draft: CarDraft, on_confirm: Callable[[CarDraft], CommandResult]
+    ) -> None:
+        """Open (or reopen) the car dialog."""
+        self._close_car_dialog()
+        self.car_dialog = CarDialog(
+            self.root,
+            title,
+            draft,
+            tuple(self.session.cars.config.building.floors),
+            self.theme,
+            on_confirm,
+            self._on_car_dialog_done,
+        )
+
+    def _apply_car_change(self, command: Callable[[bool], CommandResult]) -> CommandResult:
+        """Run a car command, asking before a restart, and repaint on success."""
+        result, _ = confirmed_command(command, self.ask)
+        if result.ok:
+            self.refresh()
+        return result
+
+    def _on_car_dialog_done(self) -> None:
+        """The car dialog closed."""
+        self.car_dialog = None
+
+    def _close_car_dialog(self) -> None:
+        """Close the car dialog, if one is open."""
+        if self.car_dialog is not None:
+            dialog, self.car_dialog = self.car_dialog, None
+            dialog.destroy()
+
     def _open_passenger_dialog(self, floor: int) -> None:
         """Open (or reopen) the passenger dialog with ``floor`` as the source."""
         self._close_passenger_dialog()
@@ -247,6 +334,7 @@ class App:
         try:
             self._close_inspector()
             self._close_passenger_dialog()
+            self._close_car_dialog()
             if self.pending is not None:
                 self.root.after_cancel(self.pending)
                 self.pending = None
@@ -271,6 +359,7 @@ class App:
         self.controls.update(frame.controls, view_state.speed_text)
         self.passengers.update(frame.controls)
         self.method.update(frame.controls)
+        self.cars.update(frame.controls)
         self.figures.update(frame.panel)
         self.requests.update(frame.requests)
         self._sync_inspector(frame.inspector)

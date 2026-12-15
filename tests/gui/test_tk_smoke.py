@@ -689,6 +689,120 @@ def test_choosing_after_start_and_yes_restarts(tk_root: tkinter.Toplevel) -> Non
         app.close()
 
 
+# --- T024: car dialog and car buttons ---------------------------------------------------------
+
+
+def _demo_app_asking(tk_root: tkinter.Toplevel, answer: bool) -> tuple[App, RunSession, _Asker]:
+    from assignment_3.gui.session import open_session
+
+    session = open_session(RunSource.from_args(None, None, None))
+    asker = _Asker(answer)
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK, ask=asker)
+    return app, session, asker
+
+
+def test_add_opens_the_dialog_with_the_first_cars_floors(tk_root: tkinter.Toplevel) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        app.cars.add_button.invoke()
+        dialog = app.car_dialog
+        assert dialog is not None
+        assert "E4" in dialog.window.title()
+        first = session.cars.config.building.elevators[0]
+        ticked = {floor for floor, var in dialog.floor_vars.items() if var.get()}
+        assert ticked == set(first.floors)
+        assert set(dialog.floor_vars) == set(session.cars.config.building.floors)
+    finally:
+        app.close()
+
+
+def test_confirming_the_add_dialog_adds_a_shaft(tk_root: tkinter.Toplevel) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        app.cars.add_button.invoke()
+        dialog = app.car_dialog
+        assert dialog is not None
+        dialog.confirm()
+        assert not dialog.window.winfo_exists()
+        assert session.cars.count == 4
+        assert app.layout.cars == 4
+    finally:
+        app.close()
+
+
+def test_unticking_the_starting_floor_shows_rule_3_and_keeps_the_dialog(
+    tk_root: tkinter.Toplevel,
+) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        app.cars.add_button.invoke()
+        dialog = app.car_dialog
+        assert dialog is not None
+        dialog.floor_vars[0].set(False)
+        dialog.confirm()
+        assert dialog.window.winfo_exists()
+        assert "rule 3" in dialog.error_text()
+        assert session.cars.count == 3
+    finally:
+        app.close()
+
+
+def test_edit_needs_an_inspected_car_and_edits_it(tk_root: tkinter.Toplevel) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        app.step()
+        assert app.cars.edit_button.instate(["disabled"])
+        session.inspect("E2")
+        app.step()
+        assert not app.cars.edit_button.instate(["disabled"])
+        app.cars.edit_button.invoke()
+        dialog = app.car_dialog
+        assert dialog is not None and "E2" in dialog.window.title()
+        dialog.floor_vars[15].set(False)
+        dialog.confirm()
+        served = {e.id: e.floors for e in session.cars.config.building.elevators}
+        assert 15 not in served["E2"]
+        assert session.cars.edited
+    finally:
+        app.close()
+
+
+def test_remove_is_disabled_with_one_car(tk_root: tkinter.Toplevel) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        app.cars.remove_button.invoke()
+        app.cars.remove_button.invoke()
+        assert session.cars.count == 1
+        assert app.cars.remove_button.instate(["disabled"])
+    finally:
+        app.close()
+
+
+def test_remove_on_a_started_run_asks_and_no_keeps_the_cars(tk_root: tkinter.Toplevel) -> None:
+    app, session, asker = _demo_app_asking(tk_root, False)
+    try:
+        session.add_passenger(3, 9)
+        session.start()
+        session.advance(0.2)
+        app.cars.remove_button.invoke()
+        assert len(asker.asked) == 1
+        assert session.cars.count == 3
+    finally:
+        app.close()
+
+
+def test_reset_button_restarts_at_zero(tk_root: tkinter.Toplevel) -> None:
+    app, session, _ = _demo_app_asking(tk_root, True)
+    try:
+        session.start()
+        session.advance(0.2)
+        app.cars.reset_button.invoke()
+        assert session.state is RunState.PAUSED
+        assert app.figures.text("time") == "00:00"
+    finally:
+        app.close()
+
+
 def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None:
     session, _ = _scripted_session(_busy_snapshot())
     app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)

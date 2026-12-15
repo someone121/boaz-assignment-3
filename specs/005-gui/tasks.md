@@ -393,7 +393,7 @@ invalid floor edit is refused with the rule.
   - success → `engine.reset(new config)` called, `PAUSED` at 0, manual ids restart at `M1`;
   - `ControlStates`: Add disabled at 8 cars, Remove at 1; in `FAILED` only Reset enabled;
   - `reset()` works in `FAILED` and returns to `PAUSED`; the inspector is cleared when its car is removed.
-- [ ] T024 [US6] (item 8) Add `CarDialog` **[Tk]** to `dialogs.py` (one checkbox per building floor, prefilled from
+- [X] T024 [US6] (item 8) Add `CarDialog` **[Tk]** to `dialogs.py` (one checkbox per building floor, prefilled from
   `CarDraft.served_floors`; shows `CarEditRefused` lines without closing) and the Add / Edit / Remove / Reset
   buttons to `panel.py`, enabled per `ControlStates` (Edit edits the inspected car and is disabled while no car is
   inspected, spec US6 scenario 2), with the restart confirmation (FR-026 – FR-031).
