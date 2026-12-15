@@ -16,11 +16,17 @@ from assignment_3.dispatch import Dispatcher, create_dispatcher
 from assignment_3.engine.api import (
     Direction,
     DispatcherAnswerError,
+    ElevatorView,
     EngineFailedError,
+    FloorWaiting,
+    LiveMetrics,
     MetricsSummary,
     OutputFiles,
     RequestFileError,
+    RiderView,
     RowProblem,
+    Snapshot,
+    WaitingView,
 )
 from assignment_3.engine.car import Car, CarState
 from assignment_3.engine.metrics import Journey, build_summary
@@ -153,6 +159,7 @@ class SimulationEngine:
         self._events = EventLog()
         self._failed: DispatcherAnswerError | None = None
         self._end_time_s: float | None = None
+        self._snapshot: Snapshot | None = None  # cached until the next event or time change
         self._dispatcher.configure(self._config)
         self._update_finished(0.0)
 
@@ -189,6 +196,7 @@ class SimulationEngine:
 
     def _advance_to(self, target: float) -> None:
         """Process every event up to and including ``target``, then set the time to it."""
+        self._snapshot = None
         while (event_time := self._next_event_time()) is not None and event_time <= target:
             self._time_s = event_time
             self._process_instant(event_time)
@@ -361,6 +369,7 @@ class SimulationEngine:
             DispatcherAnswerError: If the answer is invalid; the passenger is not added and the
                 engine is failed.
         """
+        self._snapshot = None
         request = run.to_request()
         states = tuple(car.to_state(t) for car in self._cars)
         response = self._dispatcher.assign(request, states)
@@ -384,6 +393,114 @@ class SimulationEngine:
             dwell = self._board(car, run, t)
             car.fix_departure_direction()
             car.extend_dwell(dwell)
+
+    # --- snapshots ----------------------------------------------------------------------------
+
+    def snapshot(self) -> Snapshot:
+        """Return the run at the current time (FR-027, R15).
+
+        The snapshot is built once and reused until the next event or time change, so taking
+        it changes nothing and costs almost nothing when repeated. It also works on a failed
+        engine.
+
+        Returns:
+            The frozen picture of the run now.
+        """
+        if self._snapshot is None:
+            self._snapshot = self._build_snapshot()
+        return self._snapshot
+
+    def _build_snapshot(self) -> Snapshot:
+        """Build the frozen views of the cars, the waiting passengers and the metrics."""
+        t = self._time_s
+        return Snapshot(
+            time_s=t,
+            elevators=tuple(self._car_view(car, t) for car in self._cars),
+            floors=self._floor_views(),
+            metrics=self._live_metrics(),
+            pending_requests=len(self._requests) - self._next_request,
+            finished=self._is_finished(),
+        )
+
+    def _car_view(self, car: Car, t: float) -> ElevatorView:
+        """One car at ``t``: position, last floor, direction, doors, riders and queue."""
+        riders = tuple(
+            RiderView(
+                request_id=run.request_id,
+                original_request_id=run.original_request_id,
+                src=run.src,
+                dst=run.dst,
+                weight_kg=run.weight_kg,
+            )
+            for run in map(self._run_of, car.riders)
+        )
+        return ElevatorView(
+            elevator_id=car.elevator_id,
+            position=car.position(t),
+            floor=car.last_floor(t),
+            direction=car.direction,
+            door=car.door_state,
+            riders=riders,
+            persons=car.persons,
+            load_kg=car.load_kg,
+            queue=car.route(t),
+        )
+
+    def _floor_views(self) -> tuple[FloorWaiting, ...]:
+        """Passengers assigned and waiting, per floor ascending, each floor in call order."""
+        by_floor: dict[int, list[PassengerRun]] = {}
+        for car in self._cars:
+            for run in map(self._run_of, car.assigned_waiting):
+                by_floor.setdefault(run.src, []).append(run)
+        return tuple(
+            FloorWaiting(
+                floor=floor,
+                waiting=tuple(
+                    self._waiting_view(run)
+                    for run in sorted(by_floor[floor], key=lambda run: run.call_order)
+                ),
+            )
+            for floor in sorted(by_floor)
+        )
+
+    @staticmethod
+    def _waiting_view(run: PassengerRun) -> WaitingView:
+        """The view of one assigned, waiting passenger."""
+        if run.elevator_id is None:  # only assigned passengers are in a car's waiting list
+            raise RuntimeError(f"{run.request_id} waits without an assigned elevator")
+        return WaitingView(
+            request_id=run.request_id,
+            original_request_id=run.original_request_id,
+            src=run.src,
+            dst=run.dst,
+            elevator_id=run.elevator_id,
+            call_time_s=run.call_time_s,
+            original_time_s=run.original_time_s,
+        )
+
+    def _live_metrics(self) -> LiveMetrics:
+        """Figures so far, in one pass over the passengers (FR-022, R10).
+
+        ``waiting`` counts every passenger not yet picked up. On a failed engine this includes a
+        re-request whose call was refused, which no floor shows (it has no assigned elevator).
+        """
+        waits: list[float] = []
+        totals: list[float] = []
+        counts = dict.fromkeys(PassengerStatus, 0)
+        for run in self._passengers.values():
+            counts[run.status] += 1
+            if run.pickup_s is not None:
+                waits.append(run.pickup_s - run.original_time_s)
+            if run.dropoff_s is not None:
+                totals.append(run.dropoff_s - run.original_time_s)
+        return LiveMetrics(
+            avg_wait_s=math.fsum(waits) / len(waits) if waits else None,
+            avg_total_s=math.fsum(totals) / len(totals) if totals else None,
+            waiting=counts[PassengerStatus.WAITING],
+            riding=counts[PassengerStatus.RIDING],
+            delivered=counts[PassengerStatus.DELIVERED],
+            failed_attempts=len(self._events.failed),
+        )
 
     # --- end of the run -----------------------------------------------------------------------
 

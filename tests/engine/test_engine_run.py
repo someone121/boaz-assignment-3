@@ -10,7 +10,7 @@ import csv
 from pathlib import Path
 
 import pytest
-from invariants import check_run
+from invariants import check_floor_steps, check_run
 
 from assignment_3.engine import SimulationEngine, load_engine
 from assignment_3.engine.car import CarState
@@ -70,6 +70,10 @@ def test_golden_outputs_match(config: str, requests: str, tmp_path: Path) -> Non
     engine = load_engine(
         FIXTURES / f"{config}.config.json", FIXTURES / f"{requests}.csv", FCFS_RUNTIME
     )
+    stepped = load_engine(
+        FIXTURES / f"{config}.config.json", FIXTURES / f"{requests}.csv", FCFS_RUNTIME
+    )
+    assert check_floor_steps(stepped) == []  # the same run in small steps (T019)
     summary = engine.run_to_completion()
     assert summary.finished and summary.delivered == len(engine._requests)
     output, _ = _write_rows(engine, tmp_path)

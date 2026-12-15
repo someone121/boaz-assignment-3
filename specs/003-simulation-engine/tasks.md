@@ -366,7 +366,7 @@ requests, reset and finished-run behaviour.
 **Independent Test**: drive the engine through `EngineApi` only and compare with the headless run of the same inputs
 (quickstart §6).
 
-- [ ] T019 [US4] Implement `SimulationEngine.snapshot()` in `src/assignment_3/engine/engine.py` (FR-022, FR-027;
+- [X] T019 [US4] Implement `SimulationEngine.snapshot()` in `src/assignment_3/engine/engine.py` (FR-022, FR-027;
   research R10, R15).
   - It builds the frozen views of [engine-api.md](contracts/engine-api.md): fractional position, last floor,
     direction, door state, riders in boarding order, persons and load, queue; waiting passengers per floor in call

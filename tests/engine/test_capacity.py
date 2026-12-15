@@ -11,7 +11,7 @@ import random
 from pathlib import Path
 
 import pytest
-from invariants import check_run
+from invariants import check_floor_steps, check_run
 
 from assignment_3.dispatch import FcfsDispatcher
 from assignment_3.engine import SimulationEngine, load_engine
@@ -36,6 +36,10 @@ def _run(config: str, requests: str, folder: Path) -> tuple[SimulationEngine, li
     engine = load_engine(
         FIXTURES / f"{config}.config.json", FIXTURES / f"{requests}.csv", RUNTIME_PATH
     )
+    stepped = load_engine(
+        FIXTURES / f"{config}.config.json", FIXTURES / f"{requests}.csv", RUNTIME_PATH
+    )
+    assert check_floor_steps(stepped) == []  # the same run in small steps (T019)
     summary = engine.run_to_completion()
     assert summary.finished
     files = engine.write_outputs(folder)
@@ -205,6 +209,8 @@ def test_random_runs_never_exceed_either_limit(seed: int, tmp_path: Path) -> Non
         src, dst = rng.sample(range(10), 2)
         requests.append(Request(f"R{i + 1:02d}", t, src, dst))
     engine = SimulationEngine(config, requests, runtime, FcfsDispatcher())
+    stepped = SimulationEngine(config, requests, runtime, FcfsDispatcher())
+    assert check_floor_steps(stepped) == []  # the same run in small steps (T019)
     engine.run_to_completion()
     files = engine.write_outputs(tmp_path)
     assert check_run(config, runtime, requests, files.output_csv, files.failed_requests_csv) == []
