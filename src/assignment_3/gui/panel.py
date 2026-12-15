@@ -7,13 +7,13 @@ The figures and the request list copy the frame's ``PanelView`` and ``RequestRow
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from tkinter import ttk
 
-from .session import RunSession
+from .session import CommandResult, RunSession
 from .view_model import ControlStates, PanelView, RequestRow
 
-__all__ = ["FiguresPanel", "PaceControls", "RequestList"]
+__all__ = ["FiguresPanel", "PaceControls", "PassengerControls", "RequestList", "result_lines"]
 
 
 def _set_enabled(button: ttk.Button, enabled: bool) -> None:
@@ -90,6 +90,89 @@ class PaceControls:
     def _on_slower(self) -> None:
         """Halve the speed."""
         if self._session.slower().ok:
+            self._on_change()
+
+
+def result_lines(result: CommandResult, request_id_text: str = "Added {}") -> str:
+    """Return the text shown after an add-passenger command: the new id or the refusal.
+
+    Args:
+        result: The command's result.
+        request_id_text: Format for an accepted passenger, filled with the new id.
+
+    Returns:
+        One or more lines.
+    """
+    if result.ok:
+        return request_id_text.format(result.value)
+    if result.message is None:
+        return "Not possible now."
+    return "\n".join((result.message.title, *result.message.lines))
+
+
+class PassengerControls:
+    """Source and destination pickers with an Add passenger button (FR-020 - FR-022).
+
+    Attributes:
+        frame: The frame holding the controls.
+        src_picker: The source floor (building floors only).
+        dst_picker: The destination floor (building floors only).
+        add_button: Adds the passenger.
+    """
+
+    def __init__(
+        self,
+        parent: ttk.Frame,
+        session: RunSession,
+        floors: Sequence[int],
+        on_change: Callable[[], object],
+    ) -> None:
+        """Build the controls inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+            session: The run the passengers are added to.
+            floors: The building floors, lowest first.
+            on_change: Called after an accepted passenger, to repaint the window.
+        """
+        self._session = session
+        self._on_change = on_change
+        names = [str(floor) for floor in floors]
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        row = ttk.Frame(self.frame)
+        row.pack(side="top", fill="x")
+        ttk.Label(row, text="From", style="Muted.TLabel").pack(side="left")
+        self.src_picker = ttk.Combobox(row, values=names, width=4, state="readonly")
+        self.src_picker.pack(side="left", padx=(4, 8))
+        ttk.Label(row, text="To", style="Muted.TLabel").pack(side="left")
+        self.dst_picker = ttk.Combobox(row, values=names, width=4, state="readonly")
+        self.dst_picker.pack(side="left", padx=(4, 0))
+        if names:
+            self.src_picker.set(names[0])
+            self.dst_picker.set(names[-1])
+        self.add_button = ttk.Button(self.frame, text="Add passenger", command=self._on_add)
+        self.add_button.pack(side="top", fill="x", pady=(4, 0))
+        self._result = ttk.Label(self.frame, text="", wraplength=250)
+        self._result.pack(side="top", fill="x")
+
+    def update(self, controls: ControlStates) -> None:
+        """Enable or disable the button for the current state.
+
+        Args:
+            controls: Which controls are enabled.
+        """
+        _set_enabled(self.add_button, controls.add_passenger)
+
+    def result_text(self) -> str:
+        """Return the text shown after the last Add (the new id or the refusal)."""
+        return str(self._result.cget("text"))
+
+    def _on_add(self) -> None:
+        """Add the chosen passenger and show the new id or the refusal."""
+        result = self._session.add_passenger(int(self.src_picker.get()), int(self.dst_picker.get()))
+        self._result.configure(text=result_lines(result))
+        if result.ok:
             self._on_change()
 
 

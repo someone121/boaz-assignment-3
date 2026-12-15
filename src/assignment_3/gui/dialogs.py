@@ -1,19 +1,20 @@
-"""Windows opened from the main window: the car inspector (FR-019).
+"""Windows opened from the main window: the car inspector and the passenger dialog.
 
 They hold no rules: they show view-model values and call ``RunSession`` commands through
-the callbacks they are given.
+the callbacks they are given (FR-019 - FR-022).
 """
 
 from __future__ import annotations
 
 import tkinter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from tkinter import ttk
 
+from .session import CommandResult
 from .theme import Theme
 from .view_model import InspectorView
 
-__all__ = ["InspectorPanel", "inspector_text"]
+__all__ = ["InspectorPanel", "PassengerDialog", "inspector_text"]
 
 
 def inspector_text(view: InspectorView) -> str:
@@ -35,6 +36,86 @@ def inspector_text(view: InspectorView) -> str:
     ]
     lines.extend(f"  {r.request_id}: {r.src} → {r.dst}, {r.weight_kg:.1f} kg" for r in view.riders)
     return "\n".join(lines)
+
+
+class PassengerDialog:
+    """A small window to add a passenger from a clicked floor (FR-020 - FR-022).
+
+    Attributes:
+        window: The top-level window.
+        src: The clicked floor, the passenger's source.
+        dst_picker: The destination floor (building floors only).
+    """
+
+    def __init__(
+        self,
+        parent: tkinter.Misc,
+        src: int,
+        floors: Sequence[int],
+        theme: Theme,
+        on_confirm: Callable[[int, int], CommandResult],
+        on_done: Callable[[], object],
+    ) -> None:
+        """Open the dialog for a passenger starting at ``src``.
+
+        Args:
+            parent: The main window.
+            src: The clicked floor.
+            floors: The building floors, lowest first.
+            theme: The colours.
+            on_confirm: Adds the passenger (``RunSession.add_passenger``).
+            on_done: Called once when the window closes (accepted or cancelled).
+        """
+        self.src = src
+        self._on_confirm = on_confirm
+        self._on_done = on_done
+        self.window = tkinter.Toplevel(parent)
+        self.window.title(f"Passenger from floor {src}")
+        self.window.configure(background=theme.panel)
+        self.window.resizable(width=False, height=False)
+        self.window.protocol("WM_DELETE_WINDOW", self.cancel)
+        frame = ttk.Frame(self.window, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=f"From floor {src} to").pack(side="top", anchor="w")
+        names = [str(floor) for floor in floors]
+        self.dst_picker = ttk.Combobox(frame, values=names, width=6, state="readonly")
+        self.dst_picker.pack(side="top", fill="x", pady=(4, 0))
+        others = [name for name in names if name != str(src)]
+        if others:
+            self.dst_picker.set(others[-1])
+        self._error = ttk.Label(frame, text="", style="Warning.TLabel", wraplength=220)
+        self._error.pack(side="top", fill="x", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.pack(side="top", fill="x", pady=(8, 0))
+        ttk.Button(buttons, text="Add", command=self.confirm).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=self.cancel).pack(side="right")
+
+    def confirm(self) -> None:
+        """Add the passenger; close on success, otherwise show the refusal and stay open."""
+        choice = self.dst_picker.get()
+        if not choice:
+            self._error.configure(text="Choose a destination floor.")
+            return
+        result = self._on_confirm(self.src, int(choice))
+        if result.ok:
+            self.cancel()
+            return
+        lines = (result.message.title, *result.message.lines) if result.message else ()
+        self._error.configure(text="\n".join(lines) or "Not possible now.")
+
+    def error_text(self) -> str:
+        """Return the refusal shown, or an empty string."""
+        return str(self._error.cget("text"))
+
+    def cancel(self) -> None:
+        """Close the dialog."""
+        self.destroy()
+        self._on_done()
+
+    def destroy(self) -> None:
+        """Close the window without calling ``on_done`` (the app closes)."""
+        if self.window.winfo_exists():
+            self.window.destroy()
 
 
 class InspectorPanel:

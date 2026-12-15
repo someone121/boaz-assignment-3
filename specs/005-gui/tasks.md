@@ -335,7 +335,7 @@ in US2; until then the smoke test starts the session directly).
   (SC-004); `RequestRejectedError` → `ok=False` with the engine's reasons and the engine state unchanged; in
   `FINISHED` an accepted passenger returns the session to `RUNNING`; in `PAUSED` (also over a finished snapshot) it
   stays `PAUSED`; `pause()` in `FINISHED` moves to `PAUSED`; refused in `FAILED`.
-- [ ] T020 [US4] (item 8) Add the passenger controls **[Tk]**: source and destination pickers in `panel.py` (only
+- [X] T020 [US4] (item 8) Add the passenger controls **[Tk]**: source and destination pickers in `panel.py` (only
   building floors, from `config`), and `PassengerDialog` in `dialogs.py` opened by clicking a floor
   (`Layout.floor_at`) with that floor as the source; both call `add_passenger` and show the new id or the refusal
   lines (FR-020 – FR-022).

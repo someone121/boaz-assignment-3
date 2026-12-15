@@ -13,12 +13,12 @@ import tkinter
 from tkinter import ttk
 
 from .canvas_view import CanvasView
-from .dialogs import InspectorPanel
+from .dialogs import InspectorPanel, PassengerDialog
 from .layout import Layout
 from .messages import message_for
 from .pace import FrameClock
-from .panel import FiguresPanel, PaceControls, RequestList
-from .session import RunSession
+from .panel import FiguresPanel, PaceControls, PassengerControls, RequestList
+from .session import CommandResult, RunSession
 from .theme import DARK, Theme
 from .view_model import FrameView, InspectorView, frame_view
 
@@ -114,9 +114,13 @@ class App:
         self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
         self._message.pack(side="bottom", fill="x")
         self.controls = PaceControls(self.panel, session, self._paint)
+        self.passengers = PassengerControls(
+            self.panel, session, tuple(session.cars.config.building.floors), self._paint
+        )
         self.figures = FiguresPanel(self.panel)
         self.requests = RequestList(self.panel)
         self.inspector: InspectorPanel | None = None
+        self.passenger_dialog: PassengerDialog | None = None
         self._positions: tuple[float, ...] = ()
         self._shown_config = session.cars.config
         self.layout = self._layout_for(width, height)
@@ -167,18 +171,55 @@ class App:
             self._paint()
 
     def on_canvas_click(self, x: float, y: float) -> None:
-        """Handle a click on the canvas: a car opens its inspector (FR-019).
+        """Handle a click on the canvas: open a car's inspector or the passenger dialog.
+
+        A car opens its inspector (FR-019); any other point of a floor band opens the
+        passenger dialog with that floor as the source (FR-020).
 
         Args:
             x: Canvas x coordinate.
             y: Canvas y coordinate.
         """
         index = self.layout.car_at(x, y, self._positions)
-        if index is None:
+        if index is not None:
+            elevators = self.session.cars.config.building.elevators
+            if self.session.inspect(elevators[index].id).ok:
+                self._paint()
             return
-        elevators = self.session.cars.config.building.elevators
-        if self.session.inspect(elevators[index].id).ok:
+        floor = self.layout.floor_at(y)
+        controls = self.last_frame.controls if self.last_frame is not None else None
+        if floor is None or controls is None or not controls.add_passenger:
+            return
+        self._open_passenger_dialog(floor)
+
+    def _open_passenger_dialog(self, floor: int) -> None:
+        """Open (or reopen) the passenger dialog with ``floor`` as the source."""
+        self._close_passenger_dialog()
+        self.passenger_dialog = PassengerDialog(
+            self.root,
+            floor,
+            tuple(self.session.cars.config.building.floors),
+            self.theme,
+            self._add_passenger_from_dialog,
+            self._on_passenger_dialog_done,
+        )
+
+    def _add_passenger_from_dialog(self, src: int, dst: int) -> CommandResult:
+        """Add the dialog's passenger and repaint on success."""
+        result = self.session.add_passenger(src, dst)
+        if result.ok:
             self._paint()
+        return result
+
+    def _on_passenger_dialog_done(self) -> None:
+        """The passenger dialog closed."""
+        self.passenger_dialog = None
+
+    def _close_passenger_dialog(self) -> None:
+        """Close the passenger dialog, if one is open."""
+        if self.passenger_dialog is not None:
+            dialog, self.passenger_dialog = self.passenger_dialog, None
+            dialog.destroy()
 
     def message_text(self) -> str:
         """Return the text of the message line (empty when there is no message)."""
@@ -194,6 +235,7 @@ class App:
         self._closed = True
         try:
             self._close_inspector()
+            self._close_passenger_dialog()
             if self.pending is not None:
                 self.root.after_cancel(self.pending)
                 self.pending = None
@@ -216,6 +258,7 @@ class App:
         frame = frame_view(snapshot, self.layout, self.theme, view_state)
         self._canvas_view.paint(frame)
         self.controls.update(frame.controls, view_state.speed_text)
+        self.passengers.update(frame.controls)
         self.figures.update(frame.panel)
         self.requests.update(frame.requests)
         self._sync_inspector(frame.inspector)

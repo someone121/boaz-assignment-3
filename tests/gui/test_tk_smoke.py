@@ -480,6 +480,84 @@ def test_inspector_closes_when_its_car_is_gone(tk_root: tkinter.Toplevel) -> Non
         app.close()
 
 
+# --- T020: manual passengers ----------------------------------------------------------------------
+
+
+def _demo_app(tk_root: tkinter.Toplevel) -> tuple[App, RunSession]:
+    from assignment_3.gui.session import open_session
+
+    session = open_session(RunSource.from_args(None, None, None))
+    return App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK), session
+
+
+def test_passenger_pickers_list_the_building_floors(tk_root: tkinter.Toplevel) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        floors = [str(f) for f in session.cars.config.building.floors]
+        assert list(app.passengers.src_picker.cget("values")) == floors
+        assert list(app.passengers.dst_picker.cget("values")) == floors
+    finally:
+        app.close()
+
+
+def test_panel_add_passenger_shows_the_new_id(tk_root: tkinter.Toplevel) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        app.passengers.src_picker.set("3")
+        app.passengers.dst_picker.set("9")
+        app.passengers.add_button.invoke()
+        assert "M1" in app.passengers.result_text()
+        assert [w.request_id for w in session.snapshot().waiting_at(3)] == ["M1"]
+    finally:
+        app.close()
+
+
+def test_clicking_a_floor_opens_the_passenger_dialog(tk_root: tkinter.Toplevel) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        app.step()
+        app.on_canvas_click(2.0, app.layout.floor_y(3))
+        dialog = app.passenger_dialog
+        assert dialog is not None
+        assert dialog.src == 3
+        dialog.dst_picker.set("9")
+        dialog.confirm()
+        assert not dialog.window.winfo_exists()
+        assert app.passenger_dialog is None
+        assert [w.request_id for w in session.snapshot().waiting_at(3)] == ["M1"]
+    finally:
+        app.close()
+
+
+def test_refused_passenger_dialog_shows_the_reason_and_adds_nothing(
+    tk_root: tkinter.Toplevel,
+) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        app.step()
+        app.on_canvas_click(2.0, app.layout.floor_y(3))
+        dialog = app.passenger_dialog
+        assert dialog is not None
+        dialog.dst_picker.set("3")
+        dialog.confirm()
+        assert dialog.window.winfo_exists()
+        assert "Passenger refused" in dialog.error_text()
+        assert session.snapshot().waiting_at(3) == ()
+    finally:
+        app.close()
+
+
+def test_floor_click_in_failed_opens_no_dialog(tk_root: tkinter.Toplevel) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        session.state = RunState.FAILED
+        app.step()
+        app.on_canvas_click(2.0, app.layout.floor_y(3))
+        assert app.passenger_dialog is None
+    finally:
+        app.close()
+
+
 def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None:
     session, _ = _scripted_session(_busy_snapshot())
     app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
