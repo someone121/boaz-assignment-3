@@ -10,6 +10,13 @@ Track B by agreement with the partner (see the Context section of `specs/005-gui
 - `config/demo_3cars.config.json`: new default building for the window (task T007).
 - `README.md`: new "GUI (feature 005)" section (command, controls, method selector, `TCL_LIBRARY`
   note, link to the quickstart) (task T029).
+- `.github/workflows/ci.yml` (new, not a spec task): on every push and PR, run ruff, run the test
+  suite with an 80% coverage gate (Ubuntu under xvfb, plus Windows, py3.11 and py3.13), run the slow
+  tests, check that two runs of the example give a byte-identical `output.csv`, and build the ESP32
+  firmware once `firmware/esp32/platformio.ini` exists.
+- `.github/workflows/release.yml` (new, not a spec task): on a `v*` tag, rerun CI, build the
+  wheel and sdist, a sample run and the firmware, and attach them with `SHA256SUMS.txt` to a GitHub
+  Release.
 
 ## Ownership
 
