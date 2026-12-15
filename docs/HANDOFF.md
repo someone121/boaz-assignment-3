@@ -9,13 +9,34 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 - Phases 1–4 of `specs/003-simulation-engine/tasks.md` are done: T001–T018 ticked, each committed and pushed.
   US1 (the MVP) works: the headless simulator runs end to end (quickstart §2, §3). US2 (capacity and the
   full-elevator re-request) works: `failed_requests.csv` is filled, `output.csv` keeps 3 rows per served request.
-- 1974 tests, ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
+- 2071 tests after Phase 5 (1974 after Phase 4), ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
   `assignment_3.dispatch` and `assignment_3.engine` except `engine/__main__.py` (runs only in a subprocess
   test). Run `uv run pytest` (the `slow` marker is off by default; `uv run pytest -m slow`).
-- Next: Phase 5 (US4, the GUI-facing API): T019 `snapshot()`, then the rest of Phase 5.
+- Phase 5 (US4, the GUI-facing API) is done: T019–T022, see "Phase 5 by Ron" below. Next: Phase 6 (T023).
 - Feature 002 (request generator) is being specified on its own branch from `main` (user, 2026-12-10).
 - Working rule for this feature (user, 2026-12-10): commit **and push after every task**, not only at phase end.
 - Feature 001 is still in PR review (see "Waiting for the partner").
+
+## Phase 5 by Ron (T019–T022)
+
+- **Who and why**: Ron (feature 005, the GUI) implemented 003's Phase 5 on branch `003-phase5-engine-api`
+  (from `003-simulation-engine`), because Liel was busy and the GUI needed the real engine for its end-to-end
+  tests. Liel reviews it through the pull request into `003-simulation-engine`. Same flow as the rest of 003:
+  tests first, an ECC code review per task, one commit per task.
+- **Contract**: `contracts/engine-api.md` is implemented as written; no signature or type changed.
+- **What was added** (all in `engine/engine.py`):
+  - T019 `snapshot()`: frozen views built on demand and cached until the next event or time change; live
+    metrics in one pass over the passengers. `tests/engine/invariants.py` gained `check_floor_steps` (the
+    floor-jump check), used by the golden, capacity and random-run tests on a second, step-driven engine.
+  - T020 `add_request(src, dst)`: `M1`, `M2`, …; rule 6 and too-heavy refusals use no id. Events due at the
+    current instant are handled first (R2.1), which matters at time 0 before any `advance` and after a reset.
+  - T021 `reset(config=None)`: validate, re-check the file requests, then `dispatcher.configure(config)`, and
+    only then discard the run. `configure` moved out of `_start_run`, so a failing `configure` keeps the run.
+  - T022 `tests/contract/test_engine_api.py`: one test per operation and documented error, the "Finished runs"
+    and "Guarantees" sections, and US4 scenario 6 (uneven steps give the headless files byte for byte). It
+    found no gap in the engine.
+- **Notes for review**: on a failed engine `LiveMetrics.waiting` also counts a re-request whose call was
+  refused (no floor shows it, since it has no elevator). SC-005's benchmark is still left to its own task.
 
 ## What is built
 
@@ -128,10 +149,11 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 ## Open findings (MEDIUM/LOW, not blocking)
 
 - From `/speckit-analyze`: M2 (joiner fail time vs FR-013 wording), M3/OQ-2 (constitution track wording),
-  L1 (duplicate fake-engine test planned in T022), L3 (`config` property vs FR-026 "exactly").
+  L1 (the fake-engine sketch is tested both in `tests/engine/test_api.py` and in T022's contract tests), L3 (`config` property vs FR-026 "exactly").
 - T002 review: CI should run `uv run pytest -m slow` explicitly.
 - mypy is not installed in the uv environment; type hints are checked by review only.
-- Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); switch to `snapshot()` after T019.
+- Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); `snapshot()` exists now (T019), so
+  they can move to it.
 - T018 review (MEDIUM/LOW): a held entry for a passenger re-assigned to another car stays in the old car's list
   until it arrives elsewhere (harmless, documented in `Car.hold`); `call_order` compares ids as text (only inside
   one `original_time_s`).

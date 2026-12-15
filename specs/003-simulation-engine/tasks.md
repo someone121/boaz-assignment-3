@@ -413,7 +413,7 @@ requests, reset and finished-run behaviour.
   - the counter restarts;
   - a reset after a `DispatcherAnswerError` recovers;
   - the run after a reset equals a fresh run.
-- [ ] T022 [US4] Write the contract tests in `tests/contract/test_engine_api.py`: one test per `EngineApi` operation
+- [X] T022 [US4] Write the contract tests in `tests/contract/test_engine_api.py`: one test per `EngineApi` operation
   and per documented error, run against `SimulationEngine` (SC-007).
   - `isinstance(engine, EngineApi)`.
   - The contract's fake-engine sketch passes as `EngineApi`.
