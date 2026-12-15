@@ -25,7 +25,7 @@ from .panel import (
     PassengerControls,
     RequestList,
 )
-from .session import CommandResult, RunSession
+from .session import CommandResult, RunSession, RunState
 from .theme import DARK, Theme
 from .view_model import FrameView, InspectorView, frame_view
 
@@ -313,7 +313,8 @@ class App:
         """One scheduled frame, then schedule the next.
 
         An error while building or painting the frame is a bug: it is logged, shown on the
-        message line, and the loop goes on so the window stays responsive.
+        message line, and a running run is paused so it does not go on unseen. The loop
+        goes on so the window stays responsive.
         """
         self.pending = None
         if self._closed:
@@ -324,8 +325,12 @@ class App:
             if not self._loop_failed:
                 _LOG.error("error in the frame loop", exc_info=error)
                 self._loop_failed = True
+            if self.session.state is RunState.RUNNING:
+                self.session.pause()
             self.session.message = message_for(error)
             self._show_message()
+        else:
+            self._loop_failed = False
         self.schedule()
 
     def _layout_for(self, width: int, height: int) -> Layout:

@@ -295,6 +295,19 @@ def test_dispatcher_is_closed_when_the_build_fails(
     assert fake.closed == 1
 
 
+def test_failing_close_does_not_hide_the_build_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _BrokenClose:
+        def close(self) -> None:
+            raise OSError("socket close failed")
+
+    monkeypatch.setattr(session, "create_dispatcher", lambda *a, **k: _BrokenClose())
+    source, cars = _split_source(tmp_path)
+    with pytest.raises(RequestFileError):
+        build_engine(source, cars, DispatcherName.FCFS, _runtime())
+
+
 def test_dispatcher_without_close_is_tolerated_when_the_build_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

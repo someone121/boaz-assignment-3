@@ -106,18 +106,17 @@ class PaceControls:
             self._on_change()
 
 
-def result_lines(result: CommandResult, request_id_text: str = "Added {}") -> str:
+def result_lines(result: CommandResult) -> str:
     """Return the text shown after an add-passenger command: the new id or the refusal.
 
     Args:
         result: The command's result.
-        request_id_text: Format for an accepted passenger, filled with the new id.
 
     Returns:
         One or more lines.
     """
     if result.ok:
-        return request_id_text.format(result.value)
+        return f"Added {result.value}"
     if result.message is None:
         return "Not possible now."
     return "\n".join((result.message.title, *result.message.lines))

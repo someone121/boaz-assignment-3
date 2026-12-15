@@ -10,6 +10,7 @@ import tkinter
 from collections.abc import Callable, Sequence
 from tkinter import ttk
 
+from .panel import result_lines
 from .session import CommandResult
 from .theme import Theme
 from .view_model import InspectorView
@@ -100,8 +101,7 @@ class PassengerDialog:
         if result.ok:
             self.cancel()
             return
-        lines = (result.message.title, *result.message.lines) if result.message else ()
-        self._error.configure(text="\n".join(lines) or "Not possible now.")
+        self._error.configure(text=result_lines(result))
 
     def error_text(self) -> str:
         """Return the refusal shown, or an empty string."""

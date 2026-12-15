@@ -148,7 +148,10 @@ def build_engine_and_dispatcher(
     try:
         return BuiltEngine(_make_engine(source, cars, runtime, dispatcher), dispatcher)
     except BaseException:
-        _close_dispatcher(dispatcher)
+        try:
+            _close_dispatcher(dispatcher)
+        except Exception as close_error:  # noqa: BLE001 - keep the build error, not this one
+            _LOG.warning("closing the dispatcher after a failed build failed", exc_info=close_error)
         raise
 
 

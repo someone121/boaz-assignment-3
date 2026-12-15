@@ -316,11 +316,13 @@ def test_an_error_while_painting_keeps_the_loop_alive_and_shows_a_message(
             raise RuntimeError("paint bug")
 
         monkeypatch.setattr(app._canvas_view, "paint", broken)
+        session.start()
         with caplog.at_level("ERROR", logger="assignment_3.gui.app"):
             app._loop()
         assert app.pending is not None
         assert "Unexpected problem" in app.message_text()
         assert any(r.exc_info for r in caplog.records)
+        assert session.state is RunState.PAUSED
     finally:
         app.close()
 
@@ -543,6 +545,55 @@ def test_refused_passenger_dialog_shows_the_reason_and_adds_nothing(
         assert dialog.window.winfo_exists()
         assert "Passenger refused" in dialog.error_text()
         assert session.snapshot().waiting_at(3) == ()
+    finally:
+        app.close()
+
+
+def test_cancelling_the_passenger_dialog_forgets_it(tk_root: tkinter.Toplevel) -> None:
+    app, session = _demo_app(tk_root)
+    try:
+        app.step()
+        app.on_canvas_click(2.0, app.layout.floor_y(3))
+        dialog = app.passenger_dialog
+        assert dialog is not None
+        dialog.cancel()
+        assert app.passenger_dialog is None
+        assert not dialog.window.winfo_exists()
+        assert session.snapshot().waiting_at(3) == ()
+    finally:
+        app.close()
+
+
+def test_second_floor_click_replaces_the_dialog(tk_root: tkinter.Toplevel) -> None:
+    app, _ = _demo_app(tk_root)
+    try:
+        app.step()
+        app.on_canvas_click(2.0, app.layout.floor_y(3))
+        first = app.passenger_dialog
+        app.on_canvas_click(2.0, app.layout.floor_y(7))
+        assert first is not None and not first.window.winfo_exists()
+        assert app.passenger_dialog is not None and app.passenger_dialog.src == 7
+    finally:
+        app.close()
+
+
+def test_closing_the_app_closes_the_passenger_dialog(tk_root: tkinter.Toplevel) -> None:
+    app, _ = _demo_app(tk_root)
+    app.step()
+    app.on_canvas_click(2.0, app.layout.floor_y(3))
+    dialog = app.passenger_dialog
+    assert dialog is not None
+    app.close()
+    assert not dialog.window.winfo_exists()
+
+
+def test_panel_refusal_is_shown(tk_root: tkinter.Toplevel) -> None:
+    app, _ = _demo_app(tk_root)
+    try:
+        app.passengers.src_picker.set("4")
+        app.passengers.dst_picker.set("4")
+        app.passengers.add_button.invoke()
+        assert "Passenger refused" in app.passengers.result_text()
     finally:
         app.close()
 
