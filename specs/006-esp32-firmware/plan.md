@@ -86,7 +86,7 @@ firmware/esp32/
 │   └── secrets.h                # local only (already git-ignored)
 ├── lib/
 │   ├── elevator_core/           # portable: no Arduino, no I/O
-│   │   ├── limits.h             # MAX_ELEVATORS, MAX_REMEMBERED_PER_ELEVATOR, MAX_ID_BYTES, ...
+│   │   ├── core_limits.h        # MAX_ELEVATORS, MAX_REMEMBERED_PER_ELEVATOR, MAX_ID_BYTES, ...
 │   │   ├── fp_guard.h           # static_assert FLT_EVAL_METHOD == 0, is_iec559
 │   │   ├── model.{h,cpp}        # Floors, ElevatorConfig, ElevatorState, Request, Model
 │   │   ├── common.{h,cpp}       # states by id, has_room, direction, candidates, pick_min

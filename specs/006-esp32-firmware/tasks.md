@@ -77,13 +77,13 @@ Push the branch at the end of every phase.
   - Add a job `firmware-native` that runs `pio test -d firmware/esp32 -e native` on `ubuntu-latest` (spec FR-017, FR-019).
   - Record the shared-file edit in `docs/pr-006-notes.md`, which this task creates with a "Shared-file edits" section.
   - **Done when**: both jobs are green on a push of the branch.
-- [ ] T003 [P] Floating-point guard and limits in `firmware/esp32/lib/elevator_core/fp_guard.h` and `limits.h` (items 11, 5).
+- [x] T003 [P] Floating-point guard and limits in `firmware/esp32/lib/elevator_core/fp_guard.h` and `core_limits.h` (items 11, 5).
   - **Red** (`test/test_fp/test_main.cpp`):
     - `strtod("0.8")`, `strtod("1.2")` and `strtod("0.3")` have exactly the bits Python gives (`(0.8).hex()` and so on, written into the test as hex double literals; research R2);
     - `std::numeric_limits<double>::is_iec559`.
   - **Green**:
     - `fp_guard.h`: `static_assert(FLT_EVAL_METHOD == 0, ...)` and the `is_iec559` check (research R3);
-    - `limits.h`: the constants of research R5;
+    - `core_limits.h`: the constants of research R5 (named so it cannot shadow the standard `limits.h`);
     - a small `fp_self_test()` function, reused by the board at boot (T020).
 
 ---

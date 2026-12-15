@@ -99,7 +99,7 @@ Each entry gives the decision, the rationale and the alternatives considered. So
 
 ## R5. Memory and limits (FR-015)
 
-- **Decision**: fixed limits, compile-time constants in `limits.h`, checked at `configure`:
+- **Decision**: fixed limits, compile-time constants in `core_limits.h` (not `limits.h`, which would shadow the C standard header), checked at `configure`:
 
 | Limit | Value | Why |
 |---|---|---|
