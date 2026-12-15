@@ -431,7 +431,7 @@ when finished.
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T027 (items 8, 9) Add the error-path sweep `tests/gui/test_error_paths.py` (FR-035, FR-036, SC-008): for every
+- [X] T027 (items 8, 9) Add the error-path sweep `tests/gui/test_error_paths.py` (FR-035, FR-036, SC-008): for every
   `RunSession` command and every error the engine or loaders can raise for it (from `FakeEngine` schedules), the
   command returns a `CommandResult` with an `error` message, no exception escapes, and the state is unchanged or
   `FAILED` (dispatcher errors only); in `FAILED` only `reset` is accepted. Fix any gap in `session.py`.
