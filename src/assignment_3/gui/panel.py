@@ -8,6 +8,7 @@ The figures and the request list copy the frame's ``PanelView`` and ``RequestRow
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from tkinter import ttk
 
 from assignment_3.model import DispatcherName
@@ -20,10 +21,12 @@ __all__ = [
     "RESTART_TITLE",
     "Ask",
     "CarButtons",
+    "FileButtons",
     "FiguresPanel",
     "MethodSelector",
     "PaceControls",
     "PassengerControls",
+    "PickPath",
     "RequestList",
     "confirmed_command",
     "result_lines",
@@ -345,6 +348,94 @@ class CarButtons:
     def _on_reset(self) -> None:
         """Restart the run at 0."""
         self._session.reset()
+        self._on_change()
+
+
+PickPath = Callable[[], str]
+"""Asks the user for a file or folder; returns ``""`` when cancelled (injected for tests)."""
+
+
+class FileButtons:
+    """Load requests and Save results (FR-033, FR-034).
+
+    Attributes:
+        frame: The frame holding the buttons.
+        load_button: Chooses a request file and restarts the run with it.
+        save_button: Chooses a folder and writes the three output files there.
+    """
+
+    def __init__(
+        self,
+        parent: ttk.Frame,
+        session: RunSession,
+        ask: Ask,
+        open_file: PickPath,
+        choose_folder: PickPath,
+        on_change: Callable[[], object],
+    ) -> None:
+        """Build the buttons inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+            session: The run.
+            ask: Asks before restarting a started run.
+            open_file: Asks for a request file.
+            choose_folder: Asks for an output folder.
+            on_change: Called after every command, to repaint the window.
+        """
+        self._session = session
+        self._ask = ask
+        self._open_file = open_file
+        self._choose_folder = choose_folder
+        self._on_change = on_change
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        row = ttk.Frame(self.frame)
+        row.pack(side="top", fill="x")
+        self.load_button = ttk.Button(row, text="Load requests", command=self._on_load)
+        self.load_button.pack(side="left", fill="x", expand=True, padx=(0, 1))
+        self.save_button = ttk.Button(row, text="Save results", command=self._on_save)
+        self.save_button.pack(side="left", fill="x", expand=True, padx=(1, 0))
+        self._result = ttk.Label(self.frame, text="", wraplength=250)
+        self._result.pack(side="top", fill="x")
+
+    def update(self, controls: ControlStates) -> None:
+        """Enable the buttons per the state.
+
+        Args:
+            controls: Which controls are enabled.
+        """
+        _set_enabled(self.load_button, controls.load_requests)
+        _set_enabled(self.save_button, controls.save_results)
+
+    def result_text(self) -> str:
+        """Return the text shown after the last save (the folder or the error)."""
+        return str(self._result.cget("text"))
+
+    def _on_load(self) -> None:
+        """Ask for a request file and restart the run with it; a cancel changes nothing."""
+        chosen = self._open_file()
+        if not chosen:
+            return
+        session = self._session
+        path = Path(chosen)
+        result, _ = confirmed_command(
+            lambda confirmed: session.load_requests(path, confirmed=confirmed), self._ask
+        )
+        if not result.ok and result.message is not None:
+            session.message = result.message
+        self._on_change()
+
+    def _on_save(self) -> None:
+        """Ask for a folder and write the output files there; a cancel changes nothing."""
+        chosen = self._choose_folder()
+        if not chosen:
+            return
+        result = self._session.save_results(Path(chosen))
+        if result.ok:
+            self._result.configure(text=f"Saved to {result.value}")
+        else:
+            self._result.configure(text=result_lines(result))
         self._on_change()
 
 

@@ -11,7 +11,7 @@ import logging
 import math
 import tkinter
 from collections.abc import Callable
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from .canvas_view import CanvasView
 from .cars import CarDraft, CarEditRefused
@@ -23,9 +23,11 @@ from .panel import (
     Ask,
     CarButtons,
     FiguresPanel,
+    FileButtons,
     MethodSelector,
     PaceControls,
     PassengerControls,
+    PickPath,
     RequestList,
     confirmed_command,
 )
@@ -93,6 +95,8 @@ class App:
         clock: FrameClock | None = None,
         theme: Theme = DARK,
         ask: Ask | None = None,
+        open_file: PickPath | None = None,
+        choose_folder: PickPath | None = None,
     ) -> None:
         """Build the window for ``session`` and paint the first frame.
 
@@ -104,8 +108,12 @@ class App:
             clock: The frame clock; replaces ``session.clock`` (tests pass a fake one).
             theme: The colours.
             ask: The restart question; defaults to a ``messagebox.askyesno`` on ``root``.
+            open_file: Asks for a request file; defaults to ``filedialog.askopenfilename``.
+            choose_folder: Asks for an output folder; defaults to ``filedialog.askdirectory``.
         """
         self.ask: Ask = ask if ask is not None else self._ask_yes_no
+        open_file = open_file if open_file is not None else self._ask_request_file
+        choose_folder = choose_folder if choose_folder is not None else self._ask_folder
         self.root = root
         self.session = session
         self.theme = theme
@@ -138,6 +146,9 @@ class App:
             self.refresh,
         )
         self.car_dialog: CarDialog | None = None
+        self.files = FileButtons(
+            self.panel, session, self.ask, open_file, choose_folder, self.refresh
+        )
         self.passengers = PassengerControls(
             self.panel, session, tuple(session.cars.config.building.floors), self._paint
         )
@@ -360,6 +371,7 @@ class App:
         self.passengers.update(frame.controls)
         self.method.update(frame.controls)
         self.cars.update(frame.controls)
+        self.files.update(frame.controls)
         self.figures.update(frame.panel)
         self.requests.update(frame.requests)
         self._sync_inspector(frame.inspector)
@@ -393,6 +405,21 @@ class App:
     def _ask_yes_no(self, title: str, text: str) -> bool:
         """Ask a yes/no question in a dialog over the window."""
         return bool(messagebox.askyesno(title, text, parent=self.root))
+
+    def _ask_request_file(self) -> str:
+        """Ask for a request file (``""`` when cancelled)."""
+        return str(
+            filedialog.askopenfilename(
+                parent=self.root,
+                title="Load requests",
+                filetypes=[("CSV files", "*.csv"), ("All files", "*.*")],
+            )
+            or ""
+        )
+
+    def _ask_folder(self) -> str:
+        """Ask for an output folder (``""`` when cancelled)."""
+        return str(filedialog.askdirectory(parent=self.root, title="Save results") or "")
 
     def _on_click_event(self, event: tkinter.Event[tkinter.Misc]) -> None:
         """Forward a ``<Button-1>`` event to ``on_canvas_click``."""

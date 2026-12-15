@@ -803,6 +803,69 @@ def test_reset_button_restarts_at_zero(tk_root: tkinter.Toplevel) -> None:
         app.close()
 
 
+# --- T026: load requests and save results --------------------------------------------------------
+
+
+def _file_app(
+    tk_root: tkinter.Toplevel, *, open_file: str = "", folder: str = ""
+) -> tuple[App, RunSession]:
+    from assignment_3.gui.session import open_session
+
+    session = open_session(RunSource(Path(EXAMPLE_CONFIG), None, None))
+    app = App(
+        tk_root,
+        session,
+        clock=FrameClock(FakeNow()),
+        theme=DARK,
+        ask=_Asker(True),
+        open_file=lambda: open_file,
+        choose_folder=lambda: folder,
+    )
+    return app, session
+
+
+def test_load_requests_button_rebuilds_the_run(tk_root: tkinter.Toplevel) -> None:
+    from tests.gui.conftest import EXAMPLE_REQUESTS
+
+    app, session = _file_app(tk_root, open_file=str(EXAMPLE_REQUESTS))
+    try:
+        engine = session.engine
+        app.files.load_button.invoke()
+        assert session.engine is not engine
+        assert session.source.requests_path == Path(EXAMPLE_REQUESTS)
+        assert int(app.figures.text("pending")) > 0
+    finally:
+        app.close()
+
+
+def test_save_results_button_writes_the_files_and_shows_the_folder(
+    tk_root: tkinter.Toplevel, tmp_path: Path
+) -> None:
+    app, session = _file_app(tk_root, folder=str(tmp_path))
+    try:
+        session.add_passenger(0, 5)
+        app.files.save_button.invoke()
+        names = {p.name for p in tmp_path.iterdir()}
+        assert {"output.csv", "failed_requests.csv", "metrics.json"} <= names
+        assert str(tmp_path) in app.files.result_text()
+    finally:
+        app.close()
+
+
+def test_cancelling_the_file_dialogs_changes_nothing(
+    tk_root: tkinter.Toplevel, tmp_path: Path
+) -> None:
+    app, session = _file_app(tk_root)
+    try:
+        engine, source = session.engine, session.source
+        app.files.load_button.invoke()
+        app.files.save_button.invoke()
+        assert (session.engine, session.source) == (engine, source)
+        assert app.files.result_text() == ""
+    finally:
+        app.close()
+
+
 def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None:
     session, _ = _scripted_session(_busy_snapshot())
     app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)

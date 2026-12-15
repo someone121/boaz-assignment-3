@@ -420,7 +420,7 @@ when finished.
   - an invalid file (bad header, unknown floor) → refused with every row problem, old source and engine kept;
   - `save_results` writes `output.csv`, `failed_requests.csv`, `metrics.json` and returns the folder in `value`;
     `OutputWriteError` (a read-only or invalid folder) → error message, the run unaffected; refused in `FAILED`.
-- [ ] T026 [US7] (items 8, 10) Add Load requests and Save results buttons **[Tk]** to `panel.py`, using
+- [X] T026 [US7] (items 8, 10) Add Load requests and Save results buttons **[Tk]** to `panel.py`, using
   `filedialog.askopenfilename` / `askdirectory` wrappers injected for tests (FR-033, FR-034).
 
   Tests first, in `tests/gui/test_tk_smoke.py` (`gui` marker): with the wrappers returning a fixture path, Load
