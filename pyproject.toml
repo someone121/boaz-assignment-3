@@ -27,10 +27,15 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+pythonpath = ["tests/engine"]  # shared test helpers, e.g. `from invariants import check_run`
+addopts = "--import-mode=importlib -m 'not slow'"
+markers = [
+    "slow: long-running performance tests; run with `uv run pytest -m slow`",
+    "gui: needs a Tk root; skips when Tk cannot start",
+]
 
 [tool.coverage.run]
-source = ["assignment_3.model"]
+source = ["assignment_3.model", "assignment_3.dispatch", "assignment_3.engine", "assignment_3.gui"]
 branch = true
 
 [tool.ruff]

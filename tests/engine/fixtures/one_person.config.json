@@ -1,0 +1,31 @@
+{
+  "seed": 7,
+  "building": {
+    "name": "One-person car",
+    "floors": {
+      "min": 0,
+      "max": 9
+    },
+    "elevators": [
+      {
+        "id": "E1",
+        "floors": {
+          "min": 0,
+          "max": 9
+        },
+        "initial_floor": 0,
+        "max_weight_kg": 100,
+        "max_persons": 1,
+        "door_open_s": 2.0,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 2.0,
+        "acceleration_floors_per_s2": 1.0,
+        "boarding_time_s": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 0.5
+        }
+      }
+    ]
+  }
+}

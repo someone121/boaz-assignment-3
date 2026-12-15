@@ -1,0 +1,12 @@
+{"parity_vector":1,"algorithm":"CostInsertion","params":{"alpha":0.0},"scenario":"costins_a0_alpha_design","building":"custom","numbers":"exact","near_ties":1}
+{"seed":1,"building":{"name":"Alpha design","floors":{"min":0,"max":10},"elevators":[{"id":"A","floors":{"min":0,"max":10},"initial_floor":0,"max_weight_kg":640.0,"max_persons":8,"door_open_s":1.0,"door_close_s":1.0,"max_speed_floors_per_s":2.0,"acceleration_floors_per_s2":1.0,"boarding_time_s":{"mean":0.5,"std":0.25,"min":0.25}},{"id":"B","floors":{"min":0,"max":10},"initial_floor":0,"max_weight_kg":640.0,"max_persons":8,"door_open_s":1.0,"door_close_s":1.0,"max_speed_floors_per_s":2.0,"acceleration_floors_per_s2":1.0,"boarding_time_s":{"mean":0.5,"std":0.25,"min":0.25}}]}}
+{"elevator_id":"A","time_s":0.0,"floor":0,"queue":[],"persons":0,"load_kg":0.0}
+{"elevator_id":"B","time_s":0.0,"floor":0,"queue":[],"persons":0,"load_kg":0.0}
+{"request_id":"r1","time_s":0.0,"src":0,"dst":8}
+{"request_id":"r1","elevator_id":"A"}
+{"score_gap":{"request_id":"r1","best":9.5,"second":9.5,"relative_gap":0.0,"near_tie":true}}
+{"elevator_id":"A","time_s":0.0,"floor":4,"queue":[8],"persons":1,"load_kg":80.0}
+{"elevator_id":"B","time_s":0.0,"floor":5,"queue":[],"persons":0,"load_kg":0.0}
+{"request_id":"r2","time_s":0.0,"src":4,"dst":8}
+{"request_id":"r2","elevator_id":"A"}
+{"score_gap":{"request_id":"r2","best":7.5,"second":9.5,"relative_gap":0.21052631578947367,"near_tie":false}}

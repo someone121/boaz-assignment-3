@@ -37,6 +37,59 @@ rng = SimulationRandom(config.seed)
 config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 ```
 
+## Dispatchers (feature 004)
+
+`assignment_3.dispatch` holds four interchangeable dispatchers behind one `Dispatcher` interface
+(`configure`, then `assign`). Pick one with `dispatcher.name` in `runtime_config.json`:
+
+| Name | Rule |
+|---|---|
+| `FCFS` | the eligible elevator that becomes free first |
+| `SCAN` | an elevator already moving toward the caller that has not passed it, else the nearest one |
+| `CostInsertion` | the elevator with the smallest added cost: the new passenger's time plus `alpha` × the delay caused to passengers already assigned (default, `alpha` = 1) |
+| `Remote` | asks the ESP32 over TCP; on a timeout, a lost link or an invalid answer, the local `dispatcher.fallback` answers |
+
+- `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
+  `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
+- Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
+  `uv run python scripts/regenerate_parity_vectors.py --out $env:TEMP\vectors`, then compare with
+  `git diff --no-index --exit-code parity/vectors $env:TEMP\vectors` (no output means identical).
+- The firmware's C++ requirements:
+  [specs/004-dispatchers/contracts/parity-vectors.md — C++ requirements](specs/004-dispatchers/contracts/parity-vectors.md#c-requirements-for-the-firmware-feature).
+- Full guide: [specs/004-dispatchers/quickstart.md](specs/004-dispatchers/quickstart.md).
+
+## GUI (feature 005)
+
+`assignment_3.gui` shows the simulation live in a tkinter window (assignment items 8, 10, 12). It runs
+the same engine as the headless simulator, so a run played in the window and saved when finished gives
+the same `output.csv` as the command line.
+
+```powershell
+uv run --no-sync python -m assignment_3.gui                      # the 3-car demo building, no requests
+uv run --no-sync python -m assignment_3.gui --config contracts/example.config.json `
+    --requests tests/dispatch/fixtures/example.requests.csv     # the example building
+```
+
+Options: `--config` (default `config/demo_3cars.config.json`), `--requests`, `--runtime`. Invalid input
+prints every problem and exits with status 2; if Tk cannot start the exit status is 3.
+
+Controls:
+
+- **Start / Pause / Resume**, **Faster / Slower** (×1/8 to ×64).
+- **Method selector**: FCFS, SCAN, CostInsertion or Remote (item 12). Switching on a started run asks
+  first, then restarts at 0:00 with the same building and requests.
+- **Add passenger**: pick source and destination in the panel, or click a floor.
+- **Click a car** to open its inspector (floor, direction, doors, load, planned stops, riders).
+- **Add car / Edit car / Remove car / Reset**: 1 to 8 cars; Edit changes the floors of the inspected
+  car. Every change is checked against the contract rules and restarts the run.
+- **Load requests / Save results**: run another `requests.csv`; write `output.csv`,
+  `failed_requests.csv` and `metrics.json` to a folder you choose (item 10).
+- The panel shows the time, the state, the method, the counts, the average wait and the request list.
+
+If Tk fails with "Can't find a usable init.tcl", a `TCL_LIBRARY` variable points to another Python's
+Tcl. For the current shell: `Remove-Item Env:TCL_LIBRARY`. Full guide and manual demo checklist:
+[specs/005-gui/quickstart.md](specs/005-gui/quickstart.md).
+
 ## Setup
 
 Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root (Windows PowerShell):
