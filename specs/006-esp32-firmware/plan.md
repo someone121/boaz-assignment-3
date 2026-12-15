@@ -139,7 +139,7 @@ One recorded exception to constitution V, plus design choices for reviewers:
 
 | Exception | Why needed | How it is kept small and checked |
 |---|---|---|
-| Arduino glue in `firmware/esp32/src/` (WiFi, WiFiServer, Preferences, USB serial calls) has no failing host test first | These calls only exist on the board; there is no host implementation of the ESP32 Wi-Fi stack or NVS to test against, and adding a mock layer would be speculative code (constitution VII). | Every decision lives in `lib/board_logic`, `lib/wire` or `lib/console` and is test-first. The glue only forwards calls. It is checked by the board build in CI and by the quickstart steps named in tasks T018, T019 and T021, with results recorded in `docs/pr-006-notes.md`. |
+| Arduino glue in `firmware/esp32/src/` (WiFi, WiFiServer, Preferences, USB serial calls) has no failing host test first | These calls only exist on the board; there is no host implementation of the ESP32 Wi-Fi stack or NVS to test against, and adding a mock layer would be speculative code (constitution VII). | Every decision lives in `lib/board_logic`, `lib/wire` or `lib/console` and is test-first. The glue only forwards calls. It is checked by the board build in CI and by the quickstart steps named in tasks T019, T020 and T023, with results recorded in `docs/pr-006-notes.md`. |
 
 | Choice | Why needed | Simpler alternative rejected because |
 |---|---|---|
