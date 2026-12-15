@@ -857,6 +857,55 @@ def test_failed_reset_keeps_the_state_and_shows_the_error() -> None:
     assert session.state is RunState.PAUSED
 
 
+def test_reset_configure_failure_resyncs_the_old_building() -> None:
+    """A reset that fails after validation (dispatcher configure) is undone with the old cars."""
+    session, engine = _make()
+    cars = session.cars
+    engine.fail_next("reset", OSError("esp32 link lost"))
+    result = session.remove_car()
+    assert not result.ok
+    assert session.cars is cars
+    assert engine.reset_configs[-1] is cars.config
+    assert len(engine.reset_configs) == 2
+    assert session.state is RunState.PAUSED
+
+
+def test_failed_resync_moves_to_failed() -> None:
+    session, engine = _make()
+    engine.fail_next("reset", OSError("esp32 link lost"))
+    engine.fail_next("reset", OSError("still lost"))
+    result = session.remove_car()
+    assert not result.ok
+    assert session.state is RunState.FAILED
+
+
+def test_validation_refusal_needs_no_resync() -> None:
+    session, engine = _make()
+    engine.fail_next("reset", RequestFileError([RowProblem(2, "R1", "unserved")]))
+    session.remove_car()
+    assert len(engine.reset_configs) == 1
+
+
+def test_manual_passenger_at_time_zero_counts_as_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session, _, _, builds = _method_session(monkeypatch)
+    assert session.add_passenger(3, 9).ok
+    assert session.choose_method(DispatcherName.FCFS).needs_confirmation
+    assert session.remove_car().needs_confirmation
+    assert builds.calls == []
+    assert session.reset().ok
+    assert session.remove_car().ok
+
+
+def test_restart_into_failed_is_reported_as_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, engine = _make()
+    engine.fail_next("snapshot", EngineFailedError())
+    result = session.remove_car()
+    assert not result.ok
+    assert session.state is RunState.FAILED
+
+
 # --- load_requests and save_results (T025, FR-033, FR-034) ------------------------------------
 
 

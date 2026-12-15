@@ -767,6 +767,15 @@ def test_edit_needs_an_inspected_car_and_edits_it(tk_root: tkinter.Toplevel) -> 
         app.close()
 
 
+def test_closing_the_app_closes_the_car_dialog(tk_root: tkinter.Toplevel) -> None:
+    app, _, _ = _demo_app_asking(tk_root, True)
+    app.cars.add_button.invoke()
+    dialog = app.car_dialog
+    assert dialog is not None
+    app.close()
+    assert not dialog.window.winfo_exists()
+
+
 def test_remove_is_disabled_with_one_car(tk_root: tkinter.Toplevel) -> None:
     app, session, _ = _demo_app_asking(tk_root, True)
     try:

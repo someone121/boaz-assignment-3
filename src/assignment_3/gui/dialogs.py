@@ -190,8 +190,8 @@ class CarDialog:
         if result.ok:
             self.cancel()
             return
-        if result.message is not None:
-            self._error.configure(text="\n".join((result.message.title, *result.message.lines)))
+        if not result.needs_confirmation:  # a declined restart needs no explanation
+            self._error.configure(text=result_lines(result))
 
     def error_text(self) -> str:
         """Return the refusal shown, or an empty string."""

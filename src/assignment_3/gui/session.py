@@ -23,12 +23,14 @@ from assignment_3.engine import (
     EngineApi,
     EngineError,
     LiveMetrics,
+    RequestFileError,
     RequestRejectedError,
     SimulationEngine,
     Snapshot,
     load_engine,
 )
 from assignment_3.model import (
+    ContractValidationError,
     DispatcherName,
     DispatcherParams,
     RuntimeConfig,
@@ -209,6 +211,9 @@ class CommandResult:
 
 _LOG = logging.getLogger(__name__)
 
+# Errors `engine.reset` raises before it touches the dispatcher (engine-api.md `reset`).
+_VALIDATION_ERRORS = (RequestFileError, ContractValidationError)
+
 _FAILED_REFUSAL = UiMessage(
     "warning", "Run failed", ("The run has stopped.", "Press Reset to start again.")
 )
@@ -264,6 +269,7 @@ class RunSession:
         self.message: UiMessage | None = None
         self._closed = False
         self._fresh = False
+        self._manual_added = False
         self._last_snapshot: Snapshot = _idle_snapshot(cars.config)
         self._refresh_snapshot()
 
@@ -396,6 +402,7 @@ class RunSession:
         self._refresh_snapshot()
         if self.state is RunState.FAILED:
             return CommandResult(ok=False, message=self.message)
+        self._manual_added = True
         if self.state is RunState.FINISHED:
             self.state = RunState.RUNNING
             self.clock.restart()
@@ -483,8 +490,7 @@ class RunSession:
             message = message_for(error)
             self.message = message
             return CommandResult(ok=False, message=message)
-        self._restarted()
-        return CommandResult(ok=True)
+        return self._restarted()
 
     def _change_cars(self, change: Callable[[CarList], CarList], confirmed: bool) -> CommandResult:
         """Apply a car-list change and reset the engine to it, restarting ``PAUSED`` at 0.
@@ -509,18 +515,42 @@ class RunSession:
             )
         try:
             self.engine.reset(cars.config)
-        except Exception as error:  # noqa: BLE001 - R6: a refused reset keeps the old run
+        except _VALIDATION_ERRORS as error:
+            # Raised before the dispatcher is touched: the old run is intact.
             return CommandResult(ok=False, message=message_for(error))
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            return self._resync_after_failed_reset(error)
         self.cars = cars
-        self._restarted()
-        return CommandResult(ok=True)
+        return self._restarted()
 
-    def _restarted(self) -> None:
-        """Record that the engine restarted at 0: ``PAUSED``, no message, fresh snapshot."""
+    def _resync_after_failed_reset(self, error: Exception) -> CommandResult:
+        """Undo a reset that failed after validation (engine-api: "reset again").
+
+        The dispatcher may already be configured for the refused building, so the engine
+        is reset to the building the window still shows. If that fails too, the run moves
+        to ``FAILED`` and only Reset is offered.
+        """
+        try:
+            self.engine.reset(self.cars.config)
+        except Exception:  # noqa: BLE001 - R6: the first error is the one to show
+            return self._fail(error)
+        self._restarted()
+        return CommandResult(ok=False, message=message_for(error))
+
+    def _restarted(self) -> CommandResult:
+        """Record that the engine restarted at 0: ``PAUSED``, no message, fresh snapshot.
+
+        Returns:
+            ``ok=True``, or the failure if the first snapshot moved the run to ``FAILED``.
+        """
         self.state = RunState.PAUSED
         self.message = None
+        self._manual_added = False
         self._drop_missing_inspection()
         self._refresh_snapshot()
+        if self.state is RunState.FAILED:
+            return CommandResult(ok=False, message=self.message)
+        return CommandResult(ok=True)
 
     def load_requests(self, path: Path, confirmed: bool = False) -> CommandResult:
         """Run a new request file; the run restarts at 0 (FR-033, research R1).
@@ -565,8 +595,8 @@ class RunSession:
         return CommandResult(ok=True, value=str(folder))
 
     def _started(self) -> bool:
-        """Return whether the run has moved past time 0 (a restart then needs confirmation)."""
-        return self._last_snapshot.time_s > 0
+        """Return whether a restart would lose work: time has moved or a passenger was added."""
+        return self._last_snapshot.time_s > 0 or self._manual_added
 
     def _install(self, built: BuiltEngine) -> CommandResult:
         """Adopt a freshly built engine: close the old dispatcher, restart ``PAUSED`` at 0.
@@ -575,13 +605,14 @@ class RunSession:
         is shown.
         """
         old, self.engine, self.dispatcher = self.dispatcher, built.engine, built.dispatcher
-        self._restarted()
+        restarted = self._restarted()
         try:
             _close_dispatcher(old)
         except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
             _LOG.warning("closing the previous dispatcher failed", exc_info=error)
-            self.message = message_for(error)
-        return CommandResult(ok=True, message=self.message)
+            if restarted.ok:
+                self.message = message_for(error)
+        return CommandResult(ok=restarted.ok, message=self.message)
 
     def inspect(self, elevator_id: str | None) -> CommandResult:
         """Set or clear the inspected car (accepted in every state, FR-019).
