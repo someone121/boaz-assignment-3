@@ -43,6 +43,7 @@ from .view_model import ViewState
 
 __all__ = [
     "DEMO_CONFIG_PATH",
+    "METHOD_NAMES",
     "BuiltEngine",
     "CommandResult",
     "RunSession",
@@ -53,6 +54,9 @@ __all__ = [
     "build_engine_and_dispatcher",
     "open_session",
 ]
+
+METHOD_NAMES: tuple[str, ...] = tuple(name.value for name in DispatcherName)
+"""The selectable dispatchers, in the selector's order (FR-023)."""
 
 DEMO_CONFIG_PATH: Path = Path(__file__).resolve().parents[3] / "config" / "demo_3cars.config.json"
 
@@ -392,6 +396,56 @@ class RunSession:
             self.state = RunState.RUNNING
             self.clock.restart()
         return CommandResult(ok=True, value=request_id)
+
+    def choose_method(self, name: DispatcherName, confirmed: bool = False) -> CommandResult:
+        """Switch the dispatcher; the run restarts at 0 (accepted in any state but ``FAILED``).
+
+        The same method is a no-op. A started run needs ``confirmed``. The new engine is
+        built for the current building (an edited building stays edited); the old dispatcher
+        is closed only after the build succeeded (research R1, FR-023 - FR-025).
+
+        Args:
+            name: The dispatcher to use.
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            ``needs_confirmation`` for a started run without ``confirmed``; a build error is
+            a refusal and keeps the old engine and method.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        if name == self.method:
+            return CommandResult(ok=True)
+        if self._started() and not confirmed:
+            return CommandResult(ok=False, needs_confirmation=True)
+        try:
+            built = build_engine_and_dispatcher(self.source, self.cars, name, self.runtime)
+        except Exception as error:  # noqa: BLE001 - R6: a build error is a refusal
+            return CommandResult(ok=False, message=message_for(error))
+        self.method = name
+        return self._install(built)
+
+    def _started(self) -> bool:
+        """Return whether the run has moved past time 0 (a restart then needs confirmation)."""
+        return self._last_snapshot.time_s > 0
+
+    def _install(self, built: BuiltEngine) -> CommandResult:
+        """Adopt a freshly built engine: close the old dispatcher, restart ``PAUSED`` at 0.
+
+        A failing ``close()`` of the old dispatcher does not undo the switch; its message
+        is shown.
+        """
+        old, self.engine, self.dispatcher = self.dispatcher, built.engine, built.dispatcher
+        self.state = RunState.PAUSED
+        self.message = None
+        self._drop_missing_inspection()
+        self._refresh_snapshot()
+        try:
+            _close_dispatcher(old)
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            _LOG.warning("closing the previous dispatcher failed", exc_info=error)
+            self.message = message_for(error)
+        return CommandResult(ok=True, message=self.message)
 
     def inspect(self, elevator_id: str | None) -> CommandResult:
         """Set or clear the inspected car (accepted in every state, FR-019).

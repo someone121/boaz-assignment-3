@@ -354,6 +354,52 @@ def test_refused_manual_passenger_leaves_the_engine_unchanged() -> None:
         opened.close()
 
 
+def test_switching_method_after_start_restarts_with_the_same_requests(tmp_path: Path) -> None:
+    source, cars = _split_source(tmp_path)
+    cars = _edited_cars(cars)
+    built = session.build_engine_and_dispatcher(source, cars, DispatcherName.FCFS, _runtime())
+    run = session.RunSession(
+        source, _runtime(), cars, built.engine, built.dispatcher, method=DispatcherName.FCFS
+    )
+    try:
+        run.start()
+        run.advance(0.2)
+        assert run.snapshot().time_s > 0
+        assert run.choose_method(DispatcherName.COST_INSERTION).needs_confirmation
+        result = run.choose_method(DispatcherName.COST_INSERTION, confirmed=True)
+        assert result.ok
+        assert (run.snapshot().time_s, run.state) == (0.0, session.RunState.PAUSED)
+        assert run.snapshot().pending_requests == 1
+        assert run.cars is cars
+        assert run.engine.run_to_completion().dispatcher == "CostInsertion"
+    finally:
+        run.close()
+
+
+def test_remote_selected_with_an_unreachable_esp32_runs_on_fallback(tmp_path: Path) -> None:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    runtime = _runtime("FCFS", fallback="FCFS", port=port)
+    source, cars = _split_source(tmp_path)
+    cars = _edited_cars(cars)
+    built = session.build_engine_and_dispatcher(source, cars, DispatcherName.FCFS, runtime)
+    run = session.RunSession(source, runtime, cars, built.engine, built.dispatcher)
+    try:
+        assert run.choose_method(DispatcherName.REMOTE).ok
+        assert isinstance(run.dispatcher, RemoteDispatcher)
+        run.start()
+        for _ in range(10_000):
+            if run.state is session.RunState.FINISHED:
+                break
+            run.advance(run.clock.max_step_s)
+        assert run.state is session.RunState.FINISHED
+        assert run.view_state().method == "Remote"
+        assert run.snapshot().metrics.delivered == 1
+    finally:
+        run.close()
+
+
 def test_from_args_keeps_given_paths(tmp_path: Path) -> None:
     config, requests, runtime = tmp_path / "c.json", tmp_path / "r.csv", tmp_path / "rt.json"
     assert RunSource.from_args(config, requests, runtime) == RunSource(config, requests, runtime)

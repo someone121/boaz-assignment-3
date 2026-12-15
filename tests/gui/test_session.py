@@ -9,16 +9,20 @@ from typing import Any
 import pytest
 from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, snapshot
 
+from assignment_3.dispatch import Esp32SettingsMissingError
 from assignment_3.engine import (
     DispatcherAnswerError,
     EngineFailedError,
     RequestRejectedError,
     SimulationEngine,
 )
+from assignment_3.gui import session as session_module
 from assignment_3.gui.cars import CarList
 from assignment_3.gui.messages import UiMessage
 from assignment_3.gui.pace import MAX_SPEED, MIN_SPEED, FrameClock, SpeedControl
 from assignment_3.gui.session import (
+    METHOD_NAMES,
+    BuiltEngine,
     CommandResult,
     RunSession,
     RunSource,
@@ -591,6 +595,143 @@ def test_add_passenger_engine_failure_moves_to_failed() -> None:
     result = session.add_passenger(0, 5)
     assert not result.ok
     assert session.state is RunState.FAILED
+
+
+# --- choose_method (T021, FR-023 - FR-025, R1) ------------------------------------------------
+
+
+class _Builds:
+    """Stands in for ``build_engine_and_dispatcher``: records calls, returns fresh fakes."""
+
+    def __init__(self, events: list[str], error: Exception | None = None) -> None:
+        self.events = events
+        self.error = error
+        self.calls: list[tuple[Any, ...]] = []
+        self.built: list[tuple[FakeEngine, _Dispatcher]] = []
+
+    def __call__(
+        self, source: RunSource, cars: CarList, method: DispatcherName, runtime: Any
+    ) -> BuiltEngine:
+        self.calls.append((source, cars, method, runtime))
+        self.events.append(f"build {method}")
+        if self.error is not None:
+            raise self.error
+        engine, dispatcher = FakeEngine(cars.config), _Dispatcher()
+        self.built.append((engine, dispatcher))
+        return BuiltEngine(engine, dispatcher)
+
+
+class _LoggingDispatcher(_Dispatcher):
+    def __init__(self, events: list[str]) -> None:
+        super().__init__()
+        self.events = events
+
+    def close(self) -> None:
+        self.events.append("close old")
+        super().close()
+
+
+def _method_session(
+    monkeypatch: pytest.MonkeyPatch, *snapshots: Any, error: Exception | None = None
+) -> tuple[RunSession, FakeEngine, _LoggingDispatcher, _Builds]:
+    events: list[str] = []
+    old = _LoggingDispatcher(events)
+    session, engine = _make(*snapshots, dispatcher=old)
+    builds = _Builds(events, error)
+    monkeypatch.setattr(session_module, "build_engine_and_dispatcher", builds)
+    return session, engine, old, builds
+
+
+def test_method_names_in_order() -> None:
+    assert METHOD_NAMES == ("FCFS", "SCAN", "CostInsertion", "Remote")
+
+
+def test_choosing_the_same_method_is_a_no_op(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, engine, _, builds = _method_session(monkeypatch)
+    assert session.choose_method(session.method).ok
+    assert builds.calls == []
+    assert session.engine is engine
+
+
+def test_choosing_at_time_zero_rebuilds_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, _, old, builds = _method_session(monkeypatch)
+    result = session.choose_method(DispatcherName.FCFS)
+    assert result.ok and not result.needs_confirmation
+    ((source, cars, method, runtime),) = builds.calls
+    assert (source, cars, method, runtime) == (
+        session.source,
+        session.cars,
+        DispatcherName.FCFS,
+        session.runtime,
+    )
+    new_engine, new_dispatcher = builds.built[0]
+    assert session.engine is new_engine
+    assert session.dispatcher is new_dispatcher
+    assert session.method is DispatcherName.FCFS
+    assert old.closed == 1
+    assert session.view_state().method == "FCFS"
+
+
+def test_choosing_on_a_started_run_needs_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, engine, old, builds = _method_session(monkeypatch, snapshot(time_s=12.0))
+    method = session.method
+    result = session.choose_method(DispatcherName.FCFS)
+    assert result.needs_confirmation and not result.ok
+    assert builds.calls == []
+    assert (session.engine, session.method, old.closed) == (engine, method, 0)
+
+
+def test_confirmed_choice_restarts_paused_at_zero_and_keeps_the_cars(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session, _, old, builds = _method_session(monkeypatch, snapshot(time_s=12.0))
+    session.cars = session.cars.with_floors("E2", [0, 10, 12])
+    edited = session.cars
+    session.start()
+    result = session.choose_method(DispatcherName.SCAN, confirmed=True)
+    assert result.ok
+    assert session.state is RunState.PAUSED
+    assert session.snapshot().time_s == 0.0
+    assert session.method is DispatcherName.SCAN
+    assert session.cars is edited
+    assert builds.calls[0][1] is edited
+    assert old.events == ["build SCAN", "close old"]
+
+
+def test_failed_build_keeps_the_old_engine_and_method(monkeypatch: pytest.MonkeyPatch) -> None:
+    error = Esp32SettingsMissingError()
+    session, engine, old, _ = _method_session(monkeypatch, error=error)
+    method = session.method
+    result = session.choose_method(DispatcherName.REMOTE)
+    assert not result.ok
+    assert result.message is not None
+    assert (session.engine, session.method, session.dispatcher) == (engine, method, old)
+    assert old.closed == 0
+    assert session.state is RunState.PAUSED
+
+
+def test_choose_method_refused_in_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    session, engine, _, builds = _method_session(monkeypatch)
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert not session.choose_method(DispatcherName.FCFS).ok
+    assert builds.calls == []
+
+
+def test_old_dispatcher_close_error_does_not_undo_the_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session, _, old, builds = _method_session(monkeypatch)
+
+    def broken_close() -> None:
+        raise OSError("socket gone")
+
+    monkeypatch.setattr(old, "close", broken_close)
+    result = session.choose_method(DispatcherName.FCFS)
+    assert result.ok
+    assert session.engine is builds.built[0][0]
+    assert session.method is DispatcherName.FCFS
 
 
 # --- inspect (T017, FR-019) ------------------------------------------------------------------

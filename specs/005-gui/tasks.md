@@ -353,7 +353,7 @@ in US2; until then the smoke test starts the session directly).
 **Independent Test**: switch FCFS → CostInsertion after starting; confirm; restart at 0:00 with the same building and
 requests; the panel names CostInsertion.
 
-- [ ] T021 [US5] (items 8, 12) Add `choose_method(name, confirmed=False)` to `RunSession` (session-api.md table,
+- [X] T021 [US5] (items 8, 12) Add `choose_method(name, confirmed=False)` to `RunSession` (session-api.md table,
   research R1) (FR-023 – FR-025).
 
   Tests first, in `tests/gui/test_session.py` and `tests/gui/test_session_engine.py`:
