@@ -23,6 +23,7 @@ from assignment_3.engine.api import (
     MetricsSummary,
     OutputFiles,
     RequestFileError,
+    RequestRejectedError,
     RiderView,
     RowProblem,
     Snapshot,
@@ -393,6 +394,49 @@ class SimulationEngine:
             dwell = self._board(car, run, t)
             car.fix_departure_direction()
             car.extend_dwell(dwell)
+
+    def add_request(self, src: int, dst: int) -> str:
+        """Add a passenger at the current time and assign them at once (FR-028, R2.1).
+
+        The request is checked with rule 6 and too-heavy first; a refused one changes nothing
+        and uses no id. An accepted one gets the next id ``M1``, ``M2``, ... and is assigned
+        after every event of the current instant (R2.1): those are handled first, which matters
+        at time 0 before the first ``advance`` and right after a reset. It is allowed on a
+        finished run, which is then unfinished until the passenger is delivered.
+
+        If the dispatcher answers the manual request itself invalidly, the id is not used. If a
+        later event of the same instant fails (for example the re-request of a joiner who does
+        not fit), the id is used: the passenger is part of the run and of its output files.
+
+        Args:
+            src: The floor the passenger calls from.
+            dst: The destination floor.
+
+        Returns:
+            The new request id.
+
+        Raises:
+            EngineFailedError: If an earlier dispatcher answer was invalid.
+            RequestRejectedError: If ``src == dst``, no elevator stops at both floors, or the
+                passenger is heavier than every elevator that does.
+            DispatcherAnswerError: If the dispatcher answers invalidly now; the engine is then
+                failed.
+            RuntimeError: If events at this instant never run out (a bug, as in ``advance``).
+        """
+        self._check_not_failed()
+        t = self._time_s
+        request = Request(f"M{self._manual_counter}", t, src, dst)
+        problems = _building_problems(
+            ((0, request),), self._config.building, self._rng, self._runtime.passenger_weight_kg
+        )
+        if problems:
+            raise RequestRejectedError(src, dst, (problem.message for problem in problems))
+        self._snapshot = None
+        self._process_instant(t)  # events due now come first (time 0, or just after a reset)
+        self._call(self._new_passenger(request, manual=True), t)
+        self._manual_counter += 1
+        self._process_instant(t)  # a joiner's re-request, or a door phase of zero length
+        return request.request_id
 
     # --- snapshots ----------------------------------------------------------------------------
 

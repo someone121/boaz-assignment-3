@@ -384,7 +384,7 @@ requests, reset and finished-run behaviour.
   - live metrics are `None` before any pickup or delivery, and their averages and counts match a hand-worked run;
   - `waiting_at`;
   - `snapshot` works on a failed engine.
-- [ ] T020 [US4] Implement `add_request(src, dst)` in `src/assignment_3/engine/engine.py` (FR-028; clarify Q3, Q4).
+- [X] T020 [US4] Implement `add_request(src, dst)` in `src/assignment_3/engine/engine.py` (FR-028; clarify Q3, Q4).
   - Ids are `M1`, `M2`, …, from `data-model.md Engine run.manual_counter`. The passenger is marked
     `data-model.md PassengerRun.manual`.
   - The request is checked with rule 6 and too-heavy. A refused request raises `RequestRejectedError` with its
