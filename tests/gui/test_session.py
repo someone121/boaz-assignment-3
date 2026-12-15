@@ -516,3 +516,43 @@ def test_a_failed_session_stops_asking_the_engine_for_snapshots() -> None:
     for _ in range(5):
         assert session.snapshot() is last
     assert engine.snapshot_calls == before
+
+
+# --- inspect (T017, FR-019) ------------------------------------------------------------------
+
+
+def test_inspect_sets_and_clears_the_inspected_car() -> None:
+    session, _ = _make()
+    assert session.inspect("E2") == CommandResult(ok=True)
+    assert session.inspected == "E2"
+    assert session.view_state().inspected == "E2"
+    assert session.inspect(None) == CommandResult(ok=True)
+    assert session.inspected is None
+
+
+def test_inspect_missing_car_is_refused_and_keeps_the_old_choice() -> None:
+    session, _ = _make()
+    session.inspect("E1")
+    result = session.inspect("E9")
+    assert not result.ok
+    assert result.message is not None
+    assert "E9" in " ".join(result.message.lines)
+    assert session.inspected == "E1"
+
+
+def test_inspect_is_accepted_in_failed() -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert session.state is RunState.FAILED
+    assert session.inspect("E1").ok
+    assert session.inspected == "E1"
+
+
+def test_inspection_is_dropped_when_its_car_leaves_the_building() -> None:
+    session, _ = _make()
+    session.inspect("E2")
+    session.cars = session.cars.remove_last()
+    session._drop_missing_inspection()
+    assert session.inspected is None

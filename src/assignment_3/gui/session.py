@@ -361,6 +361,35 @@ class RunSession:
         self.speed.slower()
         return CommandResult(ok=True)
 
+    def inspect(self, elevator_id: str | None) -> CommandResult:
+        """Set or clear the inspected car (accepted in every state, FR-019).
+
+        Args:
+            elevator_id: A car of the building, or ``None`` to close the inspector.
+
+        Returns:
+            ``ok=False`` with a message for a car that is not in the building; the
+            previous choice is kept then.
+        """
+        if elevator_id is not None and elevator_id not in self._car_ids():
+            return CommandResult(
+                ok=False,
+                message=UiMessage(
+                    "warning", "No such car", (f"Car {elevator_id} is not in the building.",)
+                ),
+            )
+        self.inspected = elevator_id
+        return CommandResult(ok=True)
+
+    def _car_ids(self) -> tuple[str, ...]:
+        """Return the ids of the building's cars, in config order."""
+        return tuple(e.id for e in self.cars.config.building.elevators)
+
+    def _drop_missing_inspection(self) -> None:
+        """Clear the inspected car when a rebuild removed it from the building."""
+        if self.inspected is not None and self.inspected not in self._car_ids():
+            self.inspected = None
+
     def _to_running(self) -> CommandResult:
         """Move ``PAUSED`` to ``RUNNING`` and restart the frame clock."""
         if (refused := self._refused()) is not None:

@@ -8,8 +8,9 @@ display. This module is display-free: it never imports tkinter.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
-from assignment_3.engine import Direction, DoorState, ElevatorView, Snapshot
+from assignment_3.engine import Direction, DoorState, ElevatorView, RiderView, Snapshot
 from assignment_3.model import SimulationConfig
 
 from .cars import MAX_CARS, MIN_CARS
@@ -23,10 +24,18 @@ __all__ = [
     "ControlStates",
     "FloorView",
     "FrameView",
+    "InspectorView",
+    "PanelView",
+    "RequestRow",
     "ViewState",
+    "avg_wait_text",
     "control_states",
     "frame_view",
+    "inspector_view",
     "not_served_floors",
+    "panel_view",
+    "request_rows",
+    "time_text",
 ]
 
 MAX_MARKERS = 8
@@ -38,6 +47,12 @@ _PAUSED = "PAUSED"
 _RUNNING = "RUNNING"
 _FINISHED = "FINISHED"
 _FAILED = "FAILED"
+_STATE_TEXT = {
+    _PAUSED: "Paused",
+    _RUNNING: "Running",
+    _FINISHED: "Finished",
+    _FAILED: "Failed",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,18 +170,103 @@ class ControlStates:
 
 
 @dataclass(frozen=True, slots=True)
+class PanelView:
+    """The live figures of the side panel (data-model.md ``PanelView``, FR-016, FR-017).
+
+    Attributes:
+        time_text: Simulated time as ``mm:ss`` (minutes may exceed 59).
+        speed_text: The speed, for example ``×4``.
+        method_text: The dispatcher in use.
+        waiting: Passengers waiting at floors now.
+        riding: Passengers inside cars now.
+        delivered: Passengers delivered so far.
+        failed_attempts: Boarding attempts that failed so far.
+        pending: File requests whose call time has not come yet.
+        avg_wait_text: Average wait with one decimal, or ``—`` before the first pickup.
+        state_text: ``Paused``, ``Running``, ``Finished`` or ``Failed``.
+    """
+
+    time_text: str
+    speed_text: str
+    method_text: str
+    waiting: int
+    riding: int
+    delivered: int
+    failed_attempts: int
+    pending: int
+    avg_wait_text: str
+    state_text: str
+
+
+@dataclass(frozen=True, slots=True)
+class RequestRow:
+    """One line of the request list (data-model.md ``RequestRow``, FR-018).
+
+    Attributes:
+        request_id: The current id (a re-request shows ``R17-2``).
+        src: Source floor.
+        dst: Destination floor.
+        elevator_id: The assigned car (waiting) or the car carrying them (riding).
+        status: ``waiting`` or ``riding``.
+    """
+
+    request_id: str
+    src: int
+    dst: int
+    elevator_id: str
+    status: Literal["waiting", "riding"]
+
+
+@dataclass(frozen=True, slots=True)
+class InspectorView:
+    """Everything the inspector shows about one car (data-model.md ``InspectorView``, FR-019).
+
+    Attributes:
+        elevator_id: The car's id.
+        floor: Last floor passed (the floor itself when stopped).
+        direction: Current or departure direction.
+        door: Door state.
+        persons: Persons inside.
+        max_persons: The car's person limit.
+        load_kg: Load inside.
+        max_weight_kg: The car's weight limit.
+        load_text: For example ``2/8 persons, 141.5/600.0 kg``.
+        stops: Planned stops in serving order.
+        riders: The passengers inside (id, source, destination, weight), boarding order.
+    """
+
+    elevator_id: str
+    floor: int
+    direction: Direction
+    door: DoorState
+    persons: int
+    max_persons: int
+    load_kg: float
+    max_weight_kg: float
+    load_text: str
+    stops: tuple[int, ...]
+    riders: tuple[RiderView, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class FrameView:
-    """Everything one frame draws (data-model.md ``FrameView``; panel parts come in US3).
+    """Everything one frame draws (data-model.md ``FrameView``).
 
     Attributes:
         cars: One view per car, in config order.
         floors: Floors with waiting passengers, lowest first.
         controls: Which controls are enabled.
+        panel: The live figures.
+        requests: The request list: waiting in call order, then riders in config order.
+        inspector: The inspected car, or ``None`` (none chosen, or the car is gone).
     """
 
     cars: tuple[CarView, ...]
     floors: tuple[FloorView, ...]
     controls: ControlStates
+    panel: PanelView
+    requests: tuple[RequestRow, ...]
+    inspector: InspectorView | None
 
 
 _ONLY_RESET = ControlStates(
@@ -271,6 +371,106 @@ def frame_view(
         cars=cars,
         floors=floors,
         controls=control_states(view_state, len(elevators), snapshot.time_s),
+        panel=panel_view(snapshot, view_state),
+        requests=request_rows(snapshot),
+        inspector=inspector_view(snapshot, view_state),
+    )
+
+
+def time_text(time_s: float) -> str:
+    """Return simulated time as ``mm:ss``, whole seconds rounded down (59.9 s is ``00:59``)."""
+    minutes, seconds = divmod(int(time_s), 60)
+    return f"{minutes:02d}:{seconds:02d}"
+
+
+def avg_wait_text(avg_wait_s: float | None) -> str:
+    """Return the average wait with one decimal, or ``—`` when there is no data yet."""
+    return "—" if avg_wait_s is None else f"{avg_wait_s:.1f} s"
+
+
+def panel_view(snapshot: Snapshot, view_state: ViewState) -> PanelView:
+    """Build the panel figures; every number is a snapshot field (FR-004, FR-016).
+
+    Args:
+        snapshot: The engine's snapshot.
+        view_state: The session's view state.
+
+    Returns:
+        The panel figures.
+    """
+    metrics = snapshot.metrics
+    return PanelView(
+        time_text=time_text(snapshot.time_s),
+        speed_text=view_state.speed_text,
+        method_text=view_state.method,
+        waiting=metrics.waiting,
+        riding=metrics.riding,
+        delivered=metrics.delivered,
+        failed_attempts=metrics.failed_attempts,
+        pending=snapshot.pending_requests,
+        avg_wait_text=avg_wait_text(metrics.avg_wait_s),
+        state_text=_STATE_TEXT.get(view_state.state, view_state.state.title()),
+    )
+
+
+def request_rows(snapshot: Snapshot) -> tuple[RequestRow, ...]:
+    """Build the request list: waiting passengers in call order, then riders in config order.
+
+    Call order across floors is the original call time; equal times keep the snapshot's
+    order (floors ascending, each floor already in call order), so ids are never compared
+    as text.
+
+    Args:
+        snapshot: The engine's snapshot.
+
+    Returns:
+        One row per waiting or riding passenger.
+    """
+    people = [w for group in snapshot.floors for w in group.waiting]
+    people.sort(key=lambda w: w.original_time_s)
+    waiting_rows = tuple(
+        RequestRow(w.request_id, w.src, w.dst, w.elevator_id, "waiting") for w in people
+    )
+    riding_rows = tuple(
+        RequestRow(r.request_id, r.src, r.dst, car.elevator_id, "riding")
+        for car in snapshot.elevators
+        for r in car.riders
+    )
+    return waiting_rows + riding_rows
+
+
+def inspector_view(snapshot: Snapshot, view_state: ViewState) -> InspectorView | None:
+    """Build the inspector of the inspected car, or ``None`` when there is none to show.
+
+    Args:
+        snapshot: The engine's snapshot.
+        view_state: The session's view state (``inspected`` and the car limits).
+
+    Returns:
+        The inspector, or ``None`` when no car is inspected or it is not in the building.
+    """
+    wanted = view_state.inspected
+    if wanted is None:
+        return None
+    limits = next((e for e in view_state.config.building.elevators if e.id == wanted), None)
+    seen = next((e for e in snapshot.elevators if e.elevator_id == wanted), None)
+    if limits is None or seen is None:
+        return None
+    return InspectorView(
+        elevator_id=seen.elevator_id,
+        floor=seen.floor,
+        direction=seen.direction,
+        door=seen.door,
+        persons=seen.persons,
+        max_persons=limits.max_persons,
+        load_kg=seen.load_kg,
+        max_weight_kg=limits.max_weight_kg,
+        load_text=(
+            f"{seen.persons}/{limits.max_persons} persons, "
+            f"{seen.load_kg:.1f}/{limits.max_weight_kg:.1f} kg"
+        ),
+        stops=seen.queue,
+        riders=seen.riders,
     )
 
 

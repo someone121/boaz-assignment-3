@@ -8,17 +8,22 @@ from pathlib import Path
 import pytest
 from tests.gui.conftest import car_view, rider, snapshot, waiting
 
-from assignment_3.engine import Direction, DoorState, Snapshot
+from assignment_3.engine import Direction, DoorState, LiveMetrics, Snapshot
 from assignment_3.gui.layout import Layout
 from assignment_3.gui.pace import MAX_SPEED, MIN_SPEED
 from assignment_3.gui.theme import DARK
 from assignment_3.gui.view_model import (
     MAX_MARKERS,
     ControlStates,
+    InspectorView,
+    PanelView,
+    RequestRow,
     ViewState,
+    avg_wait_text,
     control_states,
     frame_view,
     not_served_floors,
+    time_text,
 )
 from assignment_3.model import SimulationConfig, load_simulation_config
 
@@ -226,3 +231,181 @@ def test_frame_carries_the_controls(config: SimulationConfig, layout: Layout) ->
     frame = frame_view(snap, layout, DARK, state)
     assert frame.controls == control_states(state, car_count=2, time_s=4.0)
     assert isinstance(frame.controls, ControlStates)
+
+
+# --- T017: panel figures, request list and inspector (FR-016 - FR-019) ---------------------
+
+
+@pytest.mark.parametrize(
+    ("time_s", "text"),
+    [(0.0, "00:00"), (59.9, "00:59"), (61.0, "01:01"), (3600.0, "60:00"), (6000.5, "100:00")],
+)
+def test_time_text_is_minutes_and_seconds(time_s: float, text: str) -> None:
+    assert time_text(time_s) == text
+
+
+@pytest.mark.parametrize(
+    ("avg", "text"), [(None, "—"), (0.0, "0.0 s"), (12.345, "12.3 s"), (7.26, "7.3 s")]
+)
+def test_avg_wait_text(avg: float | None, text: str) -> None:
+    assert avg_wait_text(avg) == text
+
+
+@pytest.mark.parametrize(
+    ("state", "text"),
+    [("PAUSED", "Paused"), ("RUNNING", "Running"), ("FINISHED", "Finished"), ("FAILED", "Failed")],
+)
+def test_panel_state_text_follows_the_state(
+    config: SimulationConfig, layout: Layout, state: str, text: str
+) -> None:
+    snap = snapshot(elevators=[car_view("E1"), car_view("E2")])
+    assert frame_view(snap, layout, DARK, _state(config, state=state)).panel.state_text == text
+
+
+def test_panel_counts_come_from_the_snapshot(config: SimulationConfig, layout: Layout) -> None:
+    metrics = LiveMetrics(
+        avg_wait_s=4.56, avg_total_s=9.0, waiting=3, riding=2, delivered=7, failed_attempts=1
+    )
+    snap = snapshot(
+        time_s=75.2,
+        elevators=[car_view("E1"), car_view("E2")],
+        metrics=metrics,
+        pending_requests=11,
+    )
+    panel = frame_view(snap, layout, DARK, _state(config)).panel
+    assert panel == PanelView(
+        time_text="01:15",
+        speed_text="×1",
+        method_text="FCFS",
+        waiting=3,
+        riding=2,
+        delivered=7,
+        failed_attempts=1,
+        pending=11,
+        avg_wait_text="4.6 s",
+        state_text="Paused",
+    )
+
+
+def test_request_rows_list_waiting_then_riders(config: SimulationConfig, layout: Layout) -> None:
+    snap = snapshot(
+        elevators=[
+            car_view("E1", riders=[rider("R2", src=0, dst=5), rider("R9", src=1, dst=7)]),
+            car_view("E2", riders=[rider("R1", src=12, dst=0)]),
+        ],
+        waiting_by_floor={
+            3: [waiting("R5", src=3, dst=0, elevator_id="E2", call_time_s=9.0)],
+            6: [
+                waiting(
+                    "R17-2",
+                    src=6,
+                    dst=1,
+                    elevator_id="E1",
+                    call_time_s=20.0,
+                    original_request_id="R17",
+                    original_time_s=4.0,
+                )
+            ],
+        },
+    )
+    rows = frame_view(snap, layout, DARK, _state(config)).requests
+    assert rows == (
+        RequestRow("R17-2", 6, 1, "E1", "waiting"),
+        RequestRow("R5", 3, 0, "E2", "waiting"),
+        RequestRow("R2", 0, 5, "E1", "riding"),
+        RequestRow("R9", 1, 7, "E1", "riding"),
+        RequestRow("R1", 12, 0, "E2", "riding"),
+    )
+
+
+def test_request_rows_keep_floor_call_order_for_equal_times(
+    config: SimulationConfig, layout: Layout
+) -> None:
+    snap = snapshot(
+        elevators=[car_view("E1"), car_view("E2")],
+        waiting_by_floor={
+            2: [waiting("R10", src=2, dst=0, call_time_s=5.0)],
+            1: [waiting("R9", src=1, dst=0), waiting("R11", src=1, dst=4, call_time_s=5.0)],
+        },
+    )
+    ids = [row.request_id for row in frame_view(snap, layout, DARK, _state(config)).requests]
+    assert ids == ["R9", "R11", "R10"]
+
+
+def test_no_inspector_without_an_inspected_car(config: SimulationConfig, layout: Layout) -> None:
+    snap = snapshot(elevators=[car_view("E1"), car_view("E2")])
+    assert frame_view(snap, layout, DARK, _state(config)).inspector is None
+
+
+def test_inspector_is_none_when_its_car_is_gone(config: SimulationConfig, layout: Layout) -> None:
+    snap = snapshot(elevators=[car_view("E1"), car_view("E2")])
+    assert frame_view(snap, layout, DARK, _state(config, inspected="E7")).inspector is None
+
+
+def test_inspector_shows_the_car(config: SimulationConfig, layout: Layout) -> None:
+    riders = [rider("R3", src=0, dst=8, weight_kg=81.5), rider("M1", src=2, dst=9, weight_kg=60.0)]
+    snap = snapshot(
+        elevators=[
+            car_view("E1"),
+            car_view(
+                "E2",
+                position=4.4,
+                floor=4,
+                direction=Direction.UP,
+                riders=riders,
+                queue=[8, 9],
+            ),
+        ]
+    )
+    inspector = frame_view(snap, layout, DARK, _state(config, inspected="E2")).inspector
+    limits = config.building.elevators[1]
+    assert inspector == InspectorView(
+        elevator_id="E2",
+        floor=4,
+        direction=Direction.UP,
+        door=DoorState.CLOSED,
+        persons=2,
+        max_persons=limits.max_persons,
+        load_kg=141.5,
+        max_weight_kg=limits.max_weight_kg,
+        load_text=f"2/{limits.max_persons} persons, 141.5/{limits.max_weight_kg:.1f} kg",
+        stops=(8, 9),
+        riders=tuple(riders),
+    )
+
+
+def test_recorded_run_inspector_matches_every_car(
+    recorded_run: tuple[SimulationConfig, tuple[Snapshot, ...]],
+) -> None:
+    """SC-001 for the inspector: every field equals the engine's view of that car."""
+    run_config, snaps = recorded_run
+    run_layout = Layout.build(
+        900, 700, run_config.building.floors, len(run_config.building.elevators)
+    )
+    for snap in snaps:
+        for seen in snap.elevators:
+            state = _state(run_config, inspected=seen.elevator_id)
+            inspector = frame_view(snap, run_layout, DARK, state).inspector
+            assert inspector is not None
+            assert (inspector.elevator_id, inspector.floor) == (seen.elevator_id, seen.floor)
+            assert (inspector.direction, inspector.door) == (seen.direction, seen.door)
+            assert (inspector.persons, inspector.load_kg) == (seen.persons, seen.load_kg)
+            assert inspector.stops == seen.queue
+            assert [(r.request_id, r.src, r.dst, r.weight_kg) for r in inspector.riders] == [
+                (r.request_id, r.src, r.dst, r.weight_kg) for r in seen.riders
+            ]
+
+
+def test_recorded_run_request_rows_match_the_counts(
+    recorded_run: tuple[SimulationConfig, tuple[Snapshot, ...]],
+) -> None:
+    run_config, snaps = recorded_run
+    run_layout = Layout.build(
+        900, 700, run_config.building.floors, len(run_config.building.elevators)
+    )
+    for snap in snaps:
+        frame = frame_view(snap, run_layout, DARK, _state(run_config))
+        statuses = [row.status for row in frame.requests]
+        assert statuses.count("waiting") == snap.metrics.waiting == frame.panel.waiting
+        assert statuses.count("riding") == snap.metrics.riding == frame.panel.riding
+        assert frame.panel.pending == snap.pending_requests

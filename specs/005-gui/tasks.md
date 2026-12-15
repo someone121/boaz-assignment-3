@@ -296,7 +296,7 @@ in US2; until then the smoke test starts the session directly).
 
 **Independent Test**: every number in the panel and the inspector equals the engine's figures at that moment.
 
-- [ ] T017 [US3] (items 8, 9) Add `PanelView` (`data-model.md PanelView.time_text`, `PanelView.avg_wait_text`,
+- [X] T017 [US3] (items 8, 9) Add `PanelView` (`data-model.md PanelView.time_text`, `PanelView.avg_wait_text`,
   `PanelView.state_text`), `RequestRow` (`data-model.md RequestRow.status`) and `InspectorView` (`data-model.md
   InspectorView.stops`, `InspectorView.riders`, plus the plain fields listed there) to `view_model.py`, and
   `inspect(elevator_id | None)` to `RunSession` (FR-016 – FR-019).
