@@ -411,7 +411,7 @@ invalid floor edit is refused with the rule.
 **Independent Test**: load a file → restart at 0:00 with it; save → the three files, `output.csv` equal to headless
 when finished.
 
-- [ ] T025 [US7] (items 8, 10) Add `load_requests(path, confirmed=False)` and `save_results(folder)` to `RunSession`
+- [X] T025 [US7] (items 8, 10) Add `load_requests(path, confirmed=False)` and `save_results(folder)` to `RunSession`
   (session-api.md table, research R1) (FR-033, FR-034).
 
   Tests first, in `tests/gui/test_session.py` and `tests/gui/test_session_engine.py`:

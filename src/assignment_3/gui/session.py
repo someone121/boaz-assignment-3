@@ -10,7 +10,7 @@ import json
 import logging
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import NamedTuple
@@ -521,6 +521,48 @@ class RunSession:
         self.message = None
         self._drop_missing_inspection()
         self._refresh_snapshot()
+
+    def load_requests(self, path: Path, confirmed: bool = False) -> CommandResult:
+        """Run a new request file; the run restarts at 0 (FR-033, research R1).
+
+        The file is checked against the building the window shows, edited or not.
+
+        Args:
+            path: The request file.
+            confirmed: The user agreed to restart a started run.
+
+        Returns:
+            ``needs_confirmation`` on a started run without ``confirmed``; any load error is a
+            refusal listing every problem, the old source and engine kept.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        if self._started() and not confirmed:
+            return CommandResult(ok=False, needs_confirmation=True)
+        source = replace(self.source, requests_path=path)
+        try:
+            built = build_engine_and_dispatcher(source, self.cars, self.method, self.runtime)
+        except Exception as error:  # noqa: BLE001 - R6: a load error is a refusal
+            return CommandResult(ok=False, message=message_for(error))
+        self.source = source
+        return self._install(built)
+
+    def save_results(self, folder: Path) -> CommandResult:
+        """Write ``output.csv``, ``failed_requests.csv`` and ``metrics.json`` (FR-034).
+
+        Args:
+            folder: The output folder.
+
+        Returns:
+            ``value`` = the folder; a write error is shown and the run goes on unchanged.
+        """
+        if (refused := self._refused()) is not None:
+            return refused
+        try:
+            self.engine.write_outputs(folder)
+        except Exception as error:  # noqa: BLE001 - R6: nothing escapes the session
+            return CommandResult(ok=False, message=message_for(error))
+        return CommandResult(ok=True, value=str(folder))
 
     def _started(self) -> bool:
         """Return whether the run has moved past time 0 (a restart then needs confirmation)."""

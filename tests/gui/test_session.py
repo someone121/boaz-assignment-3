@@ -13,6 +13,7 @@ from assignment_3.dispatch import Esp32SettingsMissingError
 from assignment_3.engine import (
     DispatcherAnswerError,
     EngineFailedError,
+    OutputWriteError,
     RequestFileError,
     RequestRejectedError,
     RowProblem,
@@ -854,6 +855,83 @@ def test_failed_reset_keeps_the_state_and_shows_the_error() -> None:
     assert not result.ok
     assert result.message is not None
     assert session.state is RunState.PAUSED
+
+
+# --- load_requests and save_results (T025, FR-033, FR-034) ------------------------------------
+
+
+def test_load_requests_on_a_started_run_needs_confirmation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    session, engine, _, builds = _method_session(monkeypatch, snapshot(time_s=3.0))
+    source = session.source
+    result = session.load_requests(tmp_path / "r.csv")
+    assert result.needs_confirmation and not result.ok
+    assert builds.calls == []
+    assert (session.source, session.engine) == (source, engine)
+
+
+def test_confirmed_load_rebuilds_with_the_new_file_and_current_cars(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    session, _, old, builds = _method_session(monkeypatch, snapshot(time_s=3.0))
+    path = tmp_path / "r.csv"
+    result = session.load_requests(path, confirmed=True)
+    assert result.ok
+    ((source, cars, method, _),) = builds.calls
+    assert source == RunSource(session.source.config_path, path, session.source.runtime_path)
+    assert (cars, method) == (session.cars, session.method)
+    assert session.source.requests_path == path
+    assert session.engine is builds.built[0][0]
+    assert session.state is RunState.PAUSED
+    assert old.closed == 1
+
+
+def test_failed_load_keeps_the_old_source_and_engine(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    error = RequestFileError([RowProblem(1, None, "bad header"), RowProblem(3, "R2", "floor 99")])
+    session, engine, old, _ = _method_session(monkeypatch, error=error)
+    source = session.source
+    result = session.load_requests(tmp_path / "bad.csv")
+    assert not result.ok
+    assert result.message is not None and len(result.message.lines) == 2
+    assert (session.source, session.engine, old.closed) == (source, engine, 0)
+
+
+def test_load_requests_refused_in_failed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    session, engine, _, builds = _method_session(monkeypatch)
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert not session.load_requests(tmp_path / "r.csv").ok
+    assert builds.calls == []
+
+
+def test_save_results_writes_through_the_engine(tmp_path: Path) -> None:
+    session, engine = _make()
+    result = session.save_results(tmp_path)
+    assert (result.ok, result.value) == (True, str(tmp_path))
+    assert engine.written_folders == [tmp_path]
+
+
+def test_save_error_is_shown_and_the_run_goes_on(tmp_path: Path) -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("write_outputs", OutputWriteError(tmp_path, "read-only folder"))
+    result = session.save_results(tmp_path)
+    assert not result.ok
+    assert result.message is not None and result.message.level == "error"
+    assert session.state is RunState.RUNNING
+
+
+def test_save_results_refused_in_failed(tmp_path: Path) -> None:
+    session, engine = _make()
+    session.start()
+    engine.fail_next("advance", EngineFailedError())
+    session.advance(0.1)
+    assert not session.save_results(tmp_path).ok
+    assert engine.written_folders == []
 
 
 # --- inspect (T017, FR-019) ------------------------------------------------------------------

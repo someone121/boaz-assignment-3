@@ -443,6 +443,73 @@ def test_adding_a_car_resets_the_real_engine(tmp_path: Path) -> None:
         run.close()
 
 
+def _demo_run(tmp_path: Path, cars: CarList | None = None) -> session.RunSession:
+    """A session on the split building without a request file."""
+    config_path = _write_config(tmp_path, _split_building())
+    source = RunSource(config_path, None, None)
+    cars = cars if cars is not None else CarList.from_document(_split_building())
+    built = session.build_engine_and_dispatcher(source, cars, DispatcherName.FCFS, _runtime())
+    return session.RunSession(source, _runtime(), cars, built.engine, built.dispatcher)
+
+
+def test_loading_a_file_after_start_restarts_with_it(tmp_path: Path) -> None:
+    run = _demo_run(tmp_path, _edited_cars(CarList.from_document(_split_building())))
+    try:
+        run.add_passenger(0, 2)
+        run.start()
+        run.advance(0.2)
+        path = _write_requests(tmp_path, ["R1,1.000,1,2", "R2,2.000,2,0"])
+        assert run.load_requests(path).needs_confirmation
+        assert run.load_requests(path, confirmed=True).ok
+        assert run.source.requests_path == path
+        assert (run.snapshot().time_s, run.snapshot().pending_requests) == (0.0, 2)
+        assert run.engine.run_to_completion().delivered == 2
+    finally:
+        run.close()
+
+
+def test_request_file_is_checked_against_the_building_shown(tmp_path: Path) -> None:
+    run = _demo_run(tmp_path)
+    try:
+        path = _write_requests(tmp_path, ["R1,1.000,1,2"])
+        result = run.load_requests(path)
+        assert not result.ok
+        assert result.message is not None and result.message.lines
+        assert run.source.requests_path is None
+        run.cars = _edited_cars(run.cars)
+        assert run.load_requests(path).ok
+    finally:
+        run.close()
+
+
+def test_bad_request_file_lists_every_problem(tmp_path: Path) -> None:
+    run = _demo_run(tmp_path)
+    try:
+        path = tmp_path / "bad.csv"
+        path.write_text("id,time,src,dst\nR1,0.000,0,99\n", encoding="utf-8")
+        result = run.load_requests(path)
+        assert not result.ok
+        assert result.message is not None and result.message.lines
+        assert run.source.requests_path is None
+    finally:
+        run.close()
+
+
+def test_save_results_writes_the_three_files(tmp_path: Path) -> None:
+    run = _demo_run(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    try:
+        run.add_passenger(0, 1)
+        run.engine.run_to_completion()
+        result = run.save_results(out)
+        assert (result.ok, result.value) == (True, str(out))
+        names = {"output.csv", "failed_requests.csv", "metrics.json"}
+        assert names <= {p.name for p in out.iterdir()}
+    finally:
+        run.close()
+
+
 def test_from_args_keeps_given_paths(tmp_path: Path) -> None:
     config, requests, runtime = tmp_path / "c.json", tmp_path / "r.csv", tmp_path / "rt.json"
     assert RunSource.from_args(config, requests, runtime) == RunSource(config, requests, runtime)
