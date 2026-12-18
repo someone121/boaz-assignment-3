@@ -169,7 +169,7 @@ Push the branch at the end of every phase.
   - the stop order, the stop times, `_idle_direction` (riders win ties), and `_check_floors` returning a refusal status when `src == dst` or a floor is not served;
   - the work arrays are static.
   - Tests in `test/test_sweep/`: at least 15 plans (idle, up, down, reversal, mixed riders and waiting, partial-floor elevator), compared with Python's `estimate_plan` output (stop floors exactly, times bit for bit). The expected values come from a committed generator `firmware/esp32/test/gen/gen_sweep_cases.py`.
-- [ ] T013 [US1] Port `fcfs.py` to `firmware/esp32/lib/elevator_core/fcfs.{h,cpp}` and register it in the dispatcher (items 5, 11).
+- [x] T013 [US1] Port `fcfs.py` to `firmware/esp32/lib/elevator_core/fcfs.{h,cpp}` and register it in the dispatcher (items 5, 11).
   - Unit tests in `test/test_fcfs/`: the free time and the choice, including `src == dst` being answered.
   - Green: `fcfs_basic`, `fcfs_edge`, `fcfs_soak` and `fcfs_example` pass in T009's harness.
 - [ ] T014 [US1] Port `scan.py` to `firmware/esp32/lib/elevator_core/scan.{h,cpp}` and register it (items 5, 11).
