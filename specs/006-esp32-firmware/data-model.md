@@ -79,9 +79,10 @@ Read from a line with key `building`. Only the fields the algorithms use are kep
 | Field | Type |
 |---|---|
 | `seq` | uint32, assignment order (drop the smallest when a 65th arrives) |
-| `request_id` | char[64] |
 | `src`, `dst` | int32 |
 | `phase` | Waiting / Riding (from `_classify` against the elevator's queue) |
+
+Python also keeps the `request_id`, but no rule ever reads it. The board leaves it out, which saves 64 KB of RAM (16 × 64 entries × 64 bytes); the `Response` echoes the id from the `Request` itself.
 
 `reconcile(index, state)` runs for every elevator after the states check and before `candidates`, exactly as in Python ([research R4](research.md#r4-porting-the-algorithms-module-for-module)):
 1. a passenger whose `dst` is not in the queue is delivered and removed;

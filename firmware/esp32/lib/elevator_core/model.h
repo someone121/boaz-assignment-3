@@ -57,6 +57,13 @@ struct ElevatorConfig {
     BoardingTime boarding_time_s;
 };
 
+/// The SimulationConfig fields the algorithms use.
+struct SimulationConfigIn {
+    Floors floors;
+    int elevator_count = 0;
+    ElevatorConfig elevators[MAX_ELEVATORS];
+};
+
 /// The dispatch algorithm; chosen on the device, applied at SimulationConfig.
 enum class Algorithm : std::uint8_t { Fcfs, Scan, CostInsertion };
 
@@ -66,7 +73,6 @@ enum class Phase : std::uint8_t { Waiting, Riding };
 /// A passenger CostInsertion assigned to an elevator and still expects to serve.
 struct RememberedPassenger {
     std::uint32_t seq = 0;  ///< Assignment order; the smallest is dropped first.
-    char request_id[ID_BUFFER_BYTES] = {};
     std::int32_t src = 0;
     std::int32_t dst = 0;
     Phase phase = Phase::Waiting;
@@ -91,6 +97,9 @@ struct Model {
 
     /// Back to the unconfigured state: everything cleared, next_seq 0, default settings.
     void reset();
+
+    /// Resets, then takes the elevators of config and the settings of this run.
+    void configure(const SimulationConfigIn& config, Algorithm chosen, double chosen_alpha);
 
     /// Index (config order) of the elevator with this exact id, or -1. Equality only.
     int index_of(const char* id) const;

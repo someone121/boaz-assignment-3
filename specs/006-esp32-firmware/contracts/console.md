@@ -22,6 +22,6 @@ Every log line starts with `[dispatch] `. The board logs:
 - at boot and on every applied change: the `show` line (FR-010);
 - `client connected <ip>` / `client replaced <old-ip> by <new-ip>` / `client closed`;
 - `configured: <n> elevators, algo=<name> alpha=<value>`;
-- `dropped: <reason>` for every dropped line or unanswered request, where `<reason>` is one of `not json`, `bad number`, `line too long`, `unknown message`, `not configured`, `config refused: <field>`, `config over limits: <limit>`, `state refused: <field>`, `unknown elevator <id>`, `duplicate state <id>`, `missing states`, `id too long`, `no elevator serves <src>-><dst>`.
+- `dropped: <reason>` for every dropped line or unanswered request, where `<reason>` is one of `not json`, `bad number`, `line too long`, `unknown message`, `not configured`, `config refused: <field>`, `config over limits: <limit>`, `state refused: <field>`, `unknown elevator <id>`, `duplicate state <id>`, `missing states`, `id too long`, `no elevator serves <src>-><dst>`, `request refused: <field>`, `src equals dst` (CostInsertion only), `no plan`, `score not finite`, `no memory` (a line too big for the JSON arena).
 
 Logs never go to the TCP client (spec FR-004).

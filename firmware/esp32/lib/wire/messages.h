@@ -11,6 +11,7 @@
 #include <cstdint>
 
 #include "arena.h"
+#include "contract_input.h"
 #include "core_limits.h"
 #include "model.h"
 
@@ -38,34 +39,6 @@ enum class ReadStatus : std::uint8_t {
 /// Short lowercase reason, used in the board's "dropped:" log lines.
 const char* to_string(ReadStatus status);
 
-/// The SimulationConfig fields the algorithms use.
-struct SimulationConfigIn {
-    Floors floors;
-    int elevator_count = 0;
-    ElevatorConfig elevators[MAX_ELEVATORS];
-};
-
-/// One ElevatorState line.
-struct ElevatorStateIn {
-    char elevator_id[ID_BUFFER_BYTES] = {};
-    double time_s = 0.0;
-    std::int32_t floor = 0;
-    std::int32_t queue[MAX_QUEUE] = {};
-    int queue_len = 0;
-    bool has_persons = false;  ///< Absent or null counts as room (004 FR-003).
-    std::int32_t persons = 0;
-    bool has_load_kg = false;  ///< Absent or null counts as room.
-    double load_kg = 0.0;
-};
-
-/// One Request line.
-struct RequestIn {
-    char request_id[ID_BUFFER_BYTES] = {};
-    double time_s = 0.0;
-    std::int32_t src = 0;
-    std::int32_t dst = 0;
-};
-
 /// Reads contract lines. Large (tens of KB): keep it static.
 class MessageReader {
 public:
@@ -80,7 +53,12 @@ public:
     /// other status, the struct of the line's kind may be half written: use none of it.
     ReadStatus read(const char* line, std::size_t len);
 
+    /// Whether the last line was an object with building, queue or src, read well or not.
+    bool classified() const { return classified_; }
+    /// The last classified line's kind; meaningful only while classified() is true.
     LineKind kind() const { return kind_; }
+    /// The contract field that refused the last classified line (for the log).
+    const char* field() const { return field_; }
     const SimulationConfigIn& config() const { return config_; }
     const ElevatorStateIn& state() const { return state_; }
     const RequestIn& request() const { return request_; }
@@ -91,6 +69,8 @@ private:
     char quoted_[QUOTED_LINE_BYTES];
     ArenaAllocator arena_;
     LineKind kind_ = LineKind::Request;
+    bool classified_ = false;
+    const char* field_ = "";
     SimulationConfigIn config_;
     ElevatorStateIn state_;
     RequestIn request_;

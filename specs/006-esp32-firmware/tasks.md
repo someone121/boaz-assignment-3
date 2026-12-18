@@ -136,7 +136,7 @@ Push the branch at the end of every phase.
 
 **Independent Test**: `pio test -d firmware/esp32 -e native -f test_parity_vectors` reports 15 files, 0 mismatches.
 
-- [ ] T008 [US1] Dispatcher interface, Settings and Session in `firmware/esp32/lib/elevator_core/dispatcher.h` and `firmware/esp32/lib/wire/session.{h,cpp}` (item 11; data-model.md **Session state machine**, **Collection**, **Settings.algo**, **Settings.alpha**, **Settings.pending**; contracts/device-server.md).
+- [x] T008 [US1] Dispatcher interface, Settings and Session in `firmware/esp32/lib/elevator_core/dispatcher.h` and `firmware/esp32/lib/wire/session.{h,cpp}` (item 11; data-model.md **Session state machine**, **Collection**, **Settings.algo**, **Settings.alpha**, **Settings.pending**; contracts/device-server.md).
   - **Settings**: the `Settings` struct and its API are defined here (stage a change; apply it at `SimulationConfig`). T021's console only parses commands into it.
   - Tests in `test/test_session/`, using a fake dispatcher that records calls:
     - every row of the device-server.md "Per line" table;

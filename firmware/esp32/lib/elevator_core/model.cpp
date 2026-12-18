@@ -59,6 +59,16 @@ void Model::reset() {
     for (ElevatorConfig& elevator : elevators) elevator.floors.clear();
 }
 
+void Model::configure(const SimulationConfigIn& config, Algorithm chosen, double chosen_alpha) {
+    reset();
+    algorithm = chosen;
+    alpha = chosen_alpha;
+    building_floors = config.floors;
+    elevator_count = config.elevator_count;
+    std::copy(config.elevators, config.elevators + config.elevator_count, elevators);
+    configured = true;
+}
+
 int Model::index_of(const char* id) const {
     for (int i = 0; i < elevator_count; ++i) {
         if (std::strcmp(elevators[i].id, id) == 0) return i;

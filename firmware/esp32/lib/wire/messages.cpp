@@ -30,6 +30,15 @@ std::int32_t g_list_values[MAX_LIST_FLOORS];
         if (status_ != ReadStatus::Ok) return status_; \
     } while (0)
 
+// The field being read, so a refused line can be logged with it (contracts/console.md).
+const char* g_field = "";
+
+template <typename Object>  // JsonObjectConst or JsonVariantConst
+JsonVariantConst at(Object object, const char* name) {
+    g_field = name;
+    return object[name];
+}
+
 bool has_key(JsonObjectConst object, const char* name) {
     for (JsonPairConst pair : object) {
         if (std::strcmp(pair.key().c_str(), name) == 0) return true;
@@ -102,8 +111,9 @@ ReadStatus read_floors(JsonVariantConst value, Floors* out) {
     if (value.is<JsonObjectConst>()) {
         std::int32_t lowest = 0;
         std::int32_t highest = 0;
-        RETURN_IF_BAD(read_int(value["min"], &lowest));
-        RETURN_IF_BAD(read_int(value["max"], &highest));
+        RETURN_IF_BAD(read_int(at(value, "min"), &lowest));
+        RETURN_IF_BAD(read_int(at(value, "max"), &highest));
+        g_field = "floors";
         return floors_status(Floors::from_range(lowest, highest, out));
     }
     if (!value.is<JsonArrayConst>()) return ReadStatus::WrongType;
@@ -118,33 +128,33 @@ ReadStatus read_elevator(JsonVariantConst value, ElevatorConfig* out) {
     if (value.isNull()) return ReadStatus::MissingField;
     if (!value.is<JsonObjectConst>()) return ReadStatus::WrongType;
     *out = ElevatorConfig{};
-    RETURN_IF_BAD(read_id(value["id"], out->id));
-    RETURN_IF_BAD(read_floors(value["floors"], &out->floors));
-    RETURN_IF_BAD(read_int(value["initial_floor"], &out->initial_floor));
-    RETURN_IF_BAD(read_positive(value["max_weight_kg"], &out->max_weight_kg));
-    RETURN_IF_BAD(read_int(value["max_persons"], &out->max_persons));
+    RETURN_IF_BAD(read_id(at(value, "id"), out->id));
+    RETURN_IF_BAD(read_floors(at(value, "floors"), &out->floors));
+    RETURN_IF_BAD(read_int(at(value, "initial_floor"), &out->initial_floor));
+    RETURN_IF_BAD(read_positive(at(value, "max_weight_kg"), &out->max_weight_kg));
+    RETURN_IF_BAD(read_int(at(value, "max_persons"), &out->max_persons));
     if (out->max_persons < 1) return ReadStatus::BadValue;
-    RETURN_IF_BAD(read_not_negative(value["door_open_s"], &out->door_open_s));
-    RETURN_IF_BAD(read_not_negative(value["door_close_s"], &out->door_close_s));
-    RETURN_IF_BAD(read_positive(value["max_speed_floors_per_s"], &out->max_speed_floors_per_s));
-    RETURN_IF_BAD(read_positive(value["acceleration_floors_per_s2"], &out->acceleration_floors_per_s2));
-    const JsonVariantConst boarding = value["boarding_time_s"];
+    RETURN_IF_BAD(read_not_negative(at(value, "door_open_s"), &out->door_open_s));
+    RETURN_IF_BAD(read_not_negative(at(value, "door_close_s"), &out->door_close_s));
+    RETURN_IF_BAD(read_positive(at(value, "max_speed_floors_per_s"), &out->max_speed_floors_per_s));
+    RETURN_IF_BAD(read_positive(at(value, "acceleration_floors_per_s2"), &out->acceleration_floors_per_s2));
+    const JsonVariantConst boarding = at(value, "boarding_time_s");
     if (boarding.isNull()) return ReadStatus::MissingField;
     if (!boarding.is<JsonObjectConst>()) return ReadStatus::WrongType;
-    RETURN_IF_BAD(read_not_negative(boarding["mean"], &out->boarding_time_s.mean));
-    RETURN_IF_BAD(read_not_negative(boarding["std"], &out->boarding_time_s.std));
-    return read_not_negative(boarding["min"], &out->boarding_time_s.min);
+    RETURN_IF_BAD(read_not_negative(at(boarding, "mean"), &out->boarding_time_s.mean));
+    RETURN_IF_BAD(read_not_negative(at(boarding, "std"), &out->boarding_time_s.std));
+    return read_not_negative(at(boarding, "min"), &out->boarding_time_s.min);
 }
 
 ReadStatus read_config(JsonObjectConst root, SimulationConfigIn* out) {
-    const JsonVariantConst building = root["building"];
+    const JsonVariantConst building = at(root, "building");
     if (!building.is<JsonObjectConst>()) return ReadStatus::WrongType;  // present, so not missing
     JsonString seed;
-    RETURN_IF_BAD(number_text(root["seed"], &seed));  // type only: never converted
+    RETURN_IF_BAD(number_text(at(root, "seed"), &seed));  // type only: never converted
 
     out->elevator_count = 0;
-    RETURN_IF_BAD(read_floors(building["floors"], &out->floors));
-    const JsonVariantConst elevators = building["elevators"];
+    RETURN_IF_BAD(read_floors(at(building, "floors"), &out->floors));
+    const JsonVariantConst elevators = at(building, "elevators");
     if (elevators.isNull()) return ReadStatus::MissingField;
     if (!elevators.is<JsonArrayConst>()) return ReadStatus::WrongType;
     const JsonArrayConst list = elevators.as<JsonArrayConst>();
@@ -155,7 +165,9 @@ ReadStatus read_config(JsonObjectConst root, SimulationConfigIn* out) {
         ElevatorConfig& config = out->elevators[count];
         RETURN_IF_BAD(read_elevator(elevator, &config));
         for (int earlier = 0; earlier < count; ++earlier) {
-            if (std::strcmp(out->elevators[earlier].id, config.id) == 0) return ReadStatus::DuplicateId;
+            if (std::strcmp(out->elevators[earlier].id, config.id) != 0) continue;
+            g_field = "id";
+            return ReadStatus::DuplicateId;
         }
         ++count;
     }
@@ -167,10 +179,10 @@ ReadStatus read_state(JsonObjectConst root, ElevatorStateIn* out) {
     out->queue_len = 0;
     out->has_persons = false;
     out->has_load_kg = false;
-    RETURN_IF_BAD(read_id(root["elevator_id"], out->elevator_id));
-    RETURN_IF_BAD(read_double(root["time_s"], &out->time_s));
-    RETURN_IF_BAD(read_int(root["floor"], &out->floor));
-    const JsonVariantConst queue = root["queue"];
+    RETURN_IF_BAD(read_id(at(root, "elevator_id"), out->elevator_id));
+    RETURN_IF_BAD(read_double(at(root, "time_s"), &out->time_s));
+    RETURN_IF_BAD(read_int(at(root, "floor"), &out->floor));
+    const JsonVariantConst queue = at(root, "queue");
     if (!queue.is<JsonArrayConst>()) return queue.isNull() ? ReadStatus::MissingField : ReadStatus::WrongType;
     const JsonArrayConst list = queue.as<JsonArrayConst>();
     if (list.size() > static_cast<std::size_t>(MAX_QUEUE)) return ReadStatus::OverLimits;
@@ -178,22 +190,22 @@ ReadStatus read_state(JsonObjectConst root, ElevatorStateIn* out) {
     for (JsonVariantConst floor : list) RETURN_IF_BAD(read_int(floor, &out->queue[count++]));
     out->queue_len = count;
     // persons and load_kg are optional: absent or null both mean "not reported".
-    if (!root["persons"].isNull()) {
-        RETURN_IF_BAD(read_int(root["persons"], &out->persons));
+    if (!at(root, "persons").isNull()) {
+        RETURN_IF_BAD(read_int(at(root, "persons"), &out->persons));
         out->has_persons = true;
     }
-    if (!root["load_kg"].isNull()) {
-        RETURN_IF_BAD(read_double(root["load_kg"], &out->load_kg));
+    if (!at(root, "load_kg").isNull()) {
+        RETURN_IF_BAD(read_double(at(root, "load_kg"), &out->load_kg));
         out->has_load_kg = true;
     }
     return ReadStatus::Ok;
 }
 
 ReadStatus read_request(JsonObjectConst root, RequestIn* out) {
-    RETURN_IF_BAD(read_id(root["request_id"], out->request_id));
-    RETURN_IF_BAD(read_double(root["time_s"], &out->time_s));
-    RETURN_IF_BAD(read_int(root["src"], &out->src));
-    return read_int(root["dst"], &out->dst);
+    RETURN_IF_BAD(read_id(at(root, "request_id"), out->request_id));
+    RETURN_IF_BAD(read_double(at(root, "time_s"), &out->time_s));
+    RETURN_IF_BAD(read_int(at(root, "src"), &out->src));
+    return read_int(at(root, "dst"), &out->dst);
 }
 
 #undef RETURN_IF_BAD
@@ -268,6 +280,7 @@ const char* to_string(ReadStatus status) {
 MessageReader::MessageReader(void* arena, std::size_t arena_bytes) : arena_(arena, arena_bytes) {}
 
 ReadStatus MessageReader::read(const char* line, std::size_t len) {
+    classified_ = false;
     if (len > static_cast<std::size_t>(MAX_LINE_BYTES)) return ReadStatus::LineTooLong;
     std::size_t quoted_len = 0;
     switch (quote_numbers(line, len, quoted_, sizeof quoted_, &quoted_len)) {
@@ -287,18 +300,18 @@ ReadStatus MessageReader::read(const char* line, std::size_t len) {
     const JsonObjectConst root = doc.as<JsonObjectConst>();
 
     ReadStatus status = ReadStatus::UnknownMessage;
-    LineKind kind = kind_;
     if (has_key(root, "building")) {
-        kind = LineKind::SimulationConfig;
+        kind_ = LineKind::SimulationConfig;
         status = read_config(root, &config_);
     } else if (has_key(root, "queue")) {
-        kind = LineKind::ElevatorState;
+        kind_ = LineKind::ElevatorState;
         status = read_state(root, &state_);
     } else if (has_key(root, "src")) {
-        kind = LineKind::Request;
+        kind_ = LineKind::Request;
         status = read_request(root, &request_);
     }
-    if (status == ReadStatus::Ok) kind_ = kind;
+    classified_ = status != ReadStatus::UnknownMessage;
+    field_ = g_field;
     return status;
 }
 
