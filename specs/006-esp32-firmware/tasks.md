@@ -158,7 +158,7 @@ Push the branch at the end of every phase.
   - every mismatch is printed as `file request_id expected actual near_tie`, then the test fails once at the end.
   - A self-test of the harness uses a deliberately wrong fake dispatcher, for example "always the last elevator", on `fcfs_basic`. It checks that the harness reports the mismatches (US1 scenario 4).
   - Expected now: **red** for all 15 files (no algorithms yet).
-- [ ] T010 [P] [US1] Port `motion.py` to `firmware/esp32/lib/elevator_core/motion.{h,cpp}` (items 5, 11; research R4):
+- [x] T010 [P] [US1] Port `motion.py` to `firmware/esp32/lib/elevator_core/motion.{h,cpp}` (items 5, 11; research R4):
   - `stopping_distance`, `travel_time` with `std::sqrt`, and `STOP_TOLERANCE`.
   - Tests in `test/test_motion/`: at least 20 cases (zero distance, short trips that never reach max speed, long trips, the parity and example elevators' parameters), compared bit for bit with Python's results. The expected values are produced with `float.hex` by a committed script `firmware/esp32/test/gen/gen_motion_cases.py` (run with `uv run python`) and written to `test/test_motion/cases.h`.
 - [ ] T011 [P] [US1] Port `common.py` to `firmware/esp32/lib/elevator_core/common.{h,cpp}` (items 5, 11):
