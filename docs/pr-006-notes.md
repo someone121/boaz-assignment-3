@@ -20,6 +20,9 @@ Files outside `firmware/`, `scripts/esp32_parity.py`, `tests/scripts/` and `spec
 
 Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
 
+- 2026-12-18 (T007): arena use and free RAM measured on the board; figures in research R5.
+- Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
+
 ## Validation
 
 Filled in by T027 (quickstart §0–§8).
