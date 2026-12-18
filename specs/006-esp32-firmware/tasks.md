@@ -161,7 +161,7 @@ Push the branch at the end of every phase.
 - [x] T010 [P] [US1] Port `motion.py` to `firmware/esp32/lib/elevator_core/motion.{h,cpp}` (items 5, 11; research R4):
   - `stopping_distance`, `travel_time` with `std::sqrt`, and `STOP_TOLERANCE`.
   - Tests in `test/test_motion/`: at least 20 cases (zero distance, short trips that never reach max speed, long trips, the parity and example elevators' parameters), compared bit for bit with Python's results. The expected values are produced with `float.hex` by a committed script `firmware/esp32/test/gen/gen_motion_cases.py` (run with `uv run python`) and written to `test/test_motion/cases.h`.
-- [ ] T011 [P] [US1] Port `common.py` to `firmware/esp32/lib/elevator_core/common.{h,cpp}` (items 5, 11):
+- [x] T011 [P] [US1] Port `common.py` to `firmware/esp32/lib/elevator_core/common.{h,cpp}` (items 5, 11):
   - the functions: the states check by id, `has_room` (absent counts as room, data-model.md **ElevatorStateIn.persons** / **.load_kg**), `direction` from the queue, `candidates` (eligible; then those with room, else all eligible: 004 FR-003), and `pick_min` with ties to config order;
   - ids are compared only with `strcmp == 0`, never ordered.
   - Tests in `test/test_common/`: one test per rule, including the E10/E2 tie from `fcfs_edge`.
