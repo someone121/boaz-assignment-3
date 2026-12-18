@@ -2,6 +2,8 @@
 #pragma once
 
 #include <cmath>
+#include <cstring>
+#include <initializer_list>
 
 #include "model.h"
 
@@ -15,6 +17,16 @@ inline const char* to_string(Algorithm algorithm) {
         case Algorithm::CostInsertion: return "costins";
     }
     return "unknown";
+}
+
+/// The algorithm with this short name (lower case). False, leaving *out alone, for any other.
+inline bool algorithm_from_name(const char* name, Algorithm* out) {
+    for (Algorithm algorithm : {Algorithm::Fcfs, Algorithm::Scan, Algorithm::CostInsertion}) {
+        if (std::strcmp(name, to_string(algorithm)) != 0) continue;
+        *out = algorithm;
+        return true;
+    }
+    return false;
 }
 
 /// Chosen on the device, never over the wire. A change is only staged here; the session

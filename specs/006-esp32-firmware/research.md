@@ -151,7 +151,7 @@ Each entry gives the decision, the rationale and the alternatives considered. So
     - The SSID is `elevator-dispatch` and the password comes from `include/secrets.h`.
     - The password must be at least 8 characters; a shorter one is refused at boot with a log line, and the board falls back to the placeholder.
   - **Station (optional)**: if `secrets.h` defines `STA_SSID`, the board joins that network and logs the IP address it receives.
-    - If it cannot join within 15 s, it falls back to its own access point, so the board is never left without a network.
+    - If it cannot join within 15 s (one attempt every 5 s), it falls back to its own access point, so the board is never left without a network. It stays there until a reboot.
   - **Server**: `WiFiServer` on port 5000 (a `secrets.h`/console-free compile constant).
     - Nagle is turned off on the accepted client (`setNoDelay(true)`), so the one-line answer leaves at once.
     - **One client**: when a new client is accepted while one is active, the old one is stopped and its session discarded.

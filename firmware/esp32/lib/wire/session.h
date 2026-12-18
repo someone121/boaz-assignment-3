@@ -6,14 +6,12 @@
 
 #include "core_limits.h"
 #include "dispatcher.h"
+#include "log_fn.h"
 #include "messages.h"
 #include "model.h"
 #include "settings.h"
 
 namespace elevator {
-
-/// Receives one log text without the "[dispatch] " prefix or a line ending.
-using LogFn = void (*)(const char* text);
 
 /// Turns contract lines into Responses. Large (about 18 KB): keep it static.
 class Session {
