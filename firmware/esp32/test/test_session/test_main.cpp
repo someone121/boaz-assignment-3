@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core_limits.h"
+#include "dispatchers.h"
 #include "session.h"
 
 using namespace elevator;
@@ -44,10 +45,12 @@ public:
 FakeDispatcher fake;
 Algorithm asked = Algorithm::Fcfs;
 bool no_dispatcher = false;
+bool real_dispatchers = false;
 std::string last_log;
 
 Dispatcher* source(Algorithm algorithm) {
     asked = algorithm;
+    if (real_dispatchers) return dispatcher_for(algorithm);
     return no_dispatcher ? nullptr : &fake;
 }
 void log_line(const char* text) { last_log = text; }
@@ -102,6 +105,7 @@ void configure() {
 void setUp() {
     fake = FakeDispatcher();
     no_dispatcher = false;
+    real_dispatchers = false;
     settings = Settings();
     session.reset();
     last_log.clear();
@@ -219,6 +223,18 @@ static void test_ids_cannot_forge_log_lines() {
     configure();
     send(state("x\\n[dispatch] boot\\u001b\\u007f%s"));
     expect_log("dropped: unknown elevator x?[dispatch] boot??%s");
+}
+
+static void test_reconfigure_empties_the_real_passenger_book() {
+    real_dispatchers = true;
+    configure();
+    expect_text("", send(state("E1")));
+    expect_text("", send(state("E2")));
+    expect_text(answer("r1", "E1"), send(request()));
+    TEST_ASSERT_EQUAL_INT(1, model.book[0].count);
+    configure();
+    TEST_ASSERT_EQUAL_INT(0, model.book[0].count);
+    TEST_ASSERT_EQUAL_UINT32(0, model.next_seq);
 }
 
 static void test_bad_state_invalidates_the_group() {
@@ -370,6 +386,7 @@ int main(int, char**) {
     RUN_TEST(test_duplicate_inside_an_incomplete_group_means_no_answer);
     RUN_TEST(test_a_repeat_after_an_invalid_group_starts_a_new_one);
     RUN_TEST(test_ids_cannot_forge_log_lines);
+    RUN_TEST(test_reconfigure_empties_the_real_passenger_book);
     RUN_TEST(test_bad_state_invalidates_the_group);
     RUN_TEST(test_garbage_spoils_only_a_group_in_progress);
     RUN_TEST(test_full_group_after_a_lost_request_is_answered);
