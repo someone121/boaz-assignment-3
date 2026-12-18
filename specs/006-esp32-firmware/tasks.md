@@ -165,7 +165,7 @@ Push the branch at the end of every phase.
   - the functions: the states check by id, `has_room` (absent counts as room, data-model.md **ElevatorStateIn.persons** / **.load_kg**), `direction` from the queue, `candidates` (eligible; then those with room, else all eligible: 004 FR-003), and `pick_min` with ties to config order;
   - ids are compared only with `strcmp == 0`, never ordered.
   - Tests in `test/test_common/`: one test per rule, including the E10/E2 tie from `fcfs_edge`.
-- [ ] T012 [US1] Port `sweep.py` `estimate_plan` to `firmware/esp32/lib/elevator_core/sweep.{h,cpp}` (items 5, 11; research R4 "Lists keep their order", "Stack"):
+- [x] T012 [US1] Port `sweep.py` `estimate_plan` to `firmware/esp32/lib/elevator_core/sweep.{h,cpp}` (items 5, 11; research R4 "Lists keep their order", "Stack"):
   - the stop order, the stop times, `_idle_direction` (riders win ties), and `_check_floors` returning a refusal status when `src == dst` or a floor is not served;
   - the work arrays are static.
   - Tests in `test/test_sweep/`: at least 15 plans (idle, up, down, reversal, mixed riders and waiting, partial-floor elevator), compared with Python's `estimate_plan` output (stop floors exactly, times bit for bit). The expected values come from a committed generator `firmware/esp32/test/gen/gen_sweep_cases.py`.
