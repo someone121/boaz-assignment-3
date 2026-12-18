@@ -21,6 +21,7 @@ Files outside `firmware/`, `scripts/esp32_parity.py`, `tests/scripts/` and `spec
 Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
 
 - 2026-12-18 (T007): arena use and free RAM measured on the board; figures in research R5.
+- 2026-12-18 (T015): a temporary sketch (not in the repo) replayed all 15 files of `parity/vectors/` over USB through the real session: 950 requests, 0 mismatches. A generated worst case (16 elevators, 64 remembered passengers each, 1,064 requests) also gave 0 mismatches against Python, at most 70 ms per answer. The Wi-Fi/TCP path is not covered by this; it comes with T019 and T020.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation

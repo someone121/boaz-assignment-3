@@ -110,10 +110,11 @@ Each entry gives the decision, the rationale and the alternatives considered. So
 | `MAX_ID_BYTES` | 63 | rule 9 (a 64-byte buffer with the terminator) |
 | `MAX_LINE_BYTES` | 8192 | the longest vector line is 828 bytes; the margin covers long queues and 16 elevators |
 
-- The whole model is one statically sized struct (about 120 KB, mostly the passenger book: 16 × 64 entries). It is reset, not reallocated, at every `SimulationConfig`. That makes rule 8's "allocated once" literal and removes heap fragmentation.
-- The `JsonDocument` uses the static 64 KB arena allocator of R2. Together with the 24 KB quoted-line buffer and the 8 KB framer, the static total is about 220 KB of the S3's 512 KB.
+- The whole model is one statically sized struct (36 KB, half of it the passenger book: 16 × 64 entries). It is reset, not reallocated, at every `SimulationConfig`. That makes rule 8's "allocated once" literal and removes heap fragmentation.
+- The `JsonDocument` uses the static 64 KB arena allocator of R2. Together with the 24 KB quoted-line buffer and the 8 KB framer, the static total is about 180 KB of the S3's 512 KB.
 - Measured on the board (T007, 2026-12-18, Wi-Fi access point running): the fullest legal line (8,190 bytes of distinct 4-digit numbers) takes 52,744 of the arena's 65,536 bytes; 16 elevators with 50 listed floors each take 30,312. The same line needs about 107 KB on a 64-bit host, whose slots and headers are twice as big.
-- The S3 has 512 KB of SRAM, so PSRAM is not needed. With the access point up and the arena allocated, 201,384 bytes of internal RAM were free; the reader (45,672), the model (101,872) and the framer (about 8 KB) leave about 45 KB.
+- The S3 has 512 KB of SRAM, so PSRAM is not needed. With the access point up and the arena allocated, 201,384 bytes of internal RAM were free; the reader (45,680), the model (36,336), the session with one state per elevator (18,096) and the framer (about 8 KB) must fit in that.
+- Measured again with the algorithms (T015, 2026-12-18): a temporary sketch replayed lines over USB through the real session, with the access point up. 69,148 bytes stayed free and 5,580 bytes of the 8 KB loop stack were never used. The slowest answer in `parity/vectors/` took 1.9 ms for the states and the request together; 16 elevators with 64 remembered passengers each took 70 ms.
 
 ## R6. Contract checks the board makes
 

@@ -149,7 +149,7 @@ Push the branch at the end of every phase.
     - the dispatcher is called only with a complete, valid collection;
     - a staged setting is applied only at the next `SimulationConfig`, and `pending` is cleared then;
     - a disconnect or new client resets the session to UNCONFIGURED.
-- [ ] T009 [US1] The parity replay harness in `firmware/esp32/test/test_parity_vectors/test_main.cpp` (items 11, 9; FR-017; research R9 "Per vector file"):
+- [x] T009 [US1] The parity replay harness in `firmware/esp32/test/test_parity_vectors/test_main.cpp` (items 11, 9; FR-017; research R9 "Per vector file"):
   - the vectors path is built from `__FILE__`;
   - one `RUN_TEST` per file;
   - the header line is read for `algorithm` and `params.alpha`, which are applied through T008's Settings API and never fed to the session;
