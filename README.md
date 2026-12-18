@@ -3,8 +3,8 @@
 I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
 interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
 
-**Status:** only the core model (feature 001, `assignment_3.model`) is implemented. The simulator,
-dispatchers and the ESP32 firmware follow below; the GUI is feature 005.
+**Status:** this branch has the core model, the simulation engine, the dispatchers and the ESP32
+firmware. The GUI (feature 005) is in its own pull request.
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
