@@ -9,6 +9,8 @@ Files outside `firmware/`, `scripts/esp32_parity.py`, `tests/scripts/` and `spec
 | File | Task | Change | Why |
 |---|---|---|---|
 | `.github/workflows/ci.yml` | T002 | Brought unchanged from `005-gui` (PR #4), then: the `firmware` job builds `-e esp32s3` explicitly; new job `firmware-native` runs `pio test -e native`; both jobs now fail when `firmware/esp32/platformio.ini` is missing instead of skipping green. | FR-017, FR-019: the host tests and the board build run in CI. When PR #4 and this branch both merge, keep this version of the `firmware` jobs. |
+| `README.md` | T026 | New "Firmware (feature 006)" section; repository layout updated. | Setup, console and hardware check in one place. |
+| `parity/README.md` | T026 | "proposed 31-byte `request_id` limit" is now "63-byte". | It contradicted rule 9 of parity-vectors.md. Text only, no vector changed. |
 
 ## Local environment
 
@@ -27,7 +29,8 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
   - `run`: CostInsertion, SCAN and FCFS all identical `output.csv`, 0 fallbacks, slowest answer 54.2 ms;
   - console: every command, refused values change nothing, and `algo scan` + `alpha 0.1` survive a reset;
   - boot log shows `net=ap ssid=elevator-dispatch ip=192.168.4.1 port=5000`.
-  - Still open: the same checks over the air, `Test-NetConnection`, the Wi-Fi drop and re-join, and a full power cycle.
+- 2026-12-18 (T025), same loopback build: `vectors --noise` on `costins_a1_edge`, `fcfs_edge`, `scan_edge` and `costins_a1_soak`: 286 requests, 0 mismatches, 0 missing, 0 unexpected; 1,235 bad lines logged as `dropped:`, no reboot, and the simulation run straight after was identical.
+  - Still open: all of these checks over the air, `Test-NetConnection`, the Wi-Fi drop and re-join, and a full power cycle.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation

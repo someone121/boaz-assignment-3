@@ -62,7 +62,7 @@ pio test -d firmware/esp32 -e native -f test_session
 plus `pio test -d firmware/esp32 -e native -f test_robustness` (100+ bad lines on the host), then on the board:
 
 ```powershell
-uv run python scripts/esp32_parity.py vectors --noise --files "parity/vectors/*_edge.jsonl"
+uv run python scripts/esp32_parity.py vectors --noise --files "*_edge.jsonl"
 ```
 
 Expected: 0 mismatches, 0 missing, 0 unexpected; the serial log shows `dropped:` reasons and no reboot.

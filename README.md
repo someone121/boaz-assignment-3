@@ -4,7 +4,7 @@ I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (
 interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
 
 **Status:** only the core model (feature 001, `assignment_3.model`) is implemented. The simulator,
-dispatchers, GUI and firmware are later features.
+dispatchers and the ESP32 firmware follow below; the GUI is feature 005.
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
@@ -58,6 +58,40 @@ config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
   [specs/004-dispatchers/contracts/parity-vectors.md — C++ requirements](specs/004-dispatchers/contracts/parity-vectors.md#c-requirements-for-the-firmware-feature).
 - Full guide: [specs/004-dispatchers/quickstart.md](specs/004-dispatchers/quickstart.md).
 
+## Firmware (feature 006)
+
+The `Remote` dispatcher's other side: an ESP32-S3 (PlatformIO board `lolin_s3_mini`, 4 MB flash) that runs the same
+FCFS, SCAN and CostInsertion as Python and gives the same answers. It is a TCP server on port 5000, one client at a
+time, one JSON object per line. By default it opens its own Wi-Fi network, `elevator-dispatch`, at `192.168.4.1`.
+
+`pio` below is `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"`; replace `COM16` with the board's port.
+
+```powershell
+# 1. Your own Wi-Fi password: edit the copy. It is git-ignored; never commit it.
+Copy-Item firmware/esp32/include/secrets.example.h firmware/esp32/include/secrets.h
+
+# 2. Build, flash, and open the board's console
+pio run -d firmware/esp32 -e esp32s3 -t upload --upload-port COM16
+pio device monitor -p COM16
+```
+
+Console commands: `show`, `algo fcfs|scan|costins`, `alpha <number>`, `help`. A choice is stored on the board and
+applies from the next `SimulationConfig`, so one run always has one algorithm.
+
+```powershell
+# 3. With the PC on the board's network: does the board answer exactly like Python?
+uv run python scripts/esp32_parity.py vectors
+uv run python scripts/esp32_parity.py run --algo CostInsertion --alpha 1
+
+# Without a board (Linux, WSL or a 64-bit gcc): the same C++ against the same recorded answers
+pio test -d firmware/esp32 -e native
+```
+
+Full guide: [quickstart](specs/006-esp32-firmware/quickstart.md). Contracts:
+[device server](specs/006-esp32-firmware/contracts/device-server.md),
+[console](specs/006-esp32-firmware/contracts/console.md),
+[parity tool](specs/006-esp32-firmware/contracts/parity-tool.md).
+
 ## Setup
 
 Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root (Windows PowerShell):
@@ -100,7 +134,9 @@ git diff --exit-code main -- contracts/
 | `config/` | runtime config schema and committed defaults |
 | `specs/NNN-name/` | one Spec Kit folder per feature: spec, plan, research, data model, tasks |
 | `docs/` | assignment, design source, contract and runtime-config docs, handoff note |
-| `firmware/` | ESP32 dispatcher (PlatformIO, later feature) |
+| `firmware/esp32/` | ESP32 dispatcher (PlatformIO, feature 006) |
+| `parity/` | recorded answers that Python and the firmware must both give |
+| `scripts/` | tools run by hand, such as the hardware parity check |
 
 ## How we work
 

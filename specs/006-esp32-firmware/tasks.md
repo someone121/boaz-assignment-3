@@ -265,7 +265,7 @@ Push the branch at the end of every phase.
 
 **Independent Test**: the host noise test passes, and the board survives the tool's noise mode with the vectors still passing.
 
-- [ ] T024 [P] [US4] A host noise test in `firmware/esp32/test/test_robustness/test_main.cpp` (items 11, 9; SC-005; spec US4 scenarios 1–4):
+- [x] T024 [P] [US4] A host noise test in `firmware/esp32/test/test_robustness/test_main.cpp` (items 11, 9; SC-005; spec US4 scenarios 1–4):
   - a deterministic sequence of at least 100 bad lines is interleaved into `fcfs_edge` and `costins_a1_edge` at every group boundary and inside groups: not JSON, bad numbers, unknown messages, over-long lines, ids over 63 bytes, unknown and duplicate states, requests before config, a bad `SimulationConfig` followed by a valid one;
   - every valid request after each recovery point still gets the vector's answer;
   - nothing is answered for a request whose group was broken;
@@ -279,7 +279,7 @@ Push the branch at the end of every phase.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T026 [P] Documentation (items 11, 9):
+- [x] T026 [P] Documentation (items 11, 9):
   - a "Firmware (feature 006)" section in `README.md`: what it is, the board, the first setup (secrets, build, flash), the console commands and the hardware parity check, with links to the quickstart and contracts;
   - fix the stale "proposed 31-byte `request_id` limit" in `parity/README.md` to the 63-byte limit of parity-vectors.md rule 9. This is a documentation fix in a Track B file, not a vector change;
   - list both files in `docs/pr-006-notes.md` "Shared-file edits".
