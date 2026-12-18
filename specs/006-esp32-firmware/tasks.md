@@ -111,7 +111,7 @@ Push the branch at the end of every phase.
   - a list given in any order is sorted, and membership uses a binary search;
   - a repeated floor, an empty list, and a list over `MAX_LIST_FLOORS` are refused;
   - the `Model` struct is static (no heap) and resets fully, including `next_seq = 0` (data-model.md **Model.next_seq**).
-- [ ] T007 Message reading and writing in `firmware/esp32/lib/wire/messages.{h,cpp}` (item 11), including the static arena `ArduinoJson::Allocator` (research R2, R5). Tests in `test/test_messages/`:
+- [x] T007 Message reading and writing in `firmware/esp32/lib/wire/messages.{h,cpp}` (item 11), including the static arena `ArduinoJson::Allocator` (research R2, R5). Tests in `test/test_messages/`:
   - lines are classified by key, checked in this order: `building`, then `queue`, then `src` (spec FR-002); anything else is "unknown message";
   - **SimulationConfigIn**: every check in data-model.md **SimulationConfigIn**, **ElevatorConfig** (`id`, `max_persons`, `max_weight_kg`, door times, speed, acceleration, `boarding_time_s.mean`) and **Floors**:
     - one passing and one failing case per check;

@@ -30,7 +30,7 @@ Each entry gives the decision, the rationale and the alternatives considered. So
     - number fields (`time_s`, `load_kg`, speeds, door and boarding times): `strtod`, which must consume the whole text;
     - integer fields (floors, `max_persons`, `persons`): `strtod`, then the value must be a whole number within `int32`. This matches Python's `_int` (`building.py`), which accepts `4.0` as well as `4`;
     - `seed`: checked only to be a number, never converted. The schema gives it no bounds, and the algorithms do not use it.
-- **Accepted trade-off**: after quoting, a number and a string holding the same text look alike to the reader. A client could therefore send `"time_s":"1.5"` (a string where a number belongs) and the board would accept it where Python refuses it. `RemoteDispatcher` sends only validated contract messages, so this cannot happen in a run.
+- **Accepted trade-off**: after quoting, a number and a string holding the same text look alike to the reader. A client could therefore send `"time_s":"1.5"` (a string where a number belongs) and the board would accept it where Python refuses it. `RemoteDispatcher` sends only validated contract messages, so this cannot happen in a run. The mirror case is accepted too: a bare number where an id belongs (`"request_id":5`) reads as the id `"5"`.
   - A marker character would remove the ambiguity, but it costs about 9 extra bytes per number: a queue of one-digit floors grows about 5.5×. Plain quoting costs 2 bytes per number, at most 3× for one-digit queues.
 - **Buffers**: the quoted copy has its own static buffer of 3 × `MAX_LINE_BYTES`. A line whose quoted copy does not fit is dropped as "line too long". A unit test covers the worst case: a maximum line of one-digit queue entries.
 - **ArduinoJson memory**: v7's `JsonDocument` grows on the heap by default.
@@ -112,7 +112,8 @@ Each entry gives the decision, the rationale and the alternatives considered. So
 
 - The whole model is one statically sized struct (about 120 KB, mostly the passenger book: 16 × 64 entries). It is reset, not reallocated, at every `SimulationConfig`. That makes rule 8's "allocated once" literal and removes heap fragmentation.
 - The `JsonDocument` uses the static 64 KB arena allocator of R2. Together with the 24 KB quoted-line buffer and the 8 KB framer, the static total is about 220 KB of the S3's 512 KB.
-- The S3 has 512 KB of SRAM, so PSRAM is not needed.
+- Measured on the board (T007, 2026-12-18, Wi-Fi access point running): the fullest legal line (8,190 bytes of distinct 4-digit numbers) takes 52,744 of the arena's 65,536 bytes; 16 elevators with 50 listed floors each take 30,312. The same line needs about 107 KB on a 64-bit host, whose slots and headers are twice as big.
+- The S3 has 512 KB of SRAM, so PSRAM is not needed. With the access point up and the arena allocated, 201,384 bytes of internal RAM were free; the reader (45,672), the model (101,872) and the framer (about 8 KB) leave about 45 KB.
 
 ## R6. Contract checks the board makes
 
