@@ -195,7 +195,7 @@ Push the branch at the end of every phase.
 
 **Independent Test**: quickstart §5–6: `esp32_parity.py vectors` gives 0 mismatches, and `run` is identical with 0 fallbacks.
 
-- [ ] T016 [P] [US2] The parity tool's vectors mode in `scripts/esp32_parity.py` (items 11, 9; contracts/parity-tool.md "vectors").
+- [x] T016 [P] [US2] The parity tool's vectors mode in `scripts/esp32_parity.py` (items 11, 9; contracts/parity-tool.md "vectors").
   - It reuses `assignment_3.dispatch.parity` readers.
   - It sends only contract lines (no header, `Response` or `score_gap`).
   - It groups the files by algorithm and alpha, with an operator prompt (the prompt can be skipped with `--yes` for tests).
@@ -206,13 +206,13 @@ Push the branch at the end of every phase.
     - a server that stays silent gives "missing" after the guard timeout;
     - the header and `score_gap` lines are never sent;
     - the timing figures are reported.
-- [ ] T017 [P] [US2] The parity tool's run mode in `scripts/esp32_parity.py` (items 11, 12, 9; contracts/parity-tool.md "run").
+- [x] T017 [P] [US2] The parity tool's run mode in `scripts/esp32_parity.py` (items 11, 12, 9; contracts/parity-tool.md "run").
   - It runs the engine twice through `load_engine(config, requests, runtime, dispatcher=...)`: local, then `create_dispatcher(name=Remote, fallback=<same>)`.
   - It compares `output.csv` byte for byte.
   - It prints `RemoteDispatcher.stats()`.
   - It writes only to a temporary folder.
   - Tests (same loading as T016): a fake TCP server backed by the local Python dispatcher gives identical files, 0 fallbacks and exit code 0. A server that drops every 10th answer gives fallbacks > 0 and exit code 1.
-- [ ] T018 [US2] Board decisions, host-tested, in `firmware/esp32/lib/board_logic/client_slot.{h,cpp}` and `net_config.{h,cpp}` (item 11; research R8; contracts/device-server.md "Listening"; plan.md Complexity Tracking). Tests in `test/test_board_logic/`:
+- [x] T018 [US2] Board decisions, host-tested, in `firmware/esp32/lib/board_logic/client_slot.{h,cpp}` and `net_config.{h,cpp}` (item 11; research R8; contracts/device-server.md "Listening"; plan.md Complexity Tracking). Tests in `test/test_board_logic/`:
   - **ClientSlot**: no client then accept; a new client while one is active replaces it and asks for a session reset; a disconnect empties the slot and asks for a reset; the log lines `client connected`, `client replaced … by …` and `client closed` (contracts/console.md).
   - **NetConfig** from the compile-time secrets:
     - the access point by default;
@@ -242,14 +242,14 @@ Push the branch at the end of every phase.
 
 **Independent Test**: quickstart §4, then `esp32_parity.py run` for each algorithm, identical with 0 fallbacks.
 
-- [ ] T021 [P] [US3] The console parser in `firmware/esp32/lib/console/console.{h,cpp}` (items 11, 12; contracts/console.md). It parses commands into T008's Settings (data-model.md **Settings.algo**, **Settings.alpha**); it does not define Settings. Tests in `test/test_console/`:
+- [x] T021 [P] [US3] The console parser in `firmware/esp32/lib/console/console.{h,cpp}` (items 11, 12; contracts/console.md). It parses commands into T008's Settings (data-model.md **Settings.algo**, **Settings.alpha**); it does not define Settings. Tests in `test/test_console/`:
   - every command and reply text;
   - case-insensitive keywords;
   - `alpha` refuses `-1`, `abc`, `1e400` (not finite) and `0.5x`, and changes nothing;
   - `algo lifo` is refused;
   - an accepted change stages `pending`;
   - the `show` line format with `%.17g`.
-- [ ] T022 [P] [US3] Settings storage format in `firmware/esp32/lib/board_logic/settings_codec.{h,cpp}` (item 11; research R7). Tests in `test/test_board_logic/`:
+- [x] T022 [P] [US3] Settings storage format in `firmware/esp32/lib/board_logic/settings_codec.{h,cpp}` (item 11; research R7). Tests in `test/test_board_logic/`:
   - encode the Settings to the stored values (NVS keys `algo`, `alpha`) and decode them back;
   - with no stored values (first flash), the defaults are `costins` and alpha 1.0;
   - a stored value that is corrupt or out of range (an unknown algorithm name, a negative or non-finite alpha) gives the defaults and a warning, never a crash.
