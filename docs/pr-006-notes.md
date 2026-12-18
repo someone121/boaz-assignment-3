@@ -22,6 +22,12 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
 
 - 2026-12-18 (T007): arena use and free RAM measured on the board; figures in research R5.
 - 2026-12-18 (T015): a temporary sketch (not in the repo) replayed all 15 files of `parity/vectors/` over USB through the real session: 950 requests, 0 mismatches. A generated worst case (16 elevators, 64 remembered passengers each, 1,064 requests) also gave 0 mismatches against Python, at most 70 ms per answer. The Wi-Fi/TCP path is not covered by this; it comes with T019 and T020.
+- 2026-12-18 (T019, T020, T023), **over TCP on the board itself, not over the air**: the PC's only internet link is its Wi-Fi, so it did not join `elevator-dispatch` yet. Instead a temporary build (not in the repo) ran the real `main.cpp` and `board_net.cpp` next to a small task that connects to `127.0.0.1:5000` on the board and carries the bytes over USB to the unchanged `scripts/esp32_parity.py`:
+  - `vectors`: 15 of 15 files, 0 mismatches, 0 missing, slowest answer 12.3 ms (USB included);
+  - `run`: CostInsertion, SCAN and FCFS all identical `output.csv`, 0 fallbacks, slowest answer 54.2 ms;
+  - console: every command, refused values change nothing, and `algo scan` + `alpha 0.1` survive a reset;
+  - boot log shows `net=ap ssid=elevator-dispatch ip=192.168.4.1 port=5000`.
+  - Still open: the same checks over the air, `Test-NetConnection`, the Wi-Fi drop and re-join, and a full power cycle.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation
