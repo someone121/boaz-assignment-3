@@ -30,7 +30,12 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
   - console: every command, refused values change nothing, and `algo scan` + `alpha 0.1` survive a reset;
   - boot log shows `net=ap ssid=elevator-dispatch ip=192.168.4.1 port=5000`.
 - 2026-12-18 (T025), same loopback build: `vectors --noise` on `costins_a1_edge`, `fcfs_edge`, `scan_edge` and `costins_a1_soak`: 286 requests, 0 mismatches, 0 missing, 0 unexpected; 1,235 bad lines logged as `dropped:`, no reboot, and the simulation run straight after was identical.
-  - Still open: all of these checks over the air, `Test-NetConnection`, the Wi-Fi drop and re-join, and a full power cycle.
+- 2026-12-19 (T019, T020, T023, T025), **over the air**: the PC joined `elevator-dispatch` and ran the unchanged tool against the real firmware at `192.168.4.1:5000`.
+  - `vectors`: 15 of 15 files, 950 requests, 0 mismatches, 0 missing, slowest answer 25.0 ms (SC-002, SC-004).
+  - `run`: CostInsertion, SCAN and FCFS all identical `output.csv`, 0 fallbacks, slowest answer 30.8 ms (SC-003, SC-004).
+  - `vectors --noise` on the three edge files: 0 mismatches, 0 missing, 0 unexpected; 422 bad lines logged as `dropped:` (SC-005).
+  - Wi-Fi drop with a client connected: the PC left and re-joined, the board replaced the old client and answered `fcfs_edge` correctly. No reboot during any of these checks.
+- Still open: station mode (joining an existing network, its drop and the fallback) is tested on the host only; a full power cycle (only a reset was checked); a run with an own `secrets.h`.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation

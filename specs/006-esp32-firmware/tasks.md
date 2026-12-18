@@ -225,7 +225,7 @@ Push the branch at the end of every phase.
     - the board build;
     - quickstart §3 and §5: the IP log line, and `Test-NetConnection 192.168.4.1 -Port 5000`;
     - **Wi-Fi drop and re-join** (spec FR-013, Edge Cases): turn the PC's Wi-Fi off and on, re-join `elevator-dispatch`, and the board accepts a new client without a reboot. In station mode, restart the router or hotspot, and the board re-joins or falls back to its access point.
-- [ ] T020 [US2] Wire everything in `firmware/esp32/src/main.cpp` (item 11):
+- [x] T020 [US2] Wire everything in `firmware/esp32/src/main.cpp` (item 11):
   - setup: run `fp_self_test()` (T003) and log `fp self-test ok` (or halt with a log line if it fails), start the network, and create the session with the default settings;
   - loop: let `ClientSlot` accept or replace the client (and reset the session), feed the available bytes to the framer, pass each line to the session, and write any `Response` in one call;
   - **Check**: quickstart §3 and §6. Record the numbers in `docs/pr-006-notes.md`.
@@ -253,7 +253,7 @@ Push the branch at the end of every phase.
   - encode the Settings to the stored values (NVS keys `algo`, `alpha`) and decode them back;
   - with no stored values (first flash), the defaults are `costins` and alpha 1.0;
   - a stored value that is corrupt or out of range (an unknown algorithm name, a negative or non-finite alpha) gives the defaults and a warning, never a crash.
-- [ ] T023 [US3] NVS and console glue in `firmware/esp32/src/board_settings.{h,cpp}` and `firmware/esp32/src/main.cpp` (item 11).
+- [x] T023 [US3] NVS and console glue in `firmware/esp32/src/board_settings.{h,cpp}` and `firmware/esp32/src/main.cpp` (item 11).
   - It only forwards: `Preferences` namespace `dispatch` ↔ T022's codec; USB serial lines → T021's parser; save on each accepted change; log the `show` line at boot and when a change is applied.
   - **Check**: quickstart §4, including the power-cycle keeping `scan`. Then `esp32_parity.py run` for FCFS, SCAN and CostInsertion, plus the `costins_a0_alpha_design` vector with `alpha 0` (US3 scenarios 1–5, SC-003). Record the results in `docs/pr-006-notes.md`.
 
@@ -270,7 +270,7 @@ Push the branch at the end of every phase.
   - every valid request after each recovery point still gets the vector's answer;
   - nothing is answered for a request whose group was broken;
   - no line ever produces output except a `Response`.
-- [ ] T025 [US4] The tool's noise mode and the board check (items 11, 9).
+- [x] T025 [US4] The tool's noise mode and the board check (items 11, 9).
   - Implement `--noise` in `esp32_parity.py vectors` as contracts/parity-tool.md describes: it sends the same bad lines between groups and expects no answer to them.
   - Test it with the fake server.
   - Then run it on the board (quickstart §7): the vectors still give 0 mismatches, and the board's log shows the `dropped:` reasons and no reboot. Record this in `docs/pr-006-notes.md`.
