@@ -25,15 +25,17 @@ from pathlib import Path
 from typing import Final
 
 from assignment_3.dispatch import LinkStats, RemoteDispatcher, create_dispatcher
-from assignment_3.dispatch.parity import ScoreGap, VectorHeader, read_inputs, read_vector
+from assignment_3.dispatch.parity import VectorHeader, read_inputs, read_vector
 from assignment_3.engine import EngineError, load_engine
 from assignment_3.model import (
     ConfigError,
     DispatcherName,
     DispatcherParams,
+    ElevatorState,
     Esp32Params,
     Request,
     Response,
+    SimulationConfig,
 )
 
 ROOT: Final = Path(__file__).resolve().parents[1]
@@ -45,6 +47,7 @@ PORT: Final = 5000
 GUARD_S = 2.0  # how long one answer may take before it counts as missing
 DRAIN_S = 0.1  # how long to listen for lines that nobody asked for, after the last answer
 CONNECT_S: Final = 5.0
+NOISE_ID: Final = "noise-"  # every request of the noise mode has an id that starts so
 CONSOLE_NAMES: Final = {
     DispatcherName.FCFS: "fcfs",
     DispatcherName.SCAN: "scan",
@@ -77,6 +80,7 @@ class FileResult:
     missing: list[str] = field(default_factory=list)
     unexpected: list[str] = field(default_factory=list)
     times_ms: list[float] = field(default_factory=list)
+    reply: str = ""  # the last one
 
     @property
     def ok(self) -> bool:
@@ -183,62 +187,142 @@ def _is_expected(text: str, expected: Response) -> bool:
         return False
 
 
-def play_file(path: Path, host: str, port: int) -> FileResult:
+def _bad_request(tag: str, **changes: object) -> str:
+    """A request that may never be answered; its id says so."""
+    fields = {"request_id": f"{NOISE_ID}{tag}", "time_s": 0.0, "src": 0, "dst": 8}
+    return json.dumps(fields | changes, separators=(",", ":"))
+
+
+def _bad_state(elevator_id: str, floor: object = 0) -> str:
+    """The state of an elevator that does not exist, or one with a bad floor."""
+    fields = {"elevator_id": elevator_id, "time_s": 0.0, "floor": floor, "queue": []}
+    return json.dumps(fields, separators=(",", ":"))
+
+
+JUNK: Final = (
+    "hello",
+    "}{",
+    '{"request_id":"noise-cut","time_s":',
+    '{"request_id":"noise-number","time_s":01,"src":0,"dst":8}',
+    '{"request_id":"noise-nan","time_s":NaN,"src":0,"dst":8}',
+    '{"a":1}',
+    "[1,2,3]",
+    " " * 8193 + "{}",
+    "\x00\x01\xff",
+)
+BAD_REQUESTS: Final = (
+    _bad_request("no-states"),
+    _bad_request("long-id-" + "x" * 64),
+    _bad_request("src", src="zero"),
+)
+BAD_STATES: Final = (
+    _bad_state("NOPE"),
+    _bad_state("x" * 64),
+    _bad_state("NOPE", floor="zero"),
+)
+BAD_CONFIGS: Final = ('{"seed":1,"building":{}}', '{"seed":1,"building":7}')
+
+
+def noise_before_config() -> list[str]:
+    """Bad lines to send before a ``SimulationConfig``: they leave the board unconfigured."""
+    return [*BAD_CONFIGS, *JUNK, _bad_state("NOPE"), _bad_request("not-configured")]
+
+
+def noise_before_group(group: Sequence[str], turn: int) -> list[str]:
+    """Bad lines to send before a group of states and their request, different every turn.
+
+    The last ones are a broken copy of the group: one more bad line inside it, and a request id
+    of its own. The board must not answer it, nor remember its passenger.
+    """
+    *states, request = group
+    pick = turn // 3  # so that each of the three kinds below goes through all its lines
+    inside = (JUNK[pick % len(JUNK)], BAD_STATES[pick % len(BAD_STATES)], states[0])[turn % 3]
+    broken = json.loads(request) | {"request_id": f"{NOISE_ID}broken-{turn}"}
+    return [
+        JUNK[turn % len(JUNK)],
+        BAD_REQUESTS[turn % len(BAD_REQUESTS)],
+        states[0],
+        inside,
+        *states[1:],
+        json.dumps(broken, separators=(",", ":")),
+    ]
+
+
+def play_file(path: Path, host: str, port: int, *, noise: bool = False) -> FileResult:
     """Replay one vector file over a new connection and compare every answer.
 
-    Only the contract lines are sent, byte for byte as recorded. The time of an answer runs from
-    the start of sending the request's states to its reply, as in ``RemoteDispatcher``.
+    The contract lines are sent byte for byte as recorded. The time of an answer runs from the
+    start of sending the request's states to its reply, as in ``RemoteDispatcher``.
 
     Args:
         path: The vector file.
         host: The board's address.
         port: The board's TCP port.
+        noise: Also send bad lines before every config and every group.
 
     Returns:
-        The mismatches, the missing answers and the answer times.
+        The mismatches, the missing answers, the unexpected lines and the answer times.
 
     Raises:
         BoardUnreachableError: If the board does not accept the connection.
     """
     _, lines = read_vector(path)
     texts = path.read_text(encoding="utf-8").splitlines()[1:]
-    result = FileResult(path.name, sum(isinstance(line, Request) for line in lines))
-    pending: list[str] = []
-    unanswered: set[str] = set()
-    done = 0
+    ids = [line.request_id for line in lines if isinstance(line, Request)]
+    result = FileResult(path.name, len(ids))
+    group: list[str] = []
+    late: set[str] = set()
+    turn = 0
     with BoardLink(host, port) as link:
-        for index, (line, text) in enumerate(zip(lines, texts, strict=True)):
-            if isinstance(line, Response | ScoreGap):
-                continue  # for the comparison only, never sent
-            pending.append(text)
-            if not isinstance(line, Request):
-                continue
-            expected, gap = lines[index + 1], lines[index + 2]
-            assert isinstance(expected, Response) and isinstance(gap, ScoreGap)
-            started = time.perf_counter()
-            try:
-                link.send(pending)
-                reply = link.read_line(started + GUARD_S)
-                while reply is not None and _answer_id(reply) in unanswered:
-                    reply = link.read_line(started + GUARD_S)  # too late: already counted missing
-            except OSError as error:
-                rest = [x.request_id for x in lines if isinstance(x, Request)][done:]
-                result.missing += [f"{rid} ({error})" for rid in rest]
-                return result
-            pending = []
-            done += 1
-            if reply is None:
-                unanswered.add(line.request_id)
-                result.missing.append(f"{line.request_id} (no answer within {GUARD_S:g} s)")
-                continue
-            result.times_ms.append((time.perf_counter() - started) * 1000)
-            if not _is_expected(reply, expected):
-                result.mismatches.append(
-                    f"{line.request_id} expected={texts[index + 1]} actual={reply} "
-                    f"near_tie={str(gap.near_tie).lower()}"
-                )
-        result.unexpected += _drain(link, unanswered)
+        try:
+            for index, (line, text) in enumerate(zip(lines, texts, strict=True)):
+                if isinstance(line, SimulationConfig):
+                    link.send([*(noise_before_config() if noise else ()), text])
+                elif isinstance(line, ElevatorState):
+                    group.append(text)
+                elif isinstance(line, Request):
+                    group.append(text)
+                    if noise:
+                        link.send(noise_before_group(group, turn))
+                    _ask(link, group, line.request_id, result, late)
+                    group = []
+                    turn += 1
+                elif isinstance(line, Response) and line.request_id not in late:
+                    _compare(result, line, texts[index], texts[index + 1])
+        except OSError as error:
+            result.missing += [f"{rid} ({error})" for rid in ids[turn:]]
+            return result
+        result.unexpected += _drain(link, late)
     return result
+
+
+def _ask(
+    link: BoardLink, group: Sequence[str], request_id: str, result: FileResult, late: set[str]
+) -> None:
+    """Send one group; store the reply and its time, or count the answer as missing."""
+    started = time.perf_counter()
+    link.send(group)
+    while (reply := link.read_line(started + GUARD_S)) is not None:
+        answered = _answer_id(reply)
+        if answered in late:
+            continue  # too late: already counted missing
+        if answered is not None and answered.startswith(NOISE_ID):
+            result.unexpected.append(reply)
+            continue
+        result.times_ms.append((time.perf_counter() - started) * 1000)
+        result.reply = reply
+        return
+    late.add(request_id)
+    result.missing.append(f"{request_id} (no answer within {GUARD_S:g} s)")
+
+
+def _compare(result: FileResult, expected: Response, text: str, gap: str) -> None:
+    """Compare the last reply with the recorded ``Response``."""
+    if not _is_expected(result.reply, expected):
+        near_tie = str(json.loads(gap)["score_gap"]["near_tie"]).lower()
+        result.mismatches.append(
+            f"{expected.request_id} expected={text} actual={result.reply} near_tie={near_tie}"
+        )
 
 
 def _drain(link: BoardLink, unanswered: set[str]) -> list[str]:
@@ -254,7 +338,7 @@ def _drain(link: BoardLink, unanswered: set[str]) -> list[str]:
     return extra
 
 
-def run_vectors(pattern: str, host: str, port: int, *, ask: bool) -> int:
+def run_vectors(pattern: str, host: str, port: int, *, ask: bool, noise: bool) -> int:
     """Replay the matching vector files, group by group; return the exit code."""
     files = sorted(VECTORS.glob(pattern))
     if not files:
@@ -268,7 +352,7 @@ def run_vectors(pattern: str, host: str, port: int, *, ask: bool) -> int:
         if ask:
             input("Press Enter when they are set... ")
         for path in group.files:
-            result = play_file(path, host, port)
+            result = play_file(path, host, port, noise=noise)
             results.append(result)
             print(result.summary(), flush=True)
             for problem in result.mismatches:
@@ -370,6 +454,7 @@ def _parser() -> argparse.ArgumentParser:
     vectors = modes.add_parser("vectors", help="replay parity/vectors/ over TCP")
     vectors.add_argument("--files", default="*.jsonl", help="glob inside parity/vectors/")
     vectors.add_argument("--yes", action="store_true", help="do not wait for Enter")
+    vectors.add_argument("--noise", action="store_true", help="mix in lines the board must refuse")
     run = modes.add_parser("run", help="simulate locally and through the board")
     names = [name.value for name in CONSOLE_NAMES]
     run.add_argument("--algo", choices=names, default=DispatcherName.COST_INSERTION.value)
@@ -390,7 +475,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.mode == "vectors":
-            return run_vectors(args.files, args.host, args.port, ask=not args.yes)
+            return run_vectors(args.files, args.host, args.port, ask=not args.yes, noise=args.noise)
         esp32 = Esp32Params(args.host, args.port, args.timeout_ms)
         name = DispatcherName(args.algo)
         return run_simulation(name, args.alpha, args.config, args.requests, esp32)

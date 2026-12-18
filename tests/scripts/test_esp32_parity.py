@@ -174,6 +174,39 @@ def test_prompt_waits_before_each_group(monkeypatch: pytest.MonkeyPatch) -> None
     assert len(prompts) == 1
 
 
+class _IgnoresNoise(FakeEsp32):
+    """Answers like a correct board: a noise request gets nothing."""
+
+    def _on_request(self, conn: Any, request: Mapping[str, Any]) -> bool:
+        if not str(request.get("request_id")).startswith("noise-"):
+            return super()._on_request(conn, request)
+        self._states = []
+        return True
+
+
+def test_noise_is_sent_and_ignored(capsys: pytest.CaptureFixture[str]) -> None:
+    files = ["costins_a1_edge.jsonl", "--noise"]
+    with _IgnoresNoise(default=_recorded("costins_a1_edge.jsonl")) as server:
+        code = tool.main(["vectors", *_address(server), "--yes", "--files", *files])
+        received = list(server.lines())
+    assert code == 0, capsys.readouterr().out
+    for bad in (*tool.JUNK, *tool.BAD_REQUESTS, *tool.BAD_STATES, *tool.BAD_CONFIGS):
+        assert bad in received
+    recorded = (VECTORS / "costins_a1_edge.jsonl").read_text("utf-8").splitlines()[1:]
+    contract = [x for x in recorded if '"queue"' in x or '"src"' in x or '"seed"' in x]
+    rest = iter(received)
+    assert all(line in rest for line in contract)  # unchanged and in order
+    assert len(received) - len(contract) >= 100
+
+
+def test_noise_that_is_answered_is_reported(capsys: pytest.CaptureFixture[str]) -> None:
+    with FakeEsp32(default=answer("E10")) as server:
+        result = tool.play_file(VECTORS / "fcfs_edge.jsonl", server.host, server.port, noise=True)
+    assert len(result.unexpected) >= result.requests
+    assert not result.ok
+    assert "unexpected" in result.summary()
+
+
 # -------------------------------------------------------------------------------------- run
 
 
