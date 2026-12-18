@@ -172,7 +172,7 @@ Push the branch at the end of every phase.
 - [x] T013 [US1] Port `fcfs.py` to `firmware/esp32/lib/elevator_core/fcfs.{h,cpp}` and register it in the dispatcher (items 5, 11).
   - Unit tests in `test/test_fcfs/`: the free time and the choice, including `src == dst` being answered.
   - Green: `fcfs_basic`, `fcfs_edge`, `fcfs_soak` and `fcfs_example` pass in T009's harness.
-- [ ] T014 [US1] Port `scan.py` to `firmware/esp32/lib/elevator_core/scan.{h,cpp}` and register it (items 5, 11).
+- [x] T014 [US1] Port `scan.py` to `firmware/esp32/lib/elevator_core/scan.{h,cpp}` and register it (items 5, 11).
   - Unit tests in `test/test_scan/`: the moving-toward group, the source at the reported floor, an idle elevator, the nearest fallback, and `src == dst` being answered.
   - Green: all 4 `scan_*` files pass.
 - [ ] T015 [US1] Port `cost_insertion.py` to `firmware/esp32/lib/elevator_core/cost_insertion.{h,cpp}` and register it (items 5, 11; research R4 "Order of steps", "`reconcile` in full", "`seq`"; data-model.md **RememberedPassenger**, **Model.next_seq**, **Model.book**).
