@@ -463,7 +463,7 @@ alone.
     `SimulationRandom(seed).stream("fixtures")` and no global `random`.
   - Include at least two requests at the same `time_s` and a pair of cars due to arrive together.
   - Commit the generated files. Tests read them and never regenerate them.
-- [ ] T025 [US5] Write the determinism tests in `tests/engine/test_determinism.py` (FR-031, FR-032, SC-001):
+- [X] T025 [US5] Write the determinism tests in `tests/engine/test_determinism.py` (FR-031, FR-032, SC-001):
   - for each traffic fixture, two runs, and runs advanced in steps of 0.05 s, 0.5 s, 5 s and in one go, give
     byte-identical `output.csv`, `failed_requests.csv` and `metrics.json`;
   - simultaneous events follow research R2.1 (two requests at one instant are assigned in file order; two cars
