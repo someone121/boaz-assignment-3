@@ -478,7 +478,7 @@ alone.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T026 [P] Write the performance tests in `tests/engine/test_performance.py`, marked `slow`:
+- [X] T026 [P] Write the performance tests in `tests/engine/test_performance.py`, marked `slow`:
   - SC-004: 10,000 requests, 20 floors, 4 elevators, headless, under 60 s;
   - SC-005: one 1/30 s `advance` plus `snapshot()` under 10 ms with 30 floors, 8 elevators and 300 passengers in
     the system.
