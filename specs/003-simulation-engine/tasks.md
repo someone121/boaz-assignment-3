@@ -485,7 +485,7 @@ alone.
 
   The inputs are generated in the test with `SimulationRandom(...).stream(...)`. Optimize
   `src/assignment_3/engine/engine.py` only if a target is missed (research R15).
-- [ ] T027 [P] Write the layering and side-effect guards in `tests/engine/test_layering.py`, as AST scans
+- [X] T027 [P] Write the layering and side-effect guards in `tests/engine/test_layering.py`, as AST scans
   (constitution III; research R1):
   - `assignment_3.dispatch` never imports `assignment_3.engine`;
   - `engine/api.py` imports only the standard library and `assignment_3.model`;
