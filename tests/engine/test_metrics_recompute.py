@@ -39,6 +39,10 @@ CASES = [
     ("one_person", "double_failure", CAPACITY),
     ("one_person", "alight_then_board", CAPACITY),
     ("one_person", "joiner_full", CAPACITY),
+    # US5 traffic fixtures (T024): ~200 passengers, so p95 is not just the maximum
+    ("four_cars", "up_peak_requests", FCFS),
+    ("four_cars", "down_peak_requests", FCFS),
+    ("four_cars", "mixed_requests", FCFS),
 ]
 
 

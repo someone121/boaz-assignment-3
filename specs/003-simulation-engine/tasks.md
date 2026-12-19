@@ -456,7 +456,7 @@ alone.
 **Independent Test**: run the same inputs twice and with several step sizes, and compare the files byte for byte
 (quickstart §4).
 
-- [ ] T024 [P] [US5] Create three traffic fixtures in `tests/engine/fixtures/`: `up_peak_requests.csv`,
+- [X] T024 [P] [US5] Create three traffic fixtures in `tests/engine/fixtures/`: `up_peak_requests.csv`,
   `down_peak_requests.csv` and `mixed_requests.csv`, each about 200 requests, plus the building they run in,
   `tests/engine/fixtures/four_cars.config.json` (20 floors, 4 elevators, one serving only part of the floors).
   - Generate them once with the small committed script `tests/engine/fixtures/make_traffic.py`, which uses
