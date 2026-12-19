@@ -107,7 +107,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 **Independent Test**: average count over 50 seeds; time checks on every file.
 
-- [ ] T007 [US3] Tests in `tests/generator/test_arrivals.py`, fixing `generate.py` if any fail: over seeds 1–50
+- [X] T007 [US3] Tests in `tests/generator/test_arrivals.py`, fixing `generate.py` if any fail: over seeds 1–50
   at 0.2/s for 3600 s the mean count is within 3% of 720 (SC-004); the mean gap is within 5% of `1 / rate` on a
   long run; at a high rate (e.g. 300/s for 10 s) hundredth collisions are bumped by 0.01 so times stay strictly
   increasing, and a bumped time that reaches `duration_s` ends the file (FR-005); a one-hour default file is
