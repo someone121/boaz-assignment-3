@@ -60,8 +60,17 @@ file in `engine/`, `dispatch/`, `model/` or `contracts/`.
     `example.requests.csv`; `--requests missing.csv` prints `error: File problem` /
     `No such file or directory (missing.csv)` and exits with status 2. At the start size (960×720)
     the panel asks for 735 px; the request list shrinks to fit and every control stays visible.
-  - §3 (manual demo checklist, SC-005): **not yet walked through**; it needs a person at the window.
-    Outcome to be recorded here.
+  - §3 (manual demo checklist, SC-005), 2026-12-19, example building with `example.requests.csv`:
+    - Steps 1–8: walked through by Ron at the window, who reported that everything worked.
+    - Steps 9–10: done by a script that played the real window to the end at ×64 with CostInsertion
+      and saved. `output.csv` and `failed_requests.csv` are byte-identical to the headless run, and
+      `metrics.json` is there.
+- Remote method with the real ESP32 (feature 006 firmware, over its own Wi-Fi), 2026-12-19, same script:
+  - Full run: the board answered 300 of 300 requests, 0 fallbacks, slowest answer 43.0 ms;
+    `output.csv` identical to the headless CostInsertion run. The board's log shows the client and
+    `configured: 2 elevators, algo=costins alpha=1`.
+  - Second run, the PC left the board's Wi-Fi at 1008 s: the board answered the first 124 requests,
+    the local fallback the other 176. The run finished with an identical `output.csv`.
 
 ## Follow-ups
 
