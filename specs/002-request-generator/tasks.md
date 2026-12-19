@@ -117,7 +117,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T008 Generate the samples: `data/samples/<profile>.runtime.json` (only `{"traffic": {"profile": "<profile>"}}`)
+- [X] T008 Generate the samples: `data/samples/<profile>.runtime.json` (only `{"traffic": {"profile": "<profile>"}}`)
   and `data/samples/<profile>.requests.csv` for `up_peak`, `down_peak`, `lunch`, `inter_floor`, with
   `contracts/example.config.json` (seed 42) and the CLI, plus `data/samples/README.md` (command used, counts,
   profile shares). Test first: `tests/generator/test_samples.py` regenerates each sample in `tmp_path` and compares
