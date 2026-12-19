@@ -72,7 +72,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
   (SC-002); a golden of the first 5 requests for the example config, seed 42, `up_peak` 0.2/s (pins R2/R3);
   errors: expected count above 1,000,000 (message names both numbers, raised before any work) and the no-pairs
   fixture (FR-009); a two-floor building gives only `(0, 1)`/`(1, 0)`; a tiny `rate × duration` may give `()`.
-- [ ] T005 [US1] Implement `src/assignment_3/generator/cli.py` and `src/assignment_3/generator/__main__.py`
+- [X] T005 [US1] Implement `src/assignment_3/generator/cli.py` and `src/assignment_3/generator/__main__.py`
   (research R10; contracts/generator-api.md command table; FR-015, FR-016). Tests first in
   `tests/generator/test_cli.py`: `main([...])` writes the file and prints `wrote <n> requests (<profile>) to <path>`
   (exit 0); no `--runtime` uses the defaults (`up_peak`); two runs give byte-identical files; missing/invalid config
