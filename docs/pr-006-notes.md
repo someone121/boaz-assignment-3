@@ -35,7 +35,9 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
   - `run`: CostInsertion, SCAN and FCFS all identical `output.csv`, 0 fallbacks, slowest answer 30.8 ms (SC-003, SC-004).
   - `vectors --noise` on the three edge files: 0 mismatches, 0 missing, 0 unexpected; 422 bad lines logged as `dropped:` (SC-005).
   - Wi-Fi drop with a client connected: the PC left and re-joined, the board replaced the old client and answered `fcfs_edge` correctly. No reboot during any of these checks.
-- Still open: station mode (joining an existing network, its drop and the fallback) is tested on the host only; a full power cycle (only a reset was checked); a run with an own `secrets.h`.
+- 2026-12-19 (T027), own `secrets.h`: built and flashed with an own access point password. The boot log shows `fp self-test ok` and no placeholder warning; `git status` does not list `secrets.h`.
+- 2026-12-19 (T027), power cycle: after `algo scan`, the board was unplugged and plugged back in; `show` still said `algo=scan`. It was then set back to `costins`.
+- Still open: station mode (joining an existing network, its drop and the fallback) is tested on the host only; joining the board's network with the own password.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation
