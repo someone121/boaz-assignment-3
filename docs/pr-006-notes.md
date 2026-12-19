@@ -38,7 +38,8 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
 - 2026-12-19 (T027), own `secrets.h`: built and flashed with an own access point password. The boot log shows `fp self-test ok` and no placeholder warning; `git status` does not list `secrets.h`.
 - 2026-12-19 (T027), power cycle: after `algo scan`, the board was unplugged and plugged back in; `show` still said `algo=scan`. It was then set back to `costins`.
 - 2026-12-19 (T027), **over the air with the own password**: the PC joined in 4.3 s; `vectors`: 15 of 15 files, 950 requests, 0 mismatches, 0 missing, slowest answer 51.6 ms; `run` with CostInsertion: identical `output.csv`, 200 of 200 remote answers, 0 fallbacks, slowest answer 35.2 ms; no reboot.
-- Still open (T019): station mode (joining an existing network, its drop and the fallback) is tested on the host only.
+- 2026-12-19 (T019), **station mode on a home network**: the board joined 3.8 s after a reset (`net=sta`, address from the router). `vectors`: 15 of 15 files, 950 requests, 0 mismatches, 0 missing, slowest answer 36.6 ms; `run`: CostInsertion, SCAN and FCFS all identical `output.csv`, 0 fallbacks, slowest answer 87.9 ms; no reboot.
+- Still open (T019): losing the existing network and the fallback to the board's own access point are tested on the host only.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation
@@ -57,4 +58,4 @@ T027, quickstart §0–§8, 2026-12-19. Details of each board check are in "Hard
 | §7 Robustness | Host suites passed in §2. On the board, `--noise` on the edge files: 0 mismatches, 0 missing, 0 unexpected, no reboot (SC-005); run earlier that day with the same firmware code and the placeholder password |
 | §8 CI | `firmware` and `firmware-native` green on 643b590; only documentation changed since |
 
-Not covered: station mode on the board (T019).
+Not covered: losing the existing network, and the fallback, in station mode on the board (T019).
