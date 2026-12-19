@@ -122,7 +122,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
   `contracts/example.config.json` (seed 42) and the CLI, plus `data/samples/README.md` (command used, counts,
   profile shares). Test first: `tests/generator/test_samples.py` regenerates each sample in `tmp_path` and compares
   bytes with the committed file. Run quickstart §1–§5 and record any doc fix.
-- [ ] T009 Update `docs/HANDOFF.md` for feature 002 (what is built, decisions R1–R10, the `pyproject.toml` coverage
+- [X] T009 Update `docs/HANDOFF.md` for feature 002 (what is built, decisions R1–R10, the `pyproject.toml` coverage
   line that conflicts with feature 003, the samples, how to continue); full `uv run pytest`, ruff, coverage ≥ 80%
   (target 100% on `assignment_3.generator`).
 
