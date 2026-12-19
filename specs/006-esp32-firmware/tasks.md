@@ -283,7 +283,7 @@ Push the branch at the end of every phase.
   - a "Firmware (feature 006)" section in `README.md`: what it is, the board, the first setup (secrets, build, flash), the console commands and the hardware parity check, with links to the quickstart and contracts;
   - fix the stale "proposed 31-byte `request_id` limit" in `parity/README.md` to the 63-byte limit of parity-vectors.md rule 9. This is a documentation fix in a Track B file, not a vector change;
   - list both files in `docs/pr-006-notes.md` "Shared-file edits".
-- [ ] T027 Walk the whole [quickstart.md](quickstart.md) §0–§8 on the board and in CI, and record each step's result in `docs/pr-006-notes.md` "Validation" (SC-001 to SC-006).
+- [x] T027 Walk the whole [quickstart.md](quickstart.md) §0–§8 on the board and in CI, and record each step's result in `docs/pr-006-notes.md` "Validation" (SC-001 to SC-006).
   - Confirm `git status` shows no `secrets.h`.
   - Confirm `git diff main -- contracts/ src/assignment_3/ parity/vectors/ parity/inputs/` is empty.
 

@@ -37,9 +37,24 @@ Recorded by the tasks that need the board (T019, T020, T023, T025, T027).
   - Wi-Fi drop with a client connected: the PC left and re-joined, the board replaced the old client and answered `fcfs_edge` correctly. No reboot during any of these checks.
 - 2026-12-19 (T027), own `secrets.h`: built and flashed with an own access point password. The boot log shows `fp self-test ok` and no placeholder warning; `git status` does not list `secrets.h`.
 - 2026-12-19 (T027), power cycle: after `algo scan`, the board was unplugged and plugged back in; `show` still said `algo=scan`. It was then set back to `costins`.
-- Still open: station mode (joining an existing network, its drop and the fallback) is tested on the host only; joining the board's network with the own password.
+- 2026-12-19 (T027), **over the air with the own password**: the PC joined in 4.3 s; `vectors`: 15 of 15 files, 950 requests, 0 mismatches, 0 missing, slowest answer 51.6 ms; `run` with CostInsertion: identical `output.csv`, 200 of 200 remote answers, 0 fallbacks, slowest answer 35.2 ms; no reboot.
+- Still open (T019): station mode (joining an existing network, its drop and the fallback) is tested on the host only.
 - Flashing works over USB on COM16. Avast still blocks `release-assets.githubusercontent.com` and `*.contabostorage.com`, so PlatformIO prints certificate errors for three optional filesystem tools (mkspiffs, mklittlefs, mkfatfs); the upload succeeds without them.
 
 ## Validation
 
-Filled in by T027 (quickstart §0–§8).
+T027, quickstart §0–§8, 2026-12-19. Details of each board check are in "Hardware checks" above.
+
+| Step | Result |
+|---|---|
+| §0 Prerequisites | ESP32-S3 on COM16; PlatformIO on Windows for the board, in WSL for the host tests |
+| §1 Secrets | Own access point password in `secrets.h`; git ignores the file. The optional `STA_SSID` was not set |
+| §2 Host tests | 167 of 167 passed, including the parity vectors (SC-001) |
+| §3 Build and flash | Uploaded and verified; boot log shows `fp self-test ok` and the expected status line |
+| §4 Console | `algo scan` gives `pending=yes` and survives a reset and a power cycle; `alpha -1` is refused and changes nothing |
+| §5 Connect the PC | Joined with the own password; port 5000 reachable |
+| §6 Hardware parity | `vectors`: 950 requests, 0 mismatches, 0 missing (SC-002). `run`: identical, 0 fallbacks (SC-003); CostInsertion repeated with the own password, SCAN and FCFS from the run earlier that day. Every answer under 200 ms (SC-004) |
+| §7 Robustness | Host suites passed in §2. On the board, `--noise` on the edge files: 0 mismatches, 0 missing, 0 unexpected, no reboot (SC-005); run earlier that day with the same firmware code and the placeholder password |
+| §8 CI | `firmware` and `firmware-native` green on 643b590; only documentation changed since |
+
+Not covered: station mode on the board (T019).
