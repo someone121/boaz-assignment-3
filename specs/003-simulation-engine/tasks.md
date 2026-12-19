@@ -437,7 +437,7 @@ alone.
 **Independent Test**: recompute the figures from `output.csv` and `failed_requests.csv` and compare them with
 `metrics.json` (quickstart §5).
 
-- [ ] T023 [US3] Write an independent recomputation in `tests/engine/test_metrics_recompute.py`. A small parser in
+- [X] T023 [US3] Write an independent recomputation in `tests/engine/test_metrics_recompute.py`. A small parser in
   the test links each served id back to its original through `failed_requests.csv`, then computes wait, ride and
   total, their averages, maxima and nearest-rank p95.
   - Compare with `metrics.json` within 0.01 s on the T009, T017 and US5 fixtures (SC-006).
