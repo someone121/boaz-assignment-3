@@ -490,7 +490,7 @@ alone.
   - `assignment_3.dispatch` never imports `assignment_3.engine`;
   - `engine/api.py` imports only the standard library and `assignment_3.model`;
   - no module of `dispatch` or `engine` except `engine/writers.py` opens files for writing or calls `os.replace`.
-- [ ] T028 [P] Write the public-name tests in `tests/engine/test_public_names.py`: `assignment_3.engine.__all__`
+- [X] T028 [P] Write the public-name tests in `tests/engine/test_public_names.py`: `assignment_3.engine.__all__`
   and `assignment_3.dispatch.__all__` equal exactly the names in [engine-api.md](contracts/engine-api.md),
   [dispatch-api.md](contracts/dispatch-api.md) and the plan's public list (`read_requests`, `main`), checked in both
   directions. Every public class and function has a docstring and full type hints (constitution, Technical

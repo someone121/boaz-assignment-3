@@ -26,7 +26,9 @@ from assignment_3.engine.api import (
     TimeStats,
     WaitingView,
 )
+from assignment_3.engine.cli import main
 from assignment_3.engine.engine import SimulationEngine, load_engine
+from assignment_3.engine.requests_io import read_requests
 
 __all__ = [
     "Direction",
@@ -50,4 +52,6 @@ __all__ = [
     "TimeStats",
     "WaitingView",
     "load_engine",
+    "main",
+    "read_requests",
 ]
