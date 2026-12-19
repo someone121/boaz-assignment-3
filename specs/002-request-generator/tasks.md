@@ -62,7 +62,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 **Independent Test**: quickstart §2, §3, §5; every row passes `request_violations`; same inputs → same bytes.
 
-- [ ] T004 [US1] Implement `src/assignment_3/generator/generate.py`: `STREAM_NAME`, `MAX_EXPECTED_REQUESTS`,
+- [X] T004 [US1] Implement `src/assignment_3/generator/generate.py`: `STREAM_NAME`, `MAX_EXPECTED_REQUESTS`,
   `RequestGenerationError`, `generate_requests(config, traffic)` with the exact draw order of research R2, the kind
   choice of R6 and the hundredths rule of R4 (data-model.md generated `Request.request_id`, `Request.time_s`,
   `Request.src`/`Request.dst`); re-export the public names from `__init__.py` (contracts/generator-api.md).

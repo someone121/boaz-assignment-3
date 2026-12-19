@@ -13,10 +13,12 @@ import os
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Final
 
 from assignment_3.model import Request
 
 HEADER = "request_id,time_s,src,dst"
+DEFAULT_OUTPUT: Final = Path("data/requests.csv")
 _UNWRITABLE = frozenset(',"\r\n')
 
 
