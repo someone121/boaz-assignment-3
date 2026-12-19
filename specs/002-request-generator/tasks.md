@@ -90,7 +90,7 @@ Source in `src/assignment_3/generator/`, tests in `tests/generator/`, samples in
 
 **Independent Test**: quickstart §4; share counts on 2000-request files.
 
-- [ ] T006 [US2] Statistical and fallback tests in `tests/generator/test_profiles.py` (fixed seeds, deterministic),
+- [X] T006 [US2] Statistical and fallback tests in `tests/generator/test_profiles.py` (fixed seeds, deterministic),
   fixing `generate.py` / `trips.py` if any fail: for `up_peak`, `down_peak`, `lunch` on the example building with
   `duration` chosen for ≥ 2000 requests, each kind's share within 3 points of the table (SC-003); `inter_floor`
   covers every servable pair of a fixture with at most 30 servable pairs (e.g. a new

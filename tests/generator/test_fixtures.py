@@ -8,7 +8,7 @@ import pytest
 from assignment_3.model import load_simulation_config
 
 FIXTURES = Path(__file__).parent / "fixtures"
-NAMES = ("lobby_unserved", "no_metadata", "zero_floor", "no_pairs", "two_floors")
+NAMES = ("lobby_unserved", "no_metadata", "zero_floor", "no_pairs", "two_floors", "small_inter")
 
 
 @pytest.mark.parametrize("name", NAMES)
