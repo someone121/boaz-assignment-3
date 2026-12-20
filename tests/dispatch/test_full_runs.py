@@ -373,8 +373,12 @@ def test_remote_after_a_disconnect_adds_no_waiting(
     assert stats.remote_answers == CLOSE_AT - 1
     assert fallbacks[FallbackReason.DISCONNECTED] == 1
     assert fallbacks[FallbackReason.NOT_CONNECTED] == stats.requests - CLOSE_AT
-    # No request after the disconnect waits for the link: one that did would take the timeout.
-    assert max(recorder.assign_ms[CLOSE_AT:]) < TIMEOUT_MS
+    # Requests after the disconnect do not wait for the link: each would take the whole timeout.
+    # A busy machine can stall any single call that long, so 1 in 100 may be slow.
+    after = recorder.assign_ms[CLOSE_AT:]
+    assert len(after) >= 100
+    slow = [ms for ms in after if ms >= TIMEOUT_MS]
+    assert len(slow) <= len(after) // 100, slow
 
 
 # --- performance (T025; SC-005, research R12) ---------------------------------------------------

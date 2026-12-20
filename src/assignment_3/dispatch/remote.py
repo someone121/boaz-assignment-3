@@ -262,7 +262,7 @@ class RemoteDispatcher:
         """Close the connection, if any. Safe to call more than once.
 
         Every later request up to the next ``configure`` is answered by the fallback, which stays
-        in step. The engine calls this when a run finishes.
+        in step. The engine calls this at the end of ``run_to_completion``, never in ``advance``.
         """
         self._drop_link()
 

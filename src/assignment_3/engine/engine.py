@@ -590,6 +590,11 @@ class SimulationEngine:
         The current time is then the end time. A finished run is left as it is, so calling this
         again returns the same summary.
 
+        At the end the dispatcher's optional ``close()`` is called, so a dispatcher holding a
+        resource (Remote's socket) releases it. A later manual request is still assigned (Remote
+        answers from its fallback until the next ``configure``). ``advance`` never closes it: in
+        the GUI a finished run goes on as soon as a passenger is added by hand.
+
         Returns:
             The final metrics.
 
@@ -606,6 +611,7 @@ class SimulationEngine:
                     "(was a passenger assigned to a car too light for them?)"
                 )
             self._advance_to(event_time)
+        self._close_dispatcher()
         return self._summary()
 
     def write_outputs(self, folder: Path | str) -> OutputFiles:
@@ -626,6 +632,12 @@ class SimulationEngine:
         return write_output_files(
             Path(folder), self._events.rows(), self._events.failed, self._summary()
         )
+
+    def _close_dispatcher(self) -> None:
+        """Call the dispatcher's ``close()`` if it has one (not part of the protocol)."""
+        close = getattr(self._dispatcher, "close", None)
+        if callable(close):
+            close()
 
     def _dispatcher_name(self) -> str:
         """The dispatcher's own ``name`` when it has one, else the runtime's dispatcher name."""
@@ -662,20 +674,11 @@ class SimulationEngine:
         )
 
     def _update_finished(self, t: float) -> None:
-        """Record ``t`` as the end time when the run has just become finished.
-
-        At that moment the dispatcher's optional ``close()`` is called, so a dispatcher holding a
-        resource (Remote's socket) releases it. ``close`` is not part of the ``Dispatcher``
-        protocol; a dispatcher without it is left alone. A later manual request is still assigned
-        (Remote answers from its fallback until the next ``configure``).
-        """
+        """Record ``t`` as the end time when the run has just become finished."""
         if not self._is_finished():
             self._end_time_s = None
         elif self._end_time_s is None:
             self._end_time_s = t
-            close = getattr(self._dispatcher, "close", None)
-            if callable(close):
-                close()
 
 
 def load_engine(

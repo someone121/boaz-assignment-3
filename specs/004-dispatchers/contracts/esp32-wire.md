@@ -13,8 +13,9 @@ feature). It carries only **class-contract messages**. No envelope, type tag or 
   never be read as an answer (request ids repeat when the same requests are replayed).
 - A reply line is at most 4096 bytes (`MAX_LINE_BYTES`, without its line ending). A longer line is `malformed`, and
   the client drops the connection, because the stream cannot be resynchronised.
-- The engine closes the connection when the run finishes. A manual request after that is answered by the local
-  fallback (`not_connected`) until the next `configure` (a reset).
+- The engine closes the connection at the end of `run_to_completion` (a headless run). A manual request after that is answered by the local
+  fallback (`not_connected`) until the next `configure` (a reset). A run stepped with `advance` (the GUI) keeps the
+  connection, so passengers added by hand after the last delivery are still answered by the ESP32.
 
 ## Message flow
 
