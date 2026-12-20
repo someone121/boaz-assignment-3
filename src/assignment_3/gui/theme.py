@@ -28,9 +28,11 @@ class Theme:
         error: Error message colour.
         sky: The sky bands, top to bottom.
         skyline: The distant buildings.
-        lit_window: Lit windows in the distant buildings.
+        lit_window: Dim windows, where text or markers may lie on them.
+        bright_window: Bright windows, only where nothing else is drawn.
         shaft: Inside of an elevator shaft.
         card: Background of stat cards, fields and the request list.
+        disabled: Text of a control that cannot be used now.
         accent: The one highlighted control.
         ink: Dark text and figures on the accent, a car colour or the cabin light.
         car_colours: One distinct colour per possible car (8 entries).
@@ -48,8 +50,10 @@ class Theme:
     sky: tuple[str, ...]
     skyline: str
     lit_window: str
+    bright_window: str
     shaft: str
     card: str
+    disabled: str
     accent: str
     ink: str
     car_colours: tuple[str, ...]
@@ -65,11 +69,26 @@ DARK = Theme(
     door="#ffe3a3",
     warning="#ffb454",
     error="#ff8f8f",
-    sky=("#0b1026", "#0f1631", "#141c3d", "#19234a", "#1e2a56", "#243162"),
+    sky=(
+        "#0b1026",
+        "#0d132b",
+        "#0f1631",
+        "#121936",
+        "#141c3c",
+        "#172042",
+        "#192347",
+        "#1c264d",
+        "#1e2a53",
+        "#212d58",
+        "#23305e",
+        "#263463",
+    ),
     skyline="#10173a",
     lit_window="#4a4530",
+    bright_window="#d9a94f",
     shaft="#080d20",
     card="#1f2a55",
+    disabled="#838db8",
     accent="#ffc65c",
     ink="#14110a",
     car_colours=(

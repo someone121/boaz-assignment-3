@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import tkinter
 from pathlib import Path
+from tkinter import ttk
 
 import pytest
 from tests.gui.conftest import EXAMPLE_CONFIG, FakeEngine, car_view, rider, snapshot, waiting
 
-from assignment_3.engine import Direction, DoorState, Snapshot
-from assignment_3.gui.app import App
+from assignment_3.engine import Direction, DoorState, LiveMetrics, Snapshot
+from assignment_3.gui.app import START_SIZE, App
 from assignment_3.gui.canvas_view import CanvasView
 from assignment_3.gui.cars import CarList
-from assignment_3.gui.layout import Layout
+from assignment_3.gui.layout import Layout, cabin_parts
+from assignment_3.gui.messages import UiMessage
 from assignment_3.gui.pace import MAX_SPEED, FrameClock
 from assignment_3.gui.session import RunSession, RunSource, RunState
 from assignment_3.gui.theme import DARK
-from assignment_3.gui.view_model import ViewState, frame_view, not_served_floors
+from assignment_3.gui.view_model import FrameView, ViewState, frame_view, not_served_floors
 from assignment_3.model import SimulationConfig, load_simulation_config, parse_runtime_config
 
 pytestmark = pytest.mark.gui
@@ -110,10 +112,13 @@ def test_redraw_after_resize_replaces_the_static_items(
     total = len(canvas.find_all())
     bigger = Layout.build(1200, 900, config.building.floors, 2)
     view.draw_static(bigger, config, DARK)
-    new = set(canvas.find_withtag(CanvasView.STATIC_TAG))
-    assert old.isdisjoint(new)
-    assert len(new) == len(old)
+    assert old.isdisjoint(canvas.find_withtag(CanvasView.STATIC_TAG))
     view.paint(frame_view(_frames(1)[0], bigger, DARK, _state(config)))
+    # Back at the first size nothing is left over (a bigger sky has more lit windows).
+    first = Layout.build(900, 700, config.building.floors, 2)
+    view.draw_static(first, config, DARK)
+    assert len(canvas.find_withtag(CanvasView.STATIC_TAG)) == len(old)
+    view.paint(frame_view(_frames(1)[0], first, DARK, _state(config)))
     assert len(canvas.find_all()) == total
 
 
@@ -136,6 +141,100 @@ def test_waiting_overflow_shows_plus_n(tk_root: tkinter.Toplevel, config: Simula
 
 
 # --- T014: the window -----------------------------------------------------------------------
+
+
+def _one_car(config: SimulationConfig, layout: Layout, **car: object) -> FrameView:
+    """A frame with E1 as given and E2 idle."""
+    snap = snapshot(elevators=[car_view("E1", **car), car_view("E2")])  # type: ignore[arg-type]
+    return frame_view(snap, layout, DARK, _state(config))
+
+
+def test_door_leaves_follow_the_engines_door_state(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 FR-003: closed covers the doorway, moving half of it, open only its edges."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(900, 700, config.building.floors, 2)
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    covered = {}
+    for door in DoorState:
+        view.paint(_one_car(config, layout, floor=3, door=door))
+        left, right = (canvas.coords(item) for item in view.door_leaves("E1"))
+        doorway = cabin_parts(*layout.car_rect(0, 3.0)).doorway
+        assert left[0] == pytest.approx(doorway[0]) and right[2] == pytest.approx(doorway[2])
+        covered[door] = (left[2] - left[0] + right[2] - right[0]) / (doorway[2] - doorway[0])
+    assert covered[DoorState.CLOSED] == pytest.approx(1.0)
+    assert covered[DoorState.OPENING] == covered[DoorState.CLOSING] == pytest.approx(0.5)
+    assert 0 < covered[DoorState.OPEN] < 0.25
+
+
+def test_the_cabin_always_shows_how_many_are_inside(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 FR-004: the count is the engine's number even when not every figure fits."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(900, 700, config.building.floors, 2)
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    for persons in (0, 1, 7):
+        view.paint(
+            _one_car(config, layout, floor=3, riders=[rider(f"R{i}") for i in range(persons)])
+        )
+        assert canvas.itemcget(view.count_text("E1"), "text") == str(persons)
+        shown = [i for i in view.rider_figures("E1") if canvas.itemcget(i, "state") != "hidden"]
+        assert len(shown) == min(persons, len(shown)) and bool(shown) == bool(persons)
+
+
+def test_waiting_figures_have_the_car_colours_and_a_total(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 FR-005, FR-006: one figure per passenger in the colour of the assigned car."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(900, 700, config.building.floors, 2)
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    people = [waiting("R1", elevator_id="E1"), waiting("R2", elevator_id="E2")]
+    snap = snapshot(elevators=[car_view("E1"), car_view("E2")], waiting_by_floor={3: people})
+    view.paint(frame_view(snap, layout, DARK, _state(config)))
+    shown = [i for i in view.waiting_figures(3) if canvas.itemcget(i, "state") != "hidden"]
+    assert [canvas.itemcget(i, "fill") for i in shown] == list(DARK.car_colours[:2])
+    assert canvas.itemcget(view.waiting_text(3), "text") == "2"
+    view.paint(_one_car(config, layout))
+    assert all(canvas.itemcget(i, "state") == "hidden" for i in view.waiting_figures(3))
+    assert canvas.itemcget(view.waiting_text(3), "state") == "hidden"
+
+
+def test_low_floors_show_dots_inside_their_band(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 FR-005: a floor too low for a figure still shows who waits."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(900, 260, config.building.floors, 2)
+    assert not layout.shows_figures
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    snap = snapshot(
+        elevators=[car_view("E1"), car_view("E2")],
+        waiting_by_floor={3: [waiting("R1", elevator_id="E1")]},
+    )
+    view.paint(frame_view(snap, layout, DARK, _state(config)))
+    dot = view.waiting_figures(3)[0]
+    assert canvas.itemcget(dot, "state") != "hidden"
+    _, y0, _, y1 = canvas.coords(dot)
+    middle, half = layout.floor_y(3), layout.band_height / 2
+    assert middle - half <= y0 < y1 <= middle + half
+
+
+def test_a_tiny_canvas_is_drawn_without_an_error(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 edge case: a very small window shrinks the drawing."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(40, 30, config.building.floors, 2)
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    view.paint(_one_car(config, layout, floor=3, riders=[rider()], queue=[5]))
 
 
 class FakeNow:
@@ -897,3 +996,137 @@ def test_closing_the_app_closes_the_inspector(tk_root: tkinter.Toplevel) -> None
     assert inspector is not None
     app.close()
     assert not inspector.window.winfo_exists()
+
+
+# --- feature 007: the panel --------------------------------------------------------------------
+
+
+def test_everything_fits_the_start_size_with_five_request_rows(tk_root: tkinter.Toplevel) -> None:
+    """007 SC-004: the panel asks for no more than the window's height."""
+    app, _session = _demo_app(tk_root)
+    try:
+        tk_root.update_idletasks()
+        assert app.panel.winfo_reqheight() <= START_SIZE[1]
+        assert int(app.requests.tree.cget("height")) >= 5
+    finally:
+        app.close()
+
+
+def test_only_the_run_button_has_the_accent_colour(tk_root: tkinter.Toplevel) -> None:
+    """007 FR-008: one control stands out."""
+
+    def buttons(widget: tkinter.Misc) -> list[ttk.Button]:
+        found = [widget] if isinstance(widget, ttk.Button) else []
+        return found + [b for child in widget.winfo_children() for b in buttons(child)]
+
+    app, _session = _demo_app(tk_root)
+    try:
+        accented = [b for b in buttons(app.panel) if str(b.cget("style")) == "Accent.TButton"]
+        assert accented == [app.controls.run_button]
+        assert ttk.Style(tk_root).lookup("Accent.TButton", "background") == DARK.accent
+    finally:
+        app.close()
+
+
+def test_disabled_buttons_look_different(tk_root: tkinter.Toplevel) -> None:
+    """007 US2 scenario 3: a disabled control differs in both text and background."""
+    app, _session = _demo_app(tk_root)
+    try:
+        style = ttk.Style(tk_root)
+        for name in ("TButton", "Accent.TButton"):
+            for option in ("foreground", "background"):
+                assert style.lookup(name, option, ["disabled"]) != style.lookup(name, option)
+    finally:
+        app.close()
+
+
+def test_request_rows_have_the_colour_of_their_car(tk_root: tkinter.Toplevel) -> None:
+    """007 FR-006: the list uses the same colour as the cabin."""
+    session, _engine = _scripted_session(_busy_snapshot())
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        frame = app.step()
+        colours = {car.elevator_id: car.colour for car in frame.cars}
+        tree = app.requests.tree
+        items = tree.get_children()
+        assert len(items) == len(frame.requests) > 0
+        for item, row in zip(items, frame.requests, strict=True):
+            (tag,) = tree.item(item, "tags")
+            assert str(tree.tag_configure(tag, "foreground")) == colours[row.elevator_id]
+    finally:
+        app.close()
+
+
+def test_the_trend_chart_shows_the_engines_average(tk_root: tkinter.Toplevel) -> None:
+    """007 FR-009, FR-010: empty before a delivery, then the engine's value; a restart clears it."""
+
+    def at(time_s: float, total: float | None) -> Snapshot:
+        return snapshot(
+            time_s=time_s,
+            elevators=[car_view("E1"), car_view("E2")],
+            metrics=LiveMetrics(
+                avg_wait_s=None,
+                avg_total_s=total,
+                waiting=0,
+                riding=0,
+                delivered=0 if total is None else 3,
+                failed_attempts=0,
+            ),
+        )
+
+    snaps = [at(0.0, None), at(10.0, 30.0), at(20.0, 40.5), at(0.0, None)]
+    session, _engine = _scripted_session(*snaps)
+    app = App(tk_root, session, clock=FrameClock(FakeNow()), theme=DARK)
+    try:
+        chart = app.chart
+        assert chart.value_text() == "—" and chart.line_points() == ()
+        app.step()
+        app.step()
+        assert chart.value_text() == "40.5 s"
+        assert len(chart.line_points()) == 4
+        app.step()
+        assert chart.value_text() == "—" and chart.line_points() == ()
+    finally:
+        app.close()
+
+
+def test_a_long_problem_list_scrolls_and_keeps_the_controls(tk_root: tkinter.Toplevel) -> None:
+    """005 FR-033 and 007 SC-004: every problem can be read and no control is pushed out."""
+    app, session = _demo_app(tk_root)
+    try:
+        lines = tuple(f"problem {n}" for n in range(40))
+        session.message = UiMessage("error", "File refused", lines)
+        app.step()
+        box = app._message.box
+        assert box.get("1.0", "end-1c").splitlines() == ["File refused", *lines]
+        assert app.message_text() == box.get("1.0", "end-1c")
+        assert str(box.cget("foreground")) == DARK.error
+        assert int(box.cget("height")) == app._message.MAX_LINES
+        assert app._message._scroll.winfo_manager() == "pack"
+        session.message = UiMessage("warning", "One problem", ())
+        app.step()
+        assert int(box.cget("height")) == 1 and str(box.cget("foreground")) == DARK.warning
+        assert app._message._scroll.winfo_manager() == ""
+        session.message = None
+        app.step()
+        assert app.message_text() == "" and box.winfo_manager() == ""
+    finally:
+        app.close()
+
+
+def test_three_digit_totals_stay_clear_of_the_first_figure(
+    tk_root: tkinter.Toplevel, config: SimulationConfig
+) -> None:
+    """007 SC-005: a crowded lobby is still readable at the start size."""
+    canvas = _canvas(tk_root)
+    layout = Layout.build(800, 760, config.building.floors, 2)
+    view = CanvasView(canvas)
+    view.draw_static(layout, config, DARK)
+    crowd = [waiting(f"R{n}", elevator_id="E1") for n in range(188)]
+    snap = snapshot(elevators=[car_view("E1"), car_view("E2")], waiting_by_floor={3: crowd})
+    view.paint(frame_view(snap, layout, DARK, _state(config)))
+    total, overflow = canvas.bbox(view.waiting_text(3)), canvas.bbox(view.overflow_text(3))
+    first, last = view.waiting_figures(3)[0], view.waiting_figures(3)[-1]
+    assert total[2] <= canvas.bbox(first)[0] + 1
+    assert canvas.bbox(last)[2] <= overflow[0] + 1
+    assert overflow[2] <= layout.car_rect(0, 3.0)[0]

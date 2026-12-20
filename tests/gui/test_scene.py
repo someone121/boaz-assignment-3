@@ -55,3 +55,14 @@ def test_invalid_sizes_are_rejected(width: int, height: int, bands: int) -> None
     """A scene needs a positive size and at least one band."""
     with pytest.raises(ValueError):
         build_scene(width, height, bands)
+
+
+def test_stars_are_scattered_not_lined_up() -> None:
+    """Neighbouring stars do not follow a constant step (a lattice looks like drawn lines)."""
+    stars = build_scene(800, 760, 6).stars
+    steps = {
+        (round(b[0] - a[0]), round(b[1] - a[1])) for a, b in zip(stars, stars[2:], strict=False)
+    }
+    assert len(steps) > len(stars) * 0.9
+    for half in (0, 1):  # both halves of the sky have stars
+        assert sum(half * 400 <= x < (half + 1) * 400 for x, _ in stars) >= len(stars) * 0.3

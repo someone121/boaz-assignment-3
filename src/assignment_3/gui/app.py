@@ -2,7 +2,7 @@
 
 Each frame: ``clock.tick()`` -> ``session.advance()`` -> ``frame_view()`` -> ``canvas.paint()``,
 scheduled with ``after()`` every 16 ms. The static layer is redrawn on ``<Configure>`` and
-whenever the session's building changes. Every widget uses the dark theme.
+whenever the session's building changes. Every widget uses the night theme (007).
 """
 
 from __future__ import annotations
@@ -24,26 +24,32 @@ from .panel import (
     CarButtons,
     FiguresPanel,
     FileButtons,
+    MessageArea,
     MethodSelector,
     PaceControls,
     PassengerControls,
     PickPath,
     RequestList,
+    TrendChart,
     confirmed_command,
 )
 from .session import CommandResult, RunSession, RunState
-from .theme import DARK, Theme
+from .theme import DARK, Theme, shade
+from .trend import Trend
 from .view_model import FrameView, InspectorView, frame_view
 
-__all__ = ["FRAME_MS", "App", "apply_theme", "run_window"]
+__all__ = ["FRAME_MS", "START_SIZE", "App", "apply_theme", "run_window"]
 
 FRAME_MS = 16
 """Period of the frame loop in milliseconds."""
 
 _LOG = logging.getLogger(__name__)
 
-_START_SIZE = (960, 720)
-_PANEL_WIDTH = 280
+START_SIZE = (1100, 760)
+"""Width and height of the window when it opens."""
+
+_PANEL_WIDTH = 300
+_FONT = "Segoe UI"  # Tk falls back to its default font where it is missing
 
 
 def apply_theme(widget: tkinter.Misc, theme: Theme) -> ttk.Style:
@@ -59,17 +65,87 @@ def apply_theme(widget: tkinter.Misc, theme: Theme) -> ttk.Style:
     style = ttk.Style(widget)
     if "clam" in style.theme_names():
         style.theme_use("clam")
-    style.configure(".", background=theme.panel, foreground=theme.text, fieldbackground=theme.panel)
-    style.configure("TButton", background=theme.background, foreground=theme.text)
-    style.map(
-        "TButton",
-        background=[("disabled", theme.panel), ("active", theme.floor_line)],
-        foreground=[("disabled", theme.muted)],
+    style.configure(
+        ".",
+        background=theme.panel,
+        foreground=theme.text,
+        fieldbackground=theme.card,
+        bordercolor=theme.floor_line,
+        lightcolor=theme.panel,
+        darkcolor=theme.panel,
+        troughcolor=theme.panel,
+        focuscolor=theme.muted,
+        font=(_FONT, 9),
     )
+    _style_labels(style, theme)
+    _style_controls(style, theme)
+    # The drop-down list of a Combobox is a plain Tk listbox without a ttk style.
+    for option, colour in (
+        ("background", theme.card),
+        ("foreground", theme.text),
+        ("selectBackground", theme.accent),
+        ("selectForeground", theme.ink),
+    ):
+        widget.option_add(f"*TCombobox*Listbox.{option}", colour)
+    return style
+
+
+def _style_labels(style: ttk.Style, theme: Theme) -> None:
+    """Style the captions, the figures, the cards and the messages."""
     style.configure("Muted.TLabel", foreground=theme.muted)
     style.configure("Warning.TLabel", foreground=theme.warning)
     style.configure("Error.TLabel", foreground=theme.error)
-    return style
+    style.configure("Time.TLabel", font=(_FONT, 22, "bold"))
+    style.configure("State.TLabel", font=(_FONT, 10, "bold"), foreground=theme.accent)
+    style.configure("Speed.TLabel", font=(_FONT, 11, "bold"))
+    style.configure("Card.TFrame", background=theme.card)
+    style.configure("CardCaption.TLabel", background=theme.card, foreground=theme.muted)
+    style.configure("CardValue.TLabel", background=theme.card, font=(_FONT, 15, "bold"))
+
+
+def _style_controls(style: ttk.Style, theme: Theme) -> None:
+    """Style the buttons, pickers, check boxes, the request list and its scroll bar."""
+    flat = {"lightcolor": theme.card, "darkcolor": theme.card, "bordercolor": theme.card}
+    style.configure("TButton", background=theme.card, padding=(6, 4), relief="flat", **flat)
+    style.map(
+        "TButton",
+        background=[("disabled", theme.panel), ("active", theme.floor_line)],
+        foreground=[("disabled", theme.disabled)],
+        bordercolor=[("focus", theme.muted), ("disabled", theme.card)],
+    )
+    accent = dict.fromkeys(("background", "lightcolor", "darkcolor", "bordercolor"), theme.accent)
+    style.configure("Accent.TButton", foreground=theme.ink, font=(_FONT, 11, "bold"), **accent)
+    pressed = shade(theme.accent, 0.88)
+    style.map(
+        "Accent.TButton",
+        background=[("disabled", theme.panel), ("active", pressed)],
+        foreground=[("disabled", theme.disabled)],
+        bordercolor=[("focus", theme.text), ("disabled", theme.card)],
+    )
+    style.configure("TCombobox", background=theme.card, arrowcolor=theme.text, padding=3, **flat)
+    style.map(
+        "TCombobox",
+        fieldbackground=[("disabled", theme.panel), ("readonly", theme.card)],
+        foreground=[("disabled", theme.disabled), ("readonly", theme.text)],
+        background=[("active", theme.floor_line)],
+        bordercolor=[("focus", theme.muted)],
+        selectbackground=[("readonly", theme.card)],
+        selectforeground=[("readonly", theme.text)],
+    )
+    style.configure("TCheckbutton", indicatorbackground=theme.card, indicatorforeground=theme.ink)
+    style.map(
+        "TCheckbutton",
+        background=[("active", theme.panel)],
+        indicatorbackground=[("selected", theme.accent)],
+    )
+    style.configure("Treeview", background=theme.card, rowheight=22, borderwidth=0, **flat)
+    style.map("Treeview", background=[("selected", theme.floor_line)])
+    style.configure(
+        "Treeview.Heading", background=theme.panel, foreground=theme.muted, relief="flat"
+    )
+    style.map("Treeview.Heading", background=[("active", theme.panel)])
+    style.configure("TScrollbar", background=theme.card, arrowcolor=theme.muted, **flat)
+    style.map("TScrollbar", background=[("active", theme.floor_line), ("disabled", theme.panel)])
 
 
 class App:
@@ -82,6 +158,8 @@ class App:
         canvas: The building canvas.
         panel: The control panel frame.
         controls: The pace controls in the panel.
+        trend: The samples behind the trend chart.
+        chart: The trend chart in the panel.
         layout: The current canvas geometry.
         pending: The id of the scheduled frame, or ``None``.
         last_frame: The frame painted last, or ``None``.
@@ -126,15 +204,17 @@ class App:
         apply_theme(root, theme)
         root.configure(background=theme.panel)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        width, height = _START_SIZE[0] - _PANEL_WIDTH, _START_SIZE[1]
+        width, height = START_SIZE[0] - _PANEL_WIDTH, START_SIZE[1]
         self.canvas = tkinter.Canvas(
             root, width=width, height=height, background=theme.background, highlightthickness=0
         )
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.panel = ttk.Frame(root, width=_PANEL_WIDTH, padding=8)
+        self.panel = ttk.Frame(root, width=_PANEL_WIDTH, padding=12)
         self.panel.pack(side="right", fill="y")
-        self._message = ttk.Label(self.panel, text="", wraplength=_PANEL_WIDTH - 16)
-        self._message.pack(side="bottom", fill="x")
+        self._message = MessageArea(self.panel, theme, _PANEL_WIDTH - 24)
+        self.figures = FiguresPanel(self.panel)
+        self.trend = Trend()
+        self.chart = TrendChart(self.panel, theme)
         self.controls = PaceControls(self.panel, session, self._paint)
         self.method = MethodSelector(self.panel, session, self.ask, self.refresh)
         self.cars = CarButtons(
@@ -152,7 +232,6 @@ class App:
         self.passengers = PassengerControls(
             self.panel, session, tuple(session.cars.config.building.floors), self._paint
         )
-        self.figures = FiguresPanel(self.panel)
         self.requests = RequestList(self.panel)
         self.inspector: InspectorPanel | None = None
         self.passenger_dialog: PassengerDialog | None = None
@@ -332,7 +411,7 @@ class App:
 
     def message_text(self) -> str:
         """Return the text of the message line (empty when there is no message)."""
-        return str(self._message.cget("text"))
+        return self._message.text()
 
     def close(self) -> None:
         """Stop the loop, close the session once and destroy a ``Tk`` root.
@@ -361,6 +440,7 @@ class App:
         session = self.session
         view_state = session.view_state()
         snapshot = session.snapshot()
+        self.trend.record(snapshot.time_s, snapshot.metrics.avg_total_s)
         position_of = {car.elevator_id: car.position for car in snapshot.elevators}
         self._positions = tuple(
             position_of.get(e.id, math.nan) for e in view_state.config.building.elevators
@@ -373,7 +453,8 @@ class App:
         self.cars.update(frame.controls)
         self.files.update(frame.controls)
         self.figures.update(frame.panel)
-        self.requests.update(frame.requests)
+        self.chart.update(self.trend)
+        self.requests.update(frame.requests, {car.elevator_id: car.colour for car in frame.cars})
         self._sync_inspector(frame.inspector)
         self._show_message()
         self.last_frame = frame
@@ -458,11 +539,10 @@ class App:
         """Copy the session's message onto the message line, coloured by its level."""
         message = self.session.message
         if message is None:
-            self._message.configure(text="", style="TLabel")
+            self._message.show("", self.theme.text)
             return
-        text = "\n".join((message.title, *message.lines))
-        style = "Error.TLabel" if message.level == "error" else "Warning.TLabel"
-        self._message.configure(text=text, style=style)
+        colour = self.theme.error if message.level == "error" else self.theme.warning
+        self._message.show("\n".join((message.title, *message.lines)), colour)
 
 
 def run_window(session: RunSession) -> None:
@@ -476,7 +556,7 @@ def run_window(session: RunSession) -> None:
     """
     root = tkinter.Tk()
     root.title("Elevators or Not to Be")
-    root.geometry(f"{_START_SIZE[0]}x{_START_SIZE[1]}")
+    root.geometry(f"{START_SIZE[0]}x{START_SIZE[1]}")
     try:
         app = App(root, session)
     except BaseException:

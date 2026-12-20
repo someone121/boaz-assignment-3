@@ -33,9 +33,8 @@ _SKYLINE: tuple[tuple[float, float], ...] = (
 _WINDOW_W, _WINDOW_H = 4.0, 6.0
 _WINDOW_STEP_X, _WINDOW_STEP_Y = 11.0, 16.0
 _WINDOW_MARGIN = 6.0
-_LIT_ONE_IN = 4
+_LIT_ONE_IN = 3
 _STARS = 60
-_SCRAMBLE = 2_654_435_761  # Knuth's multiplicative hash constant
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +56,11 @@ class Scene:
 
 def _scramble(value: int) -> int:
     """Return a fixed, well-spread 16-bit number for ``value``."""
-    return (value * _SCRAMBLE % 2**32) >> 16
+    # Multiply and fold twice: one multiplication alone puts the stars on straight lines.
+    for factor in (0x9E3779B1, 0x85EBCA77):
+        value = value * factor % 2**32
+        value ^= value >> 15
+    return value >> 16
 
 
 def _buildings(width: int, height: int) -> tuple[Rect, ...]:
@@ -74,7 +77,7 @@ def _buildings(width: int, height: int) -> tuple[Rect, ...]:
 
 
 def _windows(buildings: tuple[Rect, ...]) -> tuple[Rect, ...]:
-    """Light about one window in four of every building."""
+    """Light about one window in three of every building."""
     lit = []
     for number, (x0, y0, x1, y1) in enumerate(buildings):
         columns = int((x1 - x0 - 2 * _WINDOW_MARGIN) // _WINDOW_STEP_X)

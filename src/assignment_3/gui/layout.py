@@ -16,7 +16,21 @@ from dataclasses import dataclass
 
 from assignment_3.model import Floors
 
-__all__ = ["MAX_FIGURES", "CabinParts", "Layout", "cabin_parts", "figure_slots"]
+__all__ = [
+    "MAX_FIGURES",
+    "SHAFT_PAD",
+    "STOP_REACH",
+    "CabinParts",
+    "Layout",
+    "cabin_parts",
+    "figure_slots",
+]
+
+SHAFT_PAD = 2.0
+"""The shaft is this much wider than the car on each side."""
+
+STOP_REACH = 12.0
+"""Planned-stop marks end at most this far right of the car."""
 
 MAX_FIGURES = 8
 """Waiting figures that fit next to each other on one floor."""
@@ -26,7 +40,7 @@ _LEFT_FRACTION = 0.26
 _MAX_LABEL_X = 34.0
 _LABEL_FRACTION = 0.07
 _LABEL_GAP = 10.0
-_COUNT_WIDTH_FRACTION = 0.14
+_COUNT_WIDTH_FRACTION = 0.17
 _OVERFLOW_WIDTH_FRACTION = 0.18
 _SIDE_MARGIN = 8.0
 _MAX_HEADER = 30.0
@@ -146,6 +160,14 @@ class Layout:
     def overflow_x(self) -> float:
         """Left edge of the ``+N`` text, right of the last figure."""
         return self.waiting_x(MAX_FIGURES - 1) + self.figure_step / 2 + 1
+
+    @property
+    def free_spans(self) -> tuple[tuple[float, float], ...]:
+        """The ``(x0, x1)`` gaps right of each shaft's stop marks where nothing is drawn."""
+        lefts = [self.car_rect(i, 0.0)[0] - SHAFT_PAD for i in range(1, self.cars)]
+        starts = [self.car_rect(i, 0.0)[2] + STOP_REACH for i in range(self.cars)]
+        ends = [*lefts, float(self.width)]
+        return tuple((x0, x1) for x0, x1 in zip(starts, ends, strict=True) if x0 < x1)
 
     @property
     def figure_height(self) -> float:
@@ -296,8 +318,8 @@ def cabin_parts(x0: float, y0: float, x1: float, y1: float) -> CabinParts:
     return CabinParts(
         doorway=(x0 + pad_x, top, right, bottom),
         info_x=(right + x1) / 2,
-        arrow_y=top + (bottom - top) * 0.2,
-        count_y=top + (bottom - top) * 0.7,
+        arrow_y=top + (bottom - top) * 0.16,
+        count_y=top + (bottom - top) * 0.72,
         persons_y=persons_y,
         load_y=load_y,
         bar=bar,

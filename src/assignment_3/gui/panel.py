@@ -1,4 +1,4 @@
-"""The control panel: pace controls, live figures and the request list (FR-013 - FR-018).
+"""The control panel: live figures, trend chart, controls and the request list (FR-013 - FR-018).
 
 Start / Pause / Resume share one button whose text and action follow ``ControlStates``;
 Faster and Slower change ``RunSession.speed`` and the label shows ``SpeedControl.label``.
@@ -7,14 +7,19 @@ The figures and the request list copy the frame's ``PanelView`` and ``RequestRow
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import math
+import tkinter
+import tkinter.font
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from tkinter import ttk
 
 from assignment_3.model import DispatcherName
 
 from .session import METHOD_NAMES, CommandResult, RunSession
-from .view_model import ControlStates, PanelView, RequestRow
+from .theme import Theme
+from .trend import Trend, chart_points
+from .view_model import ControlStates, PanelView, RequestRow, avg_wait_text
 
 __all__ = [
     "RESTART_TEXT",
@@ -23,11 +28,13 @@ __all__ = [
     "CarButtons",
     "FileButtons",
     "FiguresPanel",
+    "MessageArea",
     "MethodSelector",
     "PaceControls",
     "PassengerControls",
     "PickPath",
     "RequestList",
+    "TrendChart",
     "confirmed_command",
     "result_lines",
 ]
@@ -36,6 +43,15 @@ __all__ = [
 def _set_enabled(button: ttk.Button, enabled: bool) -> None:
     """Enable or disable a ttk button."""
     button.state(["!disabled"] if enabled else ["disabled"])
+
+
+def _show_line(label: ttk.Label, text: str) -> None:
+    """Show ``text`` in ``label``; an empty text takes no room in the panel."""
+    label.configure(text=text)
+    if text:
+        label.pack(side="top", fill="x")
+    else:
+        label.pack_forget()
 
 
 class PaceControls:
@@ -66,14 +82,18 @@ class PaceControls:
         self._on_change = on_change
         self._run_pauses = False
         self.frame = ttk.Frame(parent)
-        self.frame.pack(side="top", fill="x")
-        self.run_button = ttk.Button(self.frame, text="Start", command=self._on_run)
+        self.frame.pack(side="top", fill="x", pady=(10, 0))
+        self.run_button = ttk.Button(
+            self.frame, text="Start", style="Accent.TButton", command=self._on_run
+        )
         self.run_button.pack(side="top", fill="x", pady=(0, 6))
         row = ttk.Frame(self.frame)
         row.pack(side="top", fill="x")
         self.slower_button = ttk.Button(row, text="Slower", width=8, command=self._on_slower)
         self.slower_button.pack(side="left")
-        self.speed_label = ttk.Label(row, text=session.speed.label, anchor="center")
+        self.speed_label = ttk.Label(
+            row, text=session.speed.label, style="Speed.TLabel", anchor="center"
+        )
         self.speed_label.pack(side="left", fill="x", expand=True)
         self.faster_button = ttk.Button(row, text="Faster", width=8, command=self._on_faster)
         self.faster_button.pack(side="right")
@@ -160,17 +180,16 @@ class PassengerControls:
         row.pack(side="top", fill="x")
         ttk.Label(row, text="From", style="Muted.TLabel").pack(side="left")
         self.src_picker = ttk.Combobox(row, values=names, width=4, state="readonly")
-        self.src_picker.pack(side="left", padx=(4, 8))
+        self.src_picker.pack(side="left", padx=(4, 6))
         ttk.Label(row, text="To", style="Muted.TLabel").pack(side="left")
         self.dst_picker = ttk.Combobox(row, values=names, width=4, state="readonly")
-        self.dst_picker.pack(side="left", padx=(4, 0))
+        self.dst_picker.pack(side="left", padx=(4, 6))
         if names:
             self.src_picker.set(names[0])
             self.dst_picker.set(names[-1])
-        self.add_button = ttk.Button(self.frame, text="Add passenger", command=self._on_add)
-        self.add_button.pack(side="top", fill="x", pady=(4, 0))
-        self._result = ttk.Label(self.frame, text="", wraplength=250)
-        self._result.pack(side="top", fill="x")
+        self.add_button = ttk.Button(row, text="Add passenger", command=self._on_add)
+        self.add_button.pack(side="left", fill="x", expand=True)
+        self._result = ttk.Label(self.frame, text="", wraplength=270)
 
     def update(self, controls: ControlStates) -> None:
         """Enable or disable the button for the current state.
@@ -187,7 +206,7 @@ class PassengerControls:
     def _on_add(self) -> None:
         """Add the chosen passenger and show the new id or the refusal."""
         result = self._session.add_passenger(int(self.src_picker.get()), int(self.dst_picker.get()))
-        self._result.configure(text=result_lines(result))
+        _show_line(self._result, result_lines(result))
         if result.ok:
             self._on_change()
 
@@ -322,7 +341,7 @@ class CarButtons:
         self.reset_button = ttk.Button(self.frame, text="Reset", command=self._on_reset)
         buttons = (self.add_button, self.edit_button, self.remove_button, self.reset_button)
         for index, button in enumerate(buttons):
-            button.grid(row=index // 2, column=index % 2, sticky="ew", padx=1, pady=1)
+            button.grid(row=index // 2, column=index % 2, sticky="ew", padx=2, pady=2)
 
     def update(self, controls: ControlStates) -> None:
         """Enable the buttons per the state.
@@ -393,11 +412,10 @@ class FileButtons:
         row = ttk.Frame(self.frame)
         row.pack(side="top", fill="x")
         self.load_button = ttk.Button(row, text="Load requests", command=self._on_load)
-        self.load_button.pack(side="left", fill="x", expand=True, padx=(0, 1))
+        self.load_button.pack(side="left", fill="x", expand=True, padx=(0, 2))
         self.save_button = ttk.Button(row, text="Save results", command=self._on_save)
-        self.save_button.pack(side="left", fill="x", expand=True, padx=(1, 0))
-        self._result = ttk.Label(self.frame, text="", wraplength=250)
-        self._result.pack(side="top", fill="x")
+        self.save_button.pack(side="left", fill="x", expand=True, padx=(2, 0))
+        self._result = ttk.Label(self.frame, text="", wraplength=270)
 
     def update(self, controls: ControlStates) -> None:
         """Enable the buttons per the state.
@@ -423,7 +441,7 @@ class FileButtons:
             lambda confirmed: session.load_requests(path, confirmed=confirmed), self._ask
         )
         if result.ok:
-            self._result.configure(text="")  # an earlier "Saved to" no longer describes this run
+            _show_line(self._result, "")  # an earlier "Saved to" no longer describes this run
         elif result.message is not None:
             session.message = result.message
         self._on_change()
@@ -435,28 +453,28 @@ class FileButtons:
             return
         result = self._session.save_results(Path(chosen))
         if result.ok:
-            self._result.configure(text=f"Saved to {result.value}")
+            _show_line(self._result, f"Saved to {result.value}")
         else:
-            self._result.configure(text=result_lines(result))
+            _show_line(self._result, result_lines(result))
         self._on_change()
 
 
-# (key, caption) of each live figure, in display order (FR-016, FR-017).
-_FIGURES: tuple[tuple[str, str], ...] = (
-    ("time", "Time"),
-    ("state", "State"),
-    ("method", "Method"),
+# (key, caption) of the stat cards and of the smaller figures below them (FR-016, FR-017).
+_CARDS: tuple[tuple[str, str], ...] = (
     ("waiting", "Waiting"),
     ("riding", "Riding"),
     ("delivered", "Delivered"),
-    ("failed", "Failed attempts"),
-    ("pending", "Still to come"),
+)
+_DETAILS: tuple[tuple[str, str], ...] = (
+    ("method", "Method"),
     ("avg_wait", "Average wait"),
+    ("pending", "Still to come"),
+    ("failed", "Failed attempts"),
 )
 
 
 class FiguresPanel:
-    """The live figures: time, state, method, counts and the average wait (FR-016, FR-017).
+    """The live figures: a large time, three cards and four smaller figures (FR-016, FR-017).
 
     Attributes:
         frame: The frame holding the figures.
@@ -469,16 +487,40 @@ class FiguresPanel:
             parent: The panel frame.
         """
         self.frame = ttk.Frame(parent)
-        self.frame.pack(side="top", fill="x", pady=(10, 0))
-        self.frame.columnconfigure(1, weight=1)
+        self.frame.pack(side="top", fill="x")
         self._values: dict[str, ttk.Label] = {}
-        for row, (key, caption) in enumerate(_FIGURES):
-            ttk.Label(self.frame, text=caption, style="Muted.TLabel").grid(
+        top = ttk.Frame(self.frame)
+        top.pack(side="top", fill="x")
+        self._values["time"] = ttk.Label(top, text="", style="Time.TLabel")
+        self._values["time"].pack(side="left")
+        self._values["state"] = ttk.Label(top, text="", style="State.TLabel")
+        self._values["state"].pack(side="right")
+        self._build_cards()
+        self._build_details()
+
+    def _build_cards(self) -> None:
+        """Build the three stat cards side by side."""
+        cards = ttk.Frame(self.frame)
+        cards.pack(side="top", fill="x", pady=(4, 0))
+        for column, (key, caption) in enumerate(_CARDS):
+            cards.columnconfigure(column, weight=1, uniform="cards")
+            card = ttk.Frame(cards, style="Card.TFrame", padding=(8, 4))
+            card.grid(row=0, column=column, sticky="ew", padx=(0 if column == 0 else 6, 0))
+            ttk.Label(card, text=caption, style="CardCaption.TLabel").pack(side="top", anchor="w")
+            self._values[key] = ttk.Label(card, text="", style="CardValue.TLabel")
+            self._values[key].pack(side="top", anchor="w")
+
+    def _build_details(self) -> None:
+        """Build the smaller figures, one per row."""
+        details = ttk.Frame(self.frame)
+        details.pack(side="top", fill="x", pady=(6, 0))
+        details.columnconfigure(1, weight=1)
+        for row, (key, caption) in enumerate(_DETAILS):
+            ttk.Label(details, text=caption, style="Muted.TLabel").grid(
                 row=row, column=0, sticky="w"
             )
-            value = ttk.Label(self.frame, text="", anchor="e")
-            value.grid(row=row, column=1, sticky="e")
-            self._values[key] = value
+            self._values[key] = ttk.Label(details, text="", anchor="e")
+            self._values[key].grid(row=row, column=1, sticky="e")
 
     def update(self, panel: PanelView) -> None:
         """Show the figures of one frame.
@@ -507,6 +549,142 @@ class FiguresPanel:
         return str(self._values[key].cget("text"))
 
 
+class MessageArea:
+    """The session's message at the bottom of the panel, with every line (FR-033, FR-035).
+
+    It grows with the text up to ``MAX_LINES``; a longer text scrolls, so a file with many
+    problems never pushes the controls out of the window. Empty, it takes no room.
+
+    Attributes:
+        frame: The frame holding the text.
+        box: The read-only text widget.
+    """
+
+    MAX_LINES = 8
+
+    def __init__(self, parent: ttk.Frame, theme: Theme, width: int) -> None:
+        """Build the empty area at the bottom of ``parent``.
+
+        Args:
+            parent: The panel frame.
+            theme: The colours.
+            width: The panel's inner width in pixels, used to count wrapped lines.
+        """
+        self._width = width
+        self._shown = ("", "")
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="bottom", fill="x")
+        self._font = tkinter.font.Font(parent, font=ttk.Style(parent).lookup(".", "font"))
+        self.box = tkinter.Text(
+            self.frame,
+            width=1,
+            height=1,
+            wrap="word",
+            font=self._font,
+            background=theme.panel,
+            borderwidth=0,
+            highlightthickness=0,
+            state="disabled",
+        )
+        self._scroll = ttk.Scrollbar(self.frame, orient="vertical", command=self.box.yview)
+        self.box.configure(yscrollcommand=self._scroll.set)
+
+    def show(self, text: str, colour: str) -> None:
+        """Show ``text``; nothing is redrawn when it did not change.
+
+        Args:
+            text: The message, one problem per line, or an empty string.
+            colour: The text colour.
+        """
+        if (text, colour) == self._shown:
+            return
+        self._shown = (text, colour)
+        self._scroll.pack_forget()
+        self.box.pack_forget()
+        self.box.configure(state="normal", foreground=colour)
+        self.box.delete("1.0", "end")
+        self.box.insert("1.0", text)
+        self.box.configure(state="disabled")
+        if not text:
+            self.frame.configure(height=1)  # an empty ttk frame keeps its last size otherwise
+            return
+        lines = sum(
+            max(1, math.ceil(self._font.measure(line) * 1.1 / self._width))
+            for line in text.split("\n")
+        )
+        if lines > self.MAX_LINES:
+            self._scroll.pack(side="right", fill="y")
+        self.box.configure(height=min(lines, self.MAX_LINES))
+        self.box.pack(side="left", fill="both", expand=True, pady=(6, 0))
+
+    def text(self) -> str:
+        """Return the whole message, including the part scrolled out of view."""
+        return self._shown[0]
+
+
+class TrendChart:
+    """A small line of the engine's average total time over the run (007 FR-009).
+
+    Attributes:
+        frame: The frame holding the chart.
+        canvas: The canvas with the line.
+    """
+
+    HEIGHT = 44
+    _PAD = 3
+
+    def __init__(self, parent: ttk.Frame, theme: Theme) -> None:
+        """Build the caption, the value and the empty chart inside ``parent``.
+
+        Args:
+            parent: The panel frame.
+            theme: The colours.
+        """
+        self.frame = ttk.Frame(parent)
+        self.frame.pack(side="top", fill="x", pady=(6, 0))
+        row = ttk.Frame(self.frame)
+        row.pack(side="top", fill="x")
+        ttk.Label(row, text="Average total time", style="Muted.TLabel").pack(side="left")
+        self._value = ttk.Label(row, text="—")
+        self._value.pack(side="right")
+        self.canvas = tkinter.Canvas(
+            self.frame, width=10, height=self.HEIGHT, background=theme.card, highlightthickness=0
+        )
+        self.canvas.pack(side="top", fill="x", pady=(2, 0))
+        self._line = self.canvas.create_line(0, 0, 0, 0, fill=theme.accent, width=2, state="hidden")
+        self._shown: tuple[object, int] | None = None
+        self._points: tuple[float, ...] = ()
+
+    def update(self, trend: Trend) -> None:
+        """Show the trend; the line is redrawn only when a sample or the width changed.
+
+        Args:
+            trend: The samples of the current run.
+        """
+        text = avg_wait_text(trend.latest)
+        if self._value.cget("text") != text:
+            self._value.configure(text=text)
+        shown = (trend.samples, self.canvas.winfo_width())
+        if self._shown is not None and self._shown[0] is shown[0] and self._shown[1] == shown[1]:
+            return
+        self._shown = shown
+        pad = self._PAD
+        width = max(1, shown[1] - 2 * pad)
+        points = chart_points(trend.samples, width, self.HEIGHT - 2 * pad)
+        self._points = tuple(value + pad for value in points)
+        if self._points:
+            self.canvas.coords(self._line, *self._points)
+        self.canvas.itemconfigure(self._line, state="normal" if self._points else "hidden")
+
+    def value_text(self) -> str:
+        """Return the shown current value (``—`` before the first delivery)."""
+        return str(self._value.cget("text"))
+
+    def line_points(self) -> tuple[float, ...]:
+        """Return the drawn line as ``x, y, x, y, ...`` (empty when there is no line)."""
+        return self._points
+
+
 _REQUEST_COLUMNS: tuple[tuple[str, str, int], ...] = (
     ("id", "Request", 64),
     ("src", "From", 40),
@@ -533,7 +711,7 @@ class RequestList:
         self.frame = ttk.Frame(parent)
         self.frame.pack(side="top", fill="both", expand=True, pady=(10, 0))
         names = [name for name, _, _ in _REQUEST_COLUMNS]
-        self.tree = ttk.Treeview(self.frame, columns=names, show="headings", height=8)
+        self.tree = ttk.Treeview(self.frame, columns=names, show="headings", height=6)
         for name, heading, width in _REQUEST_COLUMNS:
             self.tree.heading(name, text=heading)
             self.tree.column(name, width=width, anchor="center", stretch=True)
@@ -542,19 +720,25 @@ class RequestList:
         scroll.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
         self._shown: tuple[RequestRow, ...] = ()
+        self._colours: dict[str, str] = {}
 
-    def update(self, rows: tuple[RequestRow, ...]) -> None:
+    def update(self, rows: tuple[RequestRow, ...], colours: Mapping[str, str]) -> None:
         """Show ``rows``; the tree is rebuilt only when the rows changed.
 
         Args:
             rows: The request rows of one frame.
+            colours: The colour of each car, by id.
         """
+        if colours != self._colours:
+            self._colours = dict(colours)
+            for car_id, colour in colours.items():
+                self.tree.tag_configure(f"car-{car_id}", foreground=colour)
         if rows == self._shown:
             return
         top = self.tree.yview()[0]
         self.tree.delete(*self.tree.get_children())
         for row in rows:
             values = (row.request_id, row.src, row.dst, row.elevator_id, row.status)
-            self.tree.insert("", "end", values=values)
+            self.tree.insert("", "end", values=values, tags=(f"car-{row.elevator_id}",))
         self.tree.yview_moveto(top)
         self._shown = rows

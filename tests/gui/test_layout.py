@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from assignment_3.gui.layout import Layout, cabin_parts, figure_slots
+from assignment_3.gui.layout import SHAFT_PAD, STOP_REACH, Layout, cabin_parts, figure_slots
 from assignment_3.model import Floors, load_simulation_config
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "contracts" / "example.config.json"
@@ -210,3 +210,22 @@ def test_figure_slots_are_centred_and_limited_by_the_width() -> None:
     assert figure_slots(10.0, 40.0, 10.0, 2) == (20.0, 30.0)
     assert figure_slots(10.0, 40.0, 10.0, 9) == (15.0, 25.0, 35.0)
     assert figure_slots(10.0, 14.0, 10.0, 5) == ()
+
+
+@pytest.mark.parametrize("width,height,floors,cars", SIZES)
+def test_free_spans_hold_no_shaft_and_no_stop_mark(
+    width: int, height: int, floors: int, cars: int
+) -> None:
+    """007 SC-003: bright decoration is only allowed where no text or marker is drawn."""
+    layout = Layout.build(width, height, Floors.from_range(0, floors - 1), cars)
+    for x0, x1 in layout.free_spans:
+        assert layout.waiting_span[1] <= x0 < x1 <= width
+        for index in range(cars):
+            left, _, right, _ = layout.car_rect(index, 0)
+            assert x1 <= left - SHAFT_PAD or x0 >= right + STOP_REACH
+
+
+def test_a_building_with_few_cars_has_free_spans() -> None:
+    """Two cars leave room for the lit skyline next to each shaft."""
+    layout = Layout.build(800, 760, Floors.from_range(0, 22), 2)
+    assert len(layout.free_spans) >= 2

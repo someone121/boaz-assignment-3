@@ -89,8 +89,10 @@ def test_every_colour_is_lowercase_hex() -> None:
         DARK.error,
         DARK.skyline,
         DARK.lit_window,
+        DARK.bright_window,
         DARK.shaft,
         DARK.card,
+        DARK.disabled,
         DARK.accent,
         DARK.ink,
         *DARK.sky,
@@ -157,3 +159,9 @@ def test_shade_rejects_bad_input(colour: str, factor: float) -> None:
     """A malformed colour or a factor outside 0..1 raises ValueError."""
     with pytest.raises(ValueError):
         shade(colour, factor)
+
+
+def test_disabled_text_is_readable_but_weaker() -> None:
+    """007 SC-003, US2 scenario 3: a disabled control is dimmed, not hidden."""
+    ratio = contrast_ratio(DARK.disabled, DARK.panel)
+    assert MIN_CONTRAST <= ratio < contrast_ratio(DARK.muted, DARK.panel)
