@@ -35,7 +35,13 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["assignment_3.model", "assignment_3.dispatch", "assignment_3.engine", "assignment_3.gui"]
+source = [
+    "assignment_3.model",
+    "assignment_3.generator",
+    "assignment_3.dispatch",
+    "assignment_3.engine",
+    "assignment_3.gui",
+]
 branch = true
 
 [tool.ruff]

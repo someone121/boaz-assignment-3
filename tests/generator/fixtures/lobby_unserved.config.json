@@ -1,0 +1,54 @@
+{
+  "seed": 7,
+  "building": {
+    "name": "Lobby not served",
+    "floors": {
+      "min": 0,
+      "max": 10
+    },
+    "metadata": {
+      "lobby_floor": 0
+    },
+    "elevators": [
+      {
+        "id": "E1",
+        "floors": {
+          "min": 1,
+          "max": 10
+        },
+        "initial_floor": 1,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 2.0,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 1.0,
+        "acceleration_floors_per_s2": 0.5,
+        "boarding_time_s": {
+          "mean": 1.0,
+          "std": 0.2,
+          "min": 0.3
+        }
+      },
+      {
+        "id": "E2",
+        "floors": [
+          1,
+          5,
+          10
+        ],
+        "initial_floor": 5,
+        "max_weight_kg": 1000,
+        "max_persons": 13,
+        "door_open_s": 2.0,
+        "door_close_s": 2.0,
+        "max_speed_floors_per_s": 1.0,
+        "acceleration_floors_per_s2": 0.5,
+        "boarding_time_s": {
+          "mean": 1.0,
+          "std": 0.2,
+          "min": 0.3
+        }
+      }
+    ]
+  }
+}
