@@ -95,7 +95,7 @@ A viewer sees a small line of the average total time over the run, to see whethe
 
 ### Key Entities
 
-- **Scene**: the fixed night background for one canvas size (sky bands, buildings, lit windows, stars, moon).
+- **Scene**: the fixed night background for one canvas size (sky bands, buildings, lit windows, stars).
 - **Trend**: the sampled average total time of the current run.
 
 ## Success Criteria *(mandatory)*

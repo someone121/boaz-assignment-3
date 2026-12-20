@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from assignment_3.gui.layout import Layout
+from assignment_3.gui.layout import Layout, cabin_parts, figure_slots
 from assignment_3.model import Floors, load_simulation_config
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "contracts" / "example.config.json"
@@ -163,4 +163,50 @@ def test_car_at_edges_and_short_positions() -> None:
 
 def test_floor_y_absolute_value() -> None:
     layout = Layout.build(800, 500, Floors.from_range(0, 9), 2)
-    assert layout.floor_y(9) == pytest.approx(12 + layout.band_height / 2)
+    assert layout.floor_y(9) == pytest.approx(30 + layout.band_height / 2)  # 6% header
+
+
+SIZES = [(800, 760, 23, 2), (800, 760, 30, 8), (1600, 1000, 10, 3), (500, 400, 30, 8)]
+
+
+@pytest.mark.parametrize("width,height,floors,cars", SIZES)
+def test_columns_run_label_waiting_shafts_without_overlap(
+    width: int, height: int, floors: int, cars: int
+) -> None:
+    """007 SC-005: labels, waiting figures and shafts each keep to their own column."""
+    layout = Layout.build(width, height, Floors.from_range(0, floors - 1), cars)
+    x0, x1 = layout.waiting_span
+    assert 0 < layout.label_x < x0 < x1 <= layout.car_rect(0, 0)[0]
+    assert 0 < layout.header < layout.car_rect(0, floors - 1)[1]
+    xs = [layout.waiting_x(i) for i in range(8)]
+    assert xs == sorted(xs) and len(set(xs)) == 8
+    assert x0 < xs[0] and xs[-1] + layout.figure_step / 2 <= layout.overflow_x < x1
+
+
+def test_figures_need_a_high_enough_floor() -> None:
+    """007 FR-005: low floors show dots instead of figures."""
+    roomy = Layout.build(800, 760, Floors.from_range(0, 22), 2)
+    flat = Layout.build(800, 300, Floors.from_range(0, 29), 2)
+    assert roomy.shows_figures and roomy.figure_height < roomy.band_height
+    assert not flat.shows_figures
+
+
+@pytest.mark.parametrize("width,height,floors,cars", SIZES)
+def test_cabin_parts_stay_inside_the_car(width: int, height: int, floors: int, cars: int) -> None:
+    """007 FR-004: doorway, bars and count never leave the cabin or cover each other."""
+    layout = Layout.build(width, height, Floors.from_range(0, floors - 1), cars)
+    x0, y0, x1, y1 = layout.car_rect(cars - 1, 3.4)
+    parts = cabin_parts(x0, y0, x1, y1)
+    dx0, dy0, dx1, dy1 = parts.doorway
+    assert x0 < dx0 < dx1 < parts.info_x < x1
+    assert y0 < dy0 < dy1 <= parts.persons_y < parts.load_y < parts.load_y + parts.bar <= y1
+    assert y0 < parts.arrow_y < parts.count_y < y1
+
+
+def test_figure_slots_are_centred_and_limited_by_the_width() -> None:
+    """007 edge case: at most as many riders as fit; the count shows the rest."""
+    assert figure_slots(10.0, 40.0, 10.0, 0) == ()
+    assert figure_slots(10.0, 40.0, 10.0, 1) == (25.0,)
+    assert figure_slots(10.0, 40.0, 10.0, 2) == (20.0, 30.0)
+    assert figure_slots(10.0, 40.0, 10.0, 9) == (15.0, 25.0, 35.0)
+    assert figure_slots(10.0, 14.0, 10.0, 5) == ()

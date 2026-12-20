@@ -11,7 +11,18 @@ from pathlib import Path
 import pytest
 
 GUI_DIR = Path(__file__).resolve().parents[2] / "src" / "assignment_3" / "gui"
-DISPLAY_FREE = {"session", "messages", "cars", "pace", "layout", "theme", "view_model", "cli"}
+DISPLAY_FREE = {
+    "session",
+    "messages",
+    "cars",
+    "pace",
+    "layout",
+    "theme",
+    "scene",
+    "trend",
+    "view_model",
+    "cli",
+}
 TK_MODULES = {"canvas_view", "panel", "dialogs", "app"}
 ENTRY = {"__main__"}  # display-free too, but importing it runs the CLI
 ALLOWED_ROOTS = {"engine", "dispatch", "model", "gui"}

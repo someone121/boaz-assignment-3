@@ -4,12 +4,12 @@
 
 ## Phase 1: Foundation
 
-- [ ] T001 Night palette and `shade()` in `src/assignment_3/gui/theme.py`, with contrast tests in `tests/gui/test_theme.py`: `Theme.sky`, `Theme.skyline`, `Theme.shaft`, `Theme.door`, `Theme.accent`, `Theme.ink`, `Theme.card` as in data-model.md (FR-006, SC-003; item 8)
-- [ ] T002 Header, label and waiting columns, doorway and figure geometry in `src/assignment_3/gui/layout.py`, tests in `tests/gui/test_layout.py` (FR-005, SC-005; item 8)
+- [x] T001 Night palette and `shade()` in `src/assignment_3/gui/theme.py`, with contrast tests in `tests/gui/test_theme.py`: `Theme.sky`, `Theme.skyline`, `Theme.shaft`, `Theme.door`, `Theme.accent`, `Theme.ink`, `Theme.card` as in data-model.md (FR-006, SC-003; item 8)
+- [x] T002 Header, label and waiting columns, doorway and figure geometry in `src/assignment_3/gui/layout.py`, tests in `tests/gui/test_layout.py` (FR-005, SC-005; item 8)
 
 ## Phase 2: User Story 1 - the building (P1)
 
-- [ ] T003 [P] [US1] `Scene` in `src/assignment_3/gui/scene.py`, tests in `tests/gui/test_scene.py`: `Scene.bands`, `Scene.buildings`, `Scene.windows`, `Scene.stars` as in data-model.md (FR-002; item 8)
+- [x] T003 [P] [US1] `Scene` in `src/assignment_3/gui/scene.py`, tests in `tests/gui/test_scene.py`: `Scene.bands`, `Scene.buildings`, `Scene.windows`, `Scene.stars` as in data-model.md (FR-002; item 8)
 - [ ] T004 [US1] Scene, shafts, cabins with doors, figures and stops in `src/assignment_3/gui/canvas_view.py`, smoke tests in `tests/gui/test_tk_smoke.py` (FR-002 to FR-006; item 8)
 
 ## Phase 3: User Story 2 - the panel (P2)
@@ -18,7 +18,7 @@
 
 ## Phase 4: User Story 3 - the chart (P3)
 
-- [ ] T006 [P] [US3] `Trend` in `src/assignment_3/gui/trend.py`, tests in `tests/gui/test_trend.py`: `Trend.samples`, `Trend.latest` as in data-model.md (FR-009, FR-010; item 12)
+- [x] T006 [P] [US3] `Trend` in `src/assignment_3/gui/trend.py`, tests in `tests/gui/test_trend.py`: `Trend.samples`, `Trend.latest` as in data-model.md (FR-009, FR-010; item 12)
 - [ ] T007 [US3] `TrendChart` in `src/assignment_3/gui/panel.py`, fed from `src/assignment_3/gui/app.py`; smoke tests (FR-009, FR-010; item 12)
 
 ## Phase 5: Checks

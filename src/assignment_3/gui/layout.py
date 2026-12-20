@@ -3,6 +3,9 @@
 The layout is display-free: it knows pixels, not Tk. The lowest floor is at the bottom and the
 highest at the top. Floors are spaced linearly by floor number, so a fractional position and a gap
 in an explicit floor list map to a proportional height. A new canvas size gives a new ``Layout``.
+
+From left to right: the floor labels, the waiting passengers, then one shaft per car. The header
+above the highest floor holds the car ids.
 """
 
 from __future__ import annotations
@@ -13,16 +16,31 @@ from dataclasses import dataclass
 
 from assignment_3.model import Floors
 
-__all__ = ["Layout"]
+__all__ = ["MAX_FIGURES", "CabinParts", "Layout", "cabin_parts", "figure_slots"]
 
-_MAX_LABEL_MARGIN = 60.0
-_LABEL_FRACTION = 0.15
+MAX_FIGURES = 8
+"""Waiting figures that fit next to each other on one floor."""
+
+_MAX_LEFT = 190.0
+_LEFT_FRACTION = 0.26
+_MAX_LABEL_X = 34.0
+_LABEL_FRACTION = 0.07
+_LABEL_GAP = 10.0
+_COUNT_WIDTH_FRACTION = 0.14
+_OVERFLOW_WIDTH_FRACTION = 0.18
 _SIDE_MARGIN = 8.0
-_MAX_VERTICAL_MARGIN = 12.0
-_VERTICAL_FRACTION = 0.05
+_MAX_HEADER = 30.0
+_HEADER_FRACTION = 0.06
+_MAX_BOTTOM = 12.0
+_BOTTOM_FRACTION = 0.03
 _CAR_WIDTH_FRACTION = 0.7
-_MAX_CAR_WIDTH = 60.0
+_MAX_CAR_WIDTH = 72.0
 _CAR_HEIGHT_FRACTION = 0.9
+_MAX_FIGURE_HEIGHT = 22.0
+_FIGURE_FRACTION = 0.62
+_MIN_FIGURE_BAND = 16.0
+_MIN_FIGURE_STEP = 8.0
+_MAX_FIGURE_STEP = 14.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,17 +95,67 @@ class Layout:
         return self.floors.highest - self.floors.lowest + 1
 
     @property
-    def _top(self) -> float:
-        return min(_MAX_VERTICAL_MARGIN, self.height * _VERTICAL_FRACTION)
+    def header(self) -> float:
+        """Height of the strip above the highest floor (car ids)."""
+        return min(_MAX_HEADER, self.height * _HEADER_FRACTION)
+
+    @property
+    def _bottom(self) -> float:
+        return min(_MAX_BOTTOM, self.height * _BOTTOM_FRACTION)
 
     @property
     def band_height(self) -> float:
         """Height in pixels of one floor band."""
-        return (self.height - 2 * self._top) / self._levels
+        return (self.height - self.header - self._bottom) / self._levels
 
     @property
     def _left(self) -> float:
-        return min(_MAX_LABEL_MARGIN, self.width * _LABEL_FRACTION)
+        return min(_MAX_LEFT, self.width * _LEFT_FRACTION)
+
+    @property
+    def label_x(self) -> float:
+        """Right edge of the floor labels."""
+        return min(_MAX_LABEL_X, self.width * _LABEL_FRACTION)
+
+    @property
+    def waiting_span(self) -> tuple[float, float]:
+        """Left and right edge of the column where passengers wait."""
+        gap = min(_LABEL_GAP, self.width * _LABEL_FRACTION / 3)
+        return (self.label_x + gap, self._left)
+
+    @property
+    def figure_step(self) -> float:
+        """Horizontal distance between two waiting figures."""
+        x0, x1 = self.waiting_span
+        room = (x1 - x0) * (1 - _COUNT_WIDTH_FRACTION - _OVERFLOW_WIDTH_FRACTION)
+        return min(_MAX_FIGURE_STEP, room / MAX_FIGURES)
+
+    def waiting_x(self, index: int) -> float:
+        """Return the x of the centre of waiting figure ``index`` (left to right).
+
+        Args:
+            index: ``0 <= index < MAX_FIGURES``.
+
+        Returns:
+            The x coordinate in pixels.
+        """
+        x0, x1 = self.waiting_span
+        return x0 + (x1 - x0) * _COUNT_WIDTH_FRACTION + (index + 0.5) * self.figure_step
+
+    @property
+    def overflow_x(self) -> float:
+        """Left edge of the ``+N`` text, right of the last figure."""
+        return self.waiting_x(MAX_FIGURES - 1) + self.figure_step / 2 + 1
+
+    @property
+    def figure_height(self) -> float:
+        """Height in pixels of a passenger figure."""
+        return min(_MAX_FIGURE_HEIGHT, self.band_height * _FIGURE_FRACTION)
+
+    @property
+    def shows_figures(self) -> bool:
+        """Whether floors are big enough for figures; otherwise dots are drawn."""
+        return self.band_height >= _MIN_FIGURE_BAND and self.figure_step >= _MIN_FIGURE_STEP
 
     @property
     def _column_width(self) -> float:
@@ -113,7 +181,7 @@ class Layout:
         Returns:
             The y coordinate in pixels.
         """
-        return self._top + (self.floors.highest - position + 0.5) * self.band_height
+        return self.header + (self.floors.highest - position + 0.5) * self.band_height
 
     def shaft_x(self, index: int) -> float:
         """Return the x of the centre of shaft ``index`` (config order, left to right).
@@ -159,7 +227,7 @@ class Layout:
         Returns:
             The floor, or ``None`` outside the floor bands or on a floor the building lacks.
         """
-        offset = (y - self._top) / self.band_height
+        offset = (y - self.header) / self.band_height
         if offset < 0 or offset >= self._levels:
             return None
         floor = self.floors.highest - math.floor(offset)
@@ -181,3 +249,73 @@ class Layout:
             if x0 <= x <= x1 and y0 <= y <= y1:
                 return index
         return None
+
+
+@dataclass(frozen=True, slots=True)
+class CabinParts:
+    """Where the parts of one cabin are drawn, inside the car's rectangle.
+
+    Attributes:
+        doorway: ``(x0, y0, x1, y1)`` of the opening that the door leaves cover.
+        info_x: Centre of the column right of the doorway (direction and count).
+        arrow_y: Centre of the direction arrow.
+        count_y: Centre of the person count.
+        persons_y: Top of the persons bar.
+        load_y: Top of the load bar.
+        bar: Height of each bar.
+    """
+
+    doorway: tuple[float, float, float, float]
+    info_x: float
+    arrow_y: float
+    count_y: float
+    persons_y: float
+    load_y: float
+    bar: float
+
+
+def cabin_parts(x0: float, y0: float, x1: float, y1: float) -> CabinParts:
+    """Divide a car's rectangle into doorway, direction, count and capacity bars.
+
+    Args:
+        x0: Left edge of the car.
+        y0: Top edge.
+        x1: Right edge.
+        y1: Bottom edge.
+
+    Returns:
+        The parts.
+    """
+    width, height = x1 - x0, y1 - y0
+    pad_x, pad_y = min(3.0, width * 0.08), min(3.0, height * 0.1)
+    bar = min(4.0, height * 0.09)
+    load_y = y1 - pad_y / 2 - bar
+    persons_y = load_y - bar - min(1.0, height * 0.03)
+    top, bottom = y0 + pad_y, persons_y - min(1.0, height * 0.03)
+    right = x0 + width * 0.66
+    return CabinParts(
+        doorway=(x0 + pad_x, top, right, bottom),
+        info_x=(right + x1) / 2,
+        arrow_y=top + (bottom - top) * 0.2,
+        count_y=top + (bottom - top) * 0.7,
+        persons_y=persons_y,
+        load_y=load_y,
+        bar=bar,
+    )
+
+
+def figure_slots(x0: float, x1: float, step: float, count: int) -> tuple[float, ...]:
+    """Return the centres of the figures that fit side by side, centred in a span.
+
+    Args:
+        x0: Left edge of the span.
+        x1: Right edge.
+        step: Distance between two figures.
+        count: How many figures are wanted.
+
+    Returns:
+        At most ``count`` x coordinates, left to right.
+    """
+    shown = max(0, min(count, math.floor((x1 - x0) / step)))
+    start = (x0 + x1) / 2 - (shown - 1) * step / 2
+    return tuple(start + index * step for index in range(shown))
