@@ -49,8 +49,20 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | T026 | `165a1f5`, `807d226` | `tests/engine/test_performance.py` (`slow`): SC-004 10,000 requests in about 2.5–2.8 s (target 60 s); SC-005 about 5–6 ms a frame at the median (target 10 ms). SC-005 measures up to three rounds (one transient failure during T030 did not reproduce in 11 reruns). No engine optimization. |
 | T027 | `3760a55` | `tests/engine/test_layering.py`: AST guards — dispatch never imports the engine (also `from assignment_3 import engine`), `api.py` imports only stdlib and model, only `writers.py` writes/moves/deletes files (aliases, `io.open`, `Path.replace` resolved). Planted snippets test the checkers. |
 | T028 | `32d23ac` | `tests/engine/test_public_names.py`: `__all__` of engine and dispatch equals the contract names both ways. `assignment_3.engine` now also exports `read_requests` and `main` (the plan's public list; `engine-api.md` unchanged). Own docstrings and full hints on every public class, method and `__init__`. |
-| T029 | (this commit) | README: headless simulator, outputs, "engine for the GUI"; this handoff. |
-| T030 | (next commit) | Quickstart §1–§7 run; results below. |
+| T029 | `9e24b54` | README: headless simulator, outputs, "engine for the GUI"; this handoff. |
+| T030 | (this commit) | Quickstart §1–§7 run in PowerShell; results below. |
+
+## Quickstart results (T030, 2026-12-19, Windows PowerShell)
+
+| § | Result |
+|---|---|
+| §1 | `uv run pytest`: 2157 passed, 2 deselected (`slow`) in about 2 min. Coverage 99.76% (5 of 2045 statements, 1 of 492 branches; see "Where we are"). `ruff check .` clean, `ruff format --check .` 94 files formatted. |
+| §2 | Example building + `small_requests.csv` + FCFS: exit 0, summary printed (10 delivered, avg wait 35.54 s, end 134.66 s); `output.csv` starts with the contract header and has 3 rows per request; all three files written. |
+| §3 | `bad_requests.csv`: exit 1, ten problems listed with their line numbers (bad number, src == dst, unserved floor, duplicate id, reserved `M2`, non-integer floor, order, re-request id clash, field count, empty id); `Test-Path output.csv` is `False`. |
+| §4 | Two runs give the same `output.csv` hash (`True`); `test_determinism.py`: 7 passed. |
+| §5 | `test_capacity.py` + `test_metrics_recompute.py`: 73 passed. `-m slow`: SC-004 10,000 requests in 2.8 s; SC-005 median about 5–6 ms a frame. One SC-005 run failed in the first pass and did not reproduce in 11 reruns, so the test now measures up to three rounds (`807d226`). |
+| §6 | `test_engine_api.py`: 43 passed; the import prints `api ok`. |
+| §7 | `git diff --exit-code main -- contracts/`: no output, exit 0. |
 
 ## What is built
 

@@ -503,7 +503,7 @@ alone.
     `specs/003-simulation-engine/contracts/engine-api.md`.
 
   Commit as `docs:`.
-- [ ] T030 Run the full [quickstart.md](quickstart.md) §1–§7, including `git diff --exit-code main -- contracts/`.
+- [X] T030 Run the full [quickstart.md](quickstart.md) §1–§7, including `git diff --exit-code main -- contracts/`.
   Record the results (test count, coverage, the §5 timings) in `docs/HANDOFF.md`, tick this task, commit and push.
 
 ---
