@@ -1,6 +1,6 @@
 # Handoff — feature 003-simulation-engine
 
-Last updated: 2026-12-19. Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin
+Last updated: 2026-12-20 (PR 004 merged and fixed). Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin
 at the commit that added this note. Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD +
 code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the git history of this file.
 
@@ -9,12 +9,15 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 - **All 30 tasks of `specs/003-simulation-engine/tasks.md` are done** (T001–T030 ticked, each committed and pushed
   after an ECC code review). Every user story works: US1 headless run, US2 capacity and re-requests, US3 metrics,
   US4 the GUI-facing API, US5 determinism. The quickstart §1–§7 results are below.
-- Tests: 2157 passed (`uv run pytest`; the 2 `slow` performance tests run with `uv run pytest -m slow`).
-  Ruff check and format are clean.
+- **PR 004 (`004-dispatchers`) is merged into this branch** with the review fixes (section "PR 004 merged
+  into this branch and fixed").
+- Tests: 10,287 passed (`uv run pytest`, about 7 minutes); the 31 `slow` tests (003's performance tests and 004's
+  soak and parity tests) pass with `uv run pytest -m slow`. One `slow` run had 2 failures while another test
+  process was still running; the next three runs passed (about 64 s each). Ruff check and format are clean.
 - Coverage (line and branch) over `assignment_3.model`, `assignment_3.dispatch` and `assignment_3.engine`:
-  99.76% (2045 statements, 5 missed; 492 branches, 1 partial). Every module is at 100% except `engine/__main__.py` (it runs only in a subprocess test) and one
-  line of `engine/engine.py` (550, a defensive `RuntimeError` for a waiting passenger without an elevator, which
-  cannot happen). The earlier note that claimed 100% for the engine was wrong.
+  99.2% (2955 statements, 19 missed; 768 branches, 10 partial). Below 100%: `dispatch/parity.py` 97%,
+  `dispatch/remote.py` 97%, `dispatch/registry.py` 96% (004's code), `engine/__main__.py` (runs only in a
+  subprocess test) and one line of `engine/engine.py` (a defensive `RuntimeError` that cannot happen).
 - Next: open the feature 003 pull request when the user asks (it is based on 001, still in review).
 - Feature 002 (request generator) is done on its own branch `002-request-generator`; its PR text is
   `docs/pr-002.md` on that branch. Its SC-001 check (the sample files through this simulator) can run once both are merged.
@@ -50,7 +53,23 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | T027 | `3760a55` | `tests/engine/test_layering.py`: AST guards — dispatch never imports the engine (also `from assignment_3 import engine`), `api.py` imports only stdlib and model, only `writers.py` writes/moves/deletes files (aliases, `io.open`, `Path.replace` resolved). Planted snippets test the checkers. |
 | T028 | `32d23ac` | `tests/engine/test_public_names.py`: `__all__` of engine and dispatch equals the contract names both ways. `assignment_3.engine` now also exports `read_requests` and `main` (the plan's public list; `engine-api.md` unchanged). Own docstrings and full hints on every public class, method and `__init__`. |
 | T029 | `9e24b54` | README: headless simulator, outputs, "engine for the GUI"; this handoff. |
-| T030 | (this commit) | Quickstart §1–§7 run in PowerShell; results below. |
+| T030 | `2039c0d` | Quickstart §1–§7 run in PowerShell; results below. |
+
+## PR 004 merged into this branch and fixed (2026-12-20)
+
+The user decided to make the PR 004 review fixes on this branch instead of the partner. Each fix was written test
+first and reviewed by ECC (no CRITICAL or HIGH findings).
+
+| Commit | What |
+|---|---|
+| `0fbbcec` | Merge of `origin/004-dispatchers` (a merge commit). The only conflict was `README.md`: both sections were kept, and the note "Until feature 004 adds CostInsertion…" was dropped. |
+| `8355f36` | `dispatch/remote.py`: any parser error in a reply (`ValueError`, `RecursionError`, contract errors) gives a `malformed` fallback instead of escaping `assign()`; a reply line is capped at `MAX_LINE_BYTES` = 4096 (longer drops the link and falls back); every `configure` opens a new connection, so a late reply from before a reset can never answer a new request; the engine calls the dispatcher's optional `close()` once when a run finishes (`engine.py` `_update_finished`). Tests: `tests/dispatch/test_remote_hardening.py`, `tests/engine/test_dispatcher_close.py`. `esp32-wire.md`, 004's spec FR-022, data model and tasks were updated to match. |
+| `e11d672` | `dispatch/parity.py` returns the file text (`vector_text`, `inputs_text`); the new `scripts/parity_files.py` writes it (`write_vector`, `write_inputs`). The dispatch package writes no files again, so the T027 guard passes. `pytest` now has `pythonpath = ["tests/engine", "scripts"]`. Regenerated vectors are byte-identical. |
+| `d2c903c` | T028 (`tests/engine/test_public_names.py`) expects 003's `dispatch-api.md` names plus `dispatch-api-004.md`'s, including top-level bindings (`NEAR_TIE_REL`, `VectorLine`, `InputsLine`), and skips blocks that start with `# module-only:`. `dispatch-api-004.md` now documents `RememberedPassenger`, `PlannedStop`, `StopPlan`, `Replayable` and `DispatcherRegistryMissingError`, and puts `direction`/`has_room`/`make_decision` in a module-only block (`assignment_3.dispatch.common`). |
+| (this commit) | README and this file: FCFS is no longer temporary, unknown elevator ids raise, the default runtime runs CostInsertion. |
+
+Not changed, as the user asked: `specs/003-simulation-engine/contracts/engine-api.md`, `tests/dispatch/test_registry.py`,
+`tests/dispatch/test_fcfs.py`, `contracts/` and `src/assignment_3/model/`.
 
 ## Quickstart results (T030, 2026-12-19, Windows PowerShell)
 
@@ -72,7 +91,7 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | `pyproject.toml` | T002 | `slow` marker (deselected by default), coverage over model, dispatch and engine. |
 | `dispatch/motion.py` | T003 | `MotionProfile`, `plan_motion`, `travel_time`, `stopping_distance`, `STOP_TOLERANCE = 1e-9`. |
 | `dispatch/base.py` | T004 | `Dispatcher` protocol (`configure`, `assign`), `DispatcherNotConfiguredError`. |
-| `dispatch/fcfs.py` | T005 | `FcfsDispatcher` (TEMPORARY until feature 004). |
+| `dispatch/fcfs.py` | T005 | `FcfsDispatcher`; replaced by feature 004's version (same selection rule) in the merge of `004-dispatchers`. |
 | `dispatch/registry.py` | T006 | `available_dispatchers`, `create_dispatcher(params, *, esp32=None)`, `UnknownDispatcherError`. `assignment_3.dispatch` exports every dispatch-api.md name. |
 | `engine/route.py` | T007 | `Call`, `plan_route`, `departure_direction` (collective sweep, R5). |
 | `engine/car.py` | T008 | `Car`, `CarState`, `CarPassenger` protocol: motion and door phases, `position`/`velocity`/`last_floor`, `route`, `to_state`, rider and waiting lists. |
@@ -103,8 +122,8 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
 - **R5 Route**: pure collective-sweep planner `plan_route`; its output is `ElevatorState.queue`.
 - **R6 Capacity**: persons then weight, after alighting; a failure writes `failed_requests.csv` and re-requests
   `"<original>-k"`; metrics count from the original call.
-- **R7 Dispatchers**: `Dispatcher` protocol (`configure`, `assign`), a name registry, FCFS as a TEMPORARY
-  placeholder until feature 004.
+- **R7 Dispatchers**: `Dispatcher` protocol (`configure`, `assign`), a name registry, and FCFS. FCFS was a
+  temporary placeholder until feature 004, which replaced it and added SCAN, CostInsertion and Remote.
 - **R8 Input**: strict `requests.csv` reader that reports every bad row with its line number.
 - **R9 Output**: three files written all-or-nothing (temporary files, backup folder, rollback).
 - **R10 Metrics**: fsum average, max, integer nearest-rank p95 of wait/ride/total.
@@ -137,8 +156,10 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
 
 **FCFS (T005)**
 - Its free-time helper is private (`_free_time`), so the public surface is exactly the contract's.
-- Duplicate `ElevatorState`s for one elevator raise `ValueError`; states of elevators not in the building are
-  ignored; a missing `persons`/`load_kg` counts as 0. Ties: `min()` keeps the first, i.e. configuration order.
+- Since the merge of `004-dispatchers` (FR-006): `elevator_states` must hold exactly one state per configured
+  elevator; an unknown, missing or duplicate id raises `ElevatorStatesMismatchError` (a `ValueError`). The 003
+  note that unknown ids were ignored no longer holds; the engine always sends exactly the configured elevators,
+  so a run never hits this. A missing `persons`/`load_kg` counts as room. Ties: configuration order.
 
 **Route planner (T007)** — recorded in research R5 and the T007 task text
 - A waiting passenger at the current floor going the current direction counts as "a stop ahead" when the departure
@@ -164,9 +185,9 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
   checks as a file; their line numbers are "as if in a file" (index + 2). `load_engine` reports format and
   building problems together, sorted by line, with the file's own line numbers, and creates the runtime's
   dispatcher only after everything is valid (so a bad file never touches the dispatcher).
-- The default runtime names CostInsertion (feature 004), so `load_engine` without a runtime raises
-  `UnknownDispatcherError` listing `FCFS` (user decision, 2026-12-10). Tests and quickstart §2–§4 pass
-  `--runtime tests/engine/fixtures/fcfs.runtime.json`.
+- The default runtime names CostInsertion. Before feature 004 that raised `UnknownDispatcherError` (user
+  decision, 2026-12-10); since the merge of `004-dispatchers`, `load_engine` without a runtime runs CostInsertion
+  (`alpha` = 1). Tests and quickstart §2–§4 still pass `--runtime tests/engine/fixtures/fcfs.runtime.json`.
 
 **Event loop (T012)**
 - `_process_instant` handles **one event at a time, most urgent first**: the first car in configuration order
@@ -227,7 +248,11 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
 - T018 review (MEDIUM/LOW): a held entry for a passenger re-assigned to another car stays in the old car's list
   until it arrives elsewhere (harmless, documented in `Car.hold`); `call_order` compares ids as text (only inside
   one `original_time_s`).
-- FCFS gives long waits on the example building (avg wait 35.5 s for 10 requests); expected for a placeholder.
+- FCFS gives long waits on the example building (avg wait 35.5 s for 10 requests); expected for its simple rule.
+- PR 004 fixes, LOW, not fixed: a third-party dispatcher's `close()` that raises propagates out of the engine;
+  one remote test asserts `waited_ms < TIMEOUT_MS`, which could be tight on a slow machine; `test_parity_io.py`
+  needs `pytest`'s `pythonpath` to import `scripts/parity_files.py`; 004's historical research and tasks text
+  still names the old `parity.write_*` (amended notes point to the new place).
 
 ## Waiting for the partner
 
@@ -235,6 +260,9 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
    (details in `docs/pr-001.md`).
 2. **Feature 003**: the GUI builds against `contracts/engine-api.md` with a fake engine (pushed in T001). The
    `esp32=` addition to `create_dispatcher` is additive; mention it in the feature 003 PR.
+3. **Feature 004** (partner's PR, now merged here): tell the partner about the four PR 004 review fixes above
+   (new connection per `configure`, `close()` at run end, `vector_text`/`inputs_text` replacing
+   `parity.write_*`, module-only common helpers) before they push more to `004-dispatchers`.
 
 ## Working rules (from CLAUDE.md and the user)
 
@@ -245,9 +273,10 @@ partner's GUI (feature 005). Windows/PowerShell.
 ## Prompt to continue
 
 ```text
-Feature 003-simulation-engine is complete (T001–T030). Read docs/HANDOFF.md and CLAUDE.md first. Next steps,
-only when the user asks: write the feature 003 PR description (docs/pr-003.md: what was built, tests and
-coverage, the esp32= addition to create_dispatcher, read_requests/main exports, open findings, expected merge
-conflicts in pyproject.toml coverage and docs/HANDOFF.md with 002) and give the compare link into main; then
-start feature 004 (SCAN, CostInsertion) with /speckit-specify.
+Features 003 (T001–T030) and 004 (merged from the partner's PR, with the review fixes) are on
+003-simulation-engine. Read docs/HANDOFF.md and CLAUDE.md first. Next steps, only when the user asks: tell the
+partner about the PR 004 fixes; write the feature 003 PR description (docs/pr-003.md: what was built, tests and
+coverage, the esp32= addition to create_dispatcher, read_requests/main exports, the 004 merge and fixes, open
+findings, expected merge conflicts in pyproject.toml coverage and docs/HANDOFF.md with 002) and give the
+compare link into main.
 ```

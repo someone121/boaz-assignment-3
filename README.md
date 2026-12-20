@@ -3,10 +3,10 @@
 I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
 interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
 
-**Status:** the core model (feature 001, `assignment_3.model`) and the headless simulation engine (feature 003,
-`assignment_3.engine` and `assignment_3.dispatch`, with a temporary FCFS dispatcher) are implemented. The
-request generator (002) is on its own branch; the main dispatchers (004), GUI (005) and firmware (006) are later
-features.
+**Status:** the core model (feature 001, `assignment_3.model`), the headless simulation engine (feature 003,
+`assignment_3.engine`) and the dispatchers (feature 004, `assignment_3.dispatch`: FCFS, SCAN, CostInsertion and
+the ESP32 `RemoteDispatcher`) are implemented. The request generator (002) is on its own branch; the GUI (005) and
+firmware (006) are later features.
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
@@ -56,6 +56,8 @@ uv run python -m assignment_3.engine --config contracts/example.config.json `
     --runtime tests/engine/fixtures/fcfs.runtime.json --out data/
 ```
 
+Without `--runtime`, the default runtime selects CostInsertion (`alpha` = 1).
+
 It prints a short summary (dispatcher, seed, end time, counts and the wait/ride/total table). Exit code 0 is
 success, 1 is an input or run error (an `error: ...` message listing every problem, nothing written) and 2 is a usage error. The same
 seed and inputs always give byte-identical files, whatever the step sizes. File formats:
@@ -82,6 +84,8 @@ Dispatchers implement `configure` and `assign` from
 | `CostInsertion` | the elevator with the smallest added cost: the new passenger's time plus `alpha` × the delay caused to passengers already assigned (default, `alpha` = 1) |
 | `Remote` | asks the ESP32 over TCP; on a timeout, a lost link or an invalid answer, the local `dispatcher.fallback` answers |
 
+- Every `assign` needs exactly one `ElevatorState` per configured elevator: an unknown, missing or duplicate
+  `elevator_id` raises `ElevatorStatesMismatchError`. The engine always sends exactly the configured elevators.
 - `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
   `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
 - Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
@@ -130,7 +134,7 @@ git diff --exit-code main -- contracts/
 | Path | Contents |
 |---|---|
 | `src/assignment_3/model/` | the domain model, loaders, validation and randomness (feature 001) |
-| `src/assignment_3/dispatch/` | the `Dispatcher` interface, registry, motion helpers and the temporary FCFS (feature 003) |
+| `src/assignment_3/dispatch/` | the `Dispatcher` interface, registry and motion helpers (feature 003); FCFS, SCAN, CostInsertion, RemoteDispatcher and parity vectors (feature 004) |
 | `src/assignment_3/engine/` | the simulation engine, output writers, metrics and the command line (feature 003) |
 | `tests/` | `unit/` per model module, `dispatch/`, `engine/` (with fixtures and golden files), `contract/` for the schema, the semantic rules, the engine API and the frozen-contract guard |
 | `contracts/` | the frozen class contract and its example config |
