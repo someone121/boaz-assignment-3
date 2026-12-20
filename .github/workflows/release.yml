@@ -1,0 +1,81 @@
+# CD: push a tag like v1.0.0 (or run by hand) to cut a GitHub Release.
+# Runs the full CI first, then builds the Python wheel + sdist, a sample run and (once it exists)
+# the ESP32 firmware, and attaches them all to the release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (must already exist, e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build release files
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+          enable-cache: false # release builds never restore a cache
+      - name: Build wheel and sdist
+        run: uv build --out-dir dist
+      - name: Sample run on the contract example
+        run: |
+          uv run --locked python -m assignment_3.engine \
+            --config contracts/example.config.json \
+            --requests tests/dispatch/fixtures/example.requests.csv \
+            --out sample-run
+          tar -czf dist/sample-run.tar.gz sample-run
+      - name: Build firmware (when present)
+        run: |
+          if [ -f firmware/esp32/platformio.ini ]; then
+            uvx --from platformio pio run -d firmware/esp32
+            for bin in firmware/esp32/.pio/build/*/firmware.bin; do
+              env_name=$(basename "$(dirname "$bin")")
+              cp "$bin" "dist/firmware-${env_name}.bin"
+            done
+          else
+            echo "::notice::No firmware/esp32/platformio.ini yet; release has no firmware."
+          fi
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dist
+          path: dist/
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dist
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag

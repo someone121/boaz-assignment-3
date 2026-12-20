@@ -1,12 +1,13 @@
 # Elevators or Not to Be — smart elevator dispatch
 
-I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
-interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
+I2SE Exercise 3, Ariel University. A deterministic elevator simulator (Python) with a live window and
+interchangeable dispatch algorithms, which also run on an ESP32 over Wi-Fi (C++).
 
-**Status:** the core model (feature 001, `assignment_3.model`), the headless simulation engine (feature 003,
-`assignment_3.engine`) and the dispatchers (feature 004, `assignment_3.dispatch`: FCFS, SCAN, CostInsertion and
-the ESP32 `RemoteDispatcher`) are implemented. The request generator (002) is on its own branch; the GUI (005) and
-firmware (006) are later features.
+- **Start here:** [docs/SUBMISSION.md](docs/SUBMISSION.md) shows where each of the 12 assignment items is and has a
+  five-minute demo.
+- **Results** (item 12): [docs/RESULTS.md](docs/RESULTS.md).
+
+![The simulator window: three elevators, waiting passengers and the control panel](docs/images/gui-night-tower.png)
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
@@ -37,6 +38,15 @@ config = load_simulation_config("contracts/example.config.json")
 runtime = load_runtime_config()  # or load_runtime_config("runtime_config.json")
 rng = SimulationRandom(config.seed)
 config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
+```
+
+## The request generator (feature 002)
+
+Makes a `requests.csv` from the building and the traffic settings (`up_peak`, `down_peak`, `lunch`, `inter_floor`).
+The same inputs always give the same file. Ready samples are in [data/samples](data/samples/README.md).
+
+```powershell
+uv run python -m assignment_3.generator --config contracts/example.config.json --runtime data/samples/lunch.runtime.json --out data/requests.csv
 ```
 
 ## The headless simulator (feature 003)
@@ -95,6 +105,78 @@ Dispatchers implement `configure` and `assign` from
   [specs/004-dispatchers/contracts/parity-vectors.md — C++ requirements](specs/004-dispatchers/contracts/parity-vectors.md#c-requirements-for-the-firmware-feature).
 - Full guide: [specs/004-dispatchers/quickstart.md](specs/004-dispatchers/quickstart.md).
 
+## GUI (feature 005)
+
+`assignment_3.gui` shows the simulation live in a tkinter window (assignment items 8, 10, 12). It runs
+the same engine as the headless simulator, so a run played in the window and saved when finished gives
+the same `output.csv` as the command line.
+
+```powershell
+uv run --no-sync python -m assignment_3.gui                      # the 3-car demo building, no requests
+uv run --no-sync python -m assignment_3.gui --config contracts/example.config.json `
+    --requests tests/dispatch/fixtures/example.requests.csv     # the example building
+```
+
+Options: `--config` (default `config/demo_3cars.config.json`), `--requests`, `--runtime`. Invalid input
+prints every problem and exits with status 2; if Tk cannot start the exit status is 3.
+
+Controls:
+
+- **Start / Pause / Resume**, **Faster / Slower** (×1/8 to ×64).
+- **Method selector**: FCFS, SCAN, CostInsertion or Remote (item 12). Switching on a started run asks
+  first, then restarts at 0:00 with the same building and requests.
+- **Add passenger**: pick source and destination in the panel, or click a floor.
+- **Click a car** to open its inspector (floor, direction, doors, load, planned stops, riders).
+- **Add car / Edit car / Remove car / Reset**: 1 to 8 cars; Edit changes the floors of the inspected
+  car. Every change is checked against the contract rules and restarts the run.
+- **Load requests / Save results**: run another `requests.csv`; write `output.csv`,
+  `failed_requests.csv` and `metrics.json` to a folder you choose (item 10).
+- The panel shows the time, the state, the method, the counts, the average wait, a chart of the average
+  total time and the request list.
+
+How to read the building (the "night tower" look, feature 007): every car has one colour, used for its
+id, cabin, waiting passengers, request rows and planned stops (small triangles right of the shaft). A
+cabin shows its doors (closed, half open, open), the direction, the number of persons inside and two
+bars: persons (white) and load (orange). Slanted lines mark floors a car does not serve.
+
+If Tk fails with "Can't find a usable init.tcl", a `TCL_LIBRARY` variable points to another Python's
+Tcl. For the current shell: `Remove-Item Env:TCL_LIBRARY`. Full guide and manual demo checklist:
+[specs/005-gui/quickstart.md](specs/005-gui/quickstart.md).
+
+## Firmware (feature 006)
+
+The `Remote` dispatcher's other side: an ESP32-S3 (PlatformIO board `lolin_s3_mini`, 4 MB flash) that runs the same
+FCFS, SCAN and CostInsertion as Python and gives the same answers. It is a TCP server on port 5000, one client at a
+time, one JSON object per line. By default it opens its own Wi-Fi network, `elevator-dispatch`, at `192.168.4.1`.
+
+`pio` below is `"$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"`; replace `COM16` with the board's port.
+
+```powershell
+# 1. Your own Wi-Fi password: edit the copy. It is git-ignored; never commit it.
+Copy-Item firmware/esp32/include/secrets.example.h firmware/esp32/include/secrets.h
+
+# 2. Build, flash, and open the board's console
+pio run -d firmware/esp32 -e esp32s3 -t upload --upload-port COM16
+pio device monitor -p COM16
+```
+
+Console commands: `show`, `algo fcfs|scan|costins`, `alpha <number>`, `help`. A choice is stored on the board and
+applies from the next `SimulationConfig`, so one run always has one algorithm.
+
+```powershell
+# 3. With the PC on the board's network: does the board answer exactly like Python?
+uv run python scripts/esp32_parity.py vectors
+uv run python scripts/esp32_parity.py run --algo CostInsertion --alpha 1
+
+# Without a board (Linux, WSL or a 64-bit gcc): the same C++ against the same recorded answers
+pio test -d firmware/esp32 -e native
+```
+
+Full guide: [quickstart](specs/006-esp32-firmware/quickstart.md). Contracts:
+[device server](specs/006-esp32-firmware/contracts/device-server.md),
+[console](specs/006-esp32-firmware/contracts/console.md),
+[parity tool](specs/006-esp32-firmware/contracts/parity-tool.md).
+
 ## Setup
 
 Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root (Windows PowerShell):
@@ -136,12 +218,16 @@ git diff --exit-code main -- contracts/
 | `src/assignment_3/model/` | the domain model, loaders, validation and randomness (feature 001) |
 | `src/assignment_3/dispatch/` | the `Dispatcher` interface, registry and motion helpers (feature 003); FCFS, SCAN, CostInsertion, RemoteDispatcher and parity vectors (feature 004) |
 | `src/assignment_3/engine/` | the simulation engine, output writers, metrics and the command line (feature 003) |
+| `src/assignment_3/generator/` | the request generator and its command line (feature 002) |
+| `src/assignment_3/gui/` | the tkinter window (features 005 and 007) |
 | `tests/` | `unit/` per model module, `dispatch/`, `engine/` (with fixtures and golden files), `contract/` for the schema, the semantic rules, the engine API and the frozen-contract guard |
 | `contracts/` | the frozen class contract and its example config |
 | `config/` | runtime config schema and committed defaults |
 | `specs/NNN-name/` | one Spec Kit folder per feature: spec, plan, research, data model, tasks |
 | `docs/` | assignment, design source, contract and runtime-config docs, handoff note |
-| `firmware/` | ESP32 dispatcher (PlatformIO, later feature) |
+| `firmware/esp32/` | ESP32 dispatcher (PlatformIO, feature 006) |
+| `parity/` | recorded answers that Python and the firmware must both give |
+| `scripts/` | tools run by hand, such as the hardware parity check |
 
 ## How we work
 

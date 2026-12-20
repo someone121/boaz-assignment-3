@@ -1,3 +1,9 @@
+# Handoff: all features together
+
+Last updated: 2026-12-20. Branch `008-submission` joins features 001 to 007 and adds `docs/SUBMISSION.md` and
+`docs/RESULTS.md`. Notes per feature: `docs/pr-001.md` to `docs/pr-004.md`, `docs/pr-005-notes.md`,
+`docs/pr-006-notes.md`, `docs/pr-007-notes.md`. Feature 003's handoff follows.
+
 # Handoff — feature 003-simulation-engine
 
 Last updated: 2026-12-20 (PR 004 merged and fixed). Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin
@@ -63,7 +69,7 @@ first and reviewed by ECC (no CRITICAL or HIGH findings).
 | Commit | What |
 |---|---|
 | `0fbbcec` | Merge of `origin/004-dispatchers` (a merge commit). The only conflict was `README.md`: both sections were kept, and the note "Until feature 004 adds CostInsertion…" was dropped. |
-| `8355f36` | `dispatch/remote.py`: any parser error in a reply (`ValueError`, `RecursionError`, contract errors) gives a `malformed` fallback instead of escaping `assign()`; a reply line is capped at `MAX_LINE_BYTES` = 4096 (longer drops the link and falls back); every `configure` opens a new connection, so a late reply from before a reset can never answer a new request; the engine calls the dispatcher's optional `close()` once when a run finishes (`engine.py` `_update_finished`). Tests: `tests/dispatch/test_remote_hardening.py`, `tests/engine/test_dispatcher_close.py`. `esp32-wire.md`, 004's spec FR-022, data model and tasks were updated to match. |
+| `8355f36` | `dispatch/remote.py`: any parser error in a reply (`ValueError`, `RecursionError`, contract errors) gives a `malformed` fallback instead of escaping `assign()`; a reply line is capped at `MAX_LINE_BYTES` = 4096 (longer drops the link and falls back); every `configure` opens a new connection, so a late reply from before a reset can never answer a new request; the engine calls the dispatcher's optional `close()` at the end of `run_to_completion`; `advance` (the GUI) keeps the link. Tests: `tests/dispatch/test_remote_hardening.py`, `tests/engine/test_dispatcher_close.py`. `esp32-wire.md`, 004's spec FR-022, data model and tasks were updated to match. |
 | `e11d672` | `dispatch/parity.py` returns the file text (`vector_text`, `inputs_text`); the new `scripts/parity_files.py` writes it (`write_vector`, `write_inputs`). The dispatch package writes no files again, so the T027 guard passes. `pytest` now has `pythonpath = ["tests/engine", "scripts"]`. Regenerated vectors are byte-identical. |
 | `d2c903c` | T028 (`tests/engine/test_public_names.py`) expects 003's `dispatch-api.md` names plus `dispatch-api-004.md`'s, including top-level bindings (`NEAR_TIE_REL`, `VectorLine`, `InputsLine`), and skips blocks that start with `# module-only:`. `dispatch-api-004.md` now documents `RememberedPassenger`, `PlannedStop`, `StopPlan`, `Replayable` and `DispatcherRegistryMissingError`, and puts `direction`/`has_room`/`make_decision` in a module-only block (`assignment_3.dispatch.common`). |
 | (this commit) | README and this file: FCFS is no longer temporary, unknown elevator ids raise, the default runtime runs CostInsertion. |
@@ -261,7 +267,7 @@ Full reasons and rejected alternatives are in `specs/003-simulation-engine/resea
 2. **Feature 003**: the GUI builds against `contracts/engine-api.md` with a fake engine (pushed in T001). The
    `esp32=` addition to `create_dispatcher` is additive; mention it in the feature 003 PR.
 3. **Feature 004** (partner's PR, now merged here): tell the partner about the four PR 004 review fixes above
-   (new connection per `configure`, `close()` at run end, `vector_text`/`inputs_text` replacing
+   (new connection per `configure`, `close()` at the end of `run_to_completion`, `vector_text`/`inputs_text` replacing
    `parity.write_*`, module-only common helpers) before they push more to `004-dispatchers`.
 
 ## Working rules (from CLAUDE.md and the user)

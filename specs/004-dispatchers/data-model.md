@@ -145,7 +145,7 @@ configure: (any) ── connect ok ──► UP ;  connect fails ──► DOWN 
 assign in UP:  reply ok ──► UP (remote answer) ; timeout ──► UP (fallback TIMEOUT) ; bad line ──► UP (MALFORMED/RULE8)
                line over MAX_LINE_BYTES ──► DOWN (fallback MALFORMED)
                EOF / OSError ──► DOWN (fallback DISCONNECTED)
-close (the engine calls it when the run finishes): ──► DOWN until the next configure
+close (the engine calls it at the end of `run_to_completion`): ──► DOWN until the next configure
 assign in DOWN: ──► DOWN (fallback NOT_CONNECTED, no I/O, no waiting)
 ```
 

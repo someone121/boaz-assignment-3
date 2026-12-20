@@ -1,7 +1,7 @@
 [project]
 name = "assignment-3"
 version = "0.1.0"
-description = "Add your description here"
+description = "Smart elevator dispatch: simulator, GUI and ESP32 firmware"
 readme = "README.md"
 authors = [
     { name = "Liel Avidor", email = "alexav@pelephone.co.il" }
@@ -31,10 +31,17 @@ pythonpath = ["tests/engine", "scripts"]  # shared test helpers (`from invariant
 addopts = "--import-mode=importlib -m 'not slow'"
 markers = [
     "slow: long-running performance tests; run with `uv run pytest -m slow`",
+    "gui: needs a Tk root; skips when Tk cannot start",
 ]
 
 [tool.coverage.run]
-source = ["assignment_3.model", "assignment_3.dispatch", "assignment_3.engine"]
+source = [
+    "assignment_3.model",
+    "assignment_3.generator",
+    "assignment_3.dispatch",
+    "assignment_3.engine",
+    "assignment_3.gui",
+]
 branch = true
 
 [tool.ruff]

@@ -1,0 +1,137 @@
+# CI: lint, tests (with the GUI under a virtual display), determinism smoke run, firmware build
+# and firmware host tests.
+# Runs on every push and pull request, and is reused by release.yml before a release is cut.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+
+env:
+  UV_LOCKED: "1" # fail if uv.lock does not match pyproject.toml
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - run: uv sync
+      - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
+
+  test:
+    name: Tests (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11"]
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync
+      - name: Install a virtual display (Linux GUI tests)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Run tests with coverage (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a uv run pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+      - name: Run tests with coverage (Windows)
+        if: runner.os == 'Windows'
+        run: uv run pytest --cov --cov-report=term-missing --cov-report=xml --cov-fail-under=80
+      - name: Run slow tests (performance, frame time)
+        if: runner.os == 'Linux' && matrix.python == '3.11'
+        run: xvfb-run -a uv run pytest -m slow
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.python == '3.11'
+        with:
+          name: coverage-${{ matrix.os }}
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  determinism:
+    name: Determinism smoke run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - run: uv sync
+      - name: Same seed and inputs give a byte-identical output.csv
+        run: |
+          for run in a b; do
+            uv run python -m assignment_3.engine \
+              --config contracts/example.config.json \
+              --requests tests/dispatch/fixtures/example.requests.csv \
+              --out "out/$run"
+          done
+          cmp out/a/output.csv out/b/output.csv
+          echo "output.csv rows: $(wc -l < out/a/output.csv)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: example-run-output
+          path: out/a
+
+  firmware:
+    name: Firmware build (ESP32)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Require the PlatformIO project (feature 006)
+        run: test -f firmware/esp32/platformio.ini
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/esp32/platformio.ini') }}
+      - name: Build firmware
+        run: uvx --from platformio pio run -d firmware/esp32 -e esp32s3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-esp32
+          path: firmware/esp32/.pio/build/*/firmware.bin
+          if-no-files-found: warn
+
+  firmware-native:
+    # Feature 006 (FR-017, FR-019): the portable C++ core's unit tests and the
+    # parity-vector replay, built with the host gcc. No board needed.
+    name: Firmware host tests (native)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Require the PlatformIO project (feature 006)
+        run: test -f firmware/esp32/platformio.ini
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-native-${{ runner.os }}-${{ hashFiles('firmware/esp32/platformio.ini') }}
+      - name: Run host tests
+        run: uvx --from platformio pio test -d firmware/esp32 -e native
