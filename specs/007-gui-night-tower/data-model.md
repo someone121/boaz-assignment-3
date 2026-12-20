@@ -15,3 +15,10 @@
 | `Theme.card` | colour | text and muted text readable on it (≥ 4.5:1) |
 
 Nothing is stored in a file. `FrameView` and its parts (feature 005) are unchanged.
+
+## Added while building
+
+- `Theme.bright_window`: lit windows inside `Layout.free_spans`, the gaps where no text or marker is drawn.
+  Everywhere else windows use the dim `Theme.lit_window`.
+- `Theme.disabled`: text of a control that cannot be used now.
+- `MessageArea`: the message at the bottom of the panel. It keeps every line (005 FR-033) and scrolls after 8 lines.

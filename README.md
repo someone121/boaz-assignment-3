@@ -84,7 +84,13 @@ Controls:
   car. Every change is checked against the contract rules and restarts the run.
 - **Load requests / Save results**: run another `requests.csv`; write `output.csv`,
   `failed_requests.csv` and `metrics.json` to a folder you choose (item 10).
-- The panel shows the time, the state, the method, the counts, the average wait and the request list.
+- The panel shows the time, the state, the method, the counts, the average wait, a chart of the average
+  total time and the request list.
+
+How to read the building (the "night tower" look, feature 007): every car has one colour, used for its
+id, cabin, waiting passengers, request rows and planned stops (small triangles right of the shaft). A
+cabin shows its doors (closed, half open, open), the direction, the number of persons inside and two
+bars: persons (white) and load (orange). Slanted lines mark floors a car does not serve.
 
 If Tk fails with "Can't find a usable init.tcl", a `TCL_LIBRARY` variable points to another Python's
 Tcl. For the current shell: `Remove-Item Env:TCL_LIBRARY`. Full guide and manual demo checklist:
