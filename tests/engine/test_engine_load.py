@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from assignment_3.dispatch import FcfsDispatcher, UnknownDispatcherError
+from assignment_3.dispatch import CostInsertionDispatcher, FcfsDispatcher
 from assignment_3.engine import RequestFileError, SimulationEngine, load_engine
 from assignment_3.engine.car import CarState
 from assignment_3.model import (
@@ -112,10 +112,11 @@ def test_no_dispatcher_creates_the_runtime_one(tmp_path: Path) -> None:
     assert isinstance(engine._dispatcher, FcfsDispatcher)
 
 
-def test_no_runtime_path_uses_the_defaults_and_its_unknown_dispatcher(tmp_path: Path) -> None:
-    # The default runtime names CostInsertion, which arrives with feature 004.
-    with pytest.raises(UnknownDispatcherError, match="FCFS"):
-        load_engine(ONE_CAR, _csv(tmp_path))
+def test_no_runtime_path_uses_the_defaults_and_builds_cost_insertion(tmp_path: Path) -> None:
+    # Feature 004 registers CostInsertion (plan SI-2, Track A edit flagged in the PR).
+    engine = load_engine(ONE_CAR, _csv(tmp_path))
+    assert isinstance(engine._dispatcher, CostInsertionDispatcher)
+    assert engine._dispatcher.alpha == 1.0
 
 
 def test_no_runtime_path_uses_the_defaults(tmp_path: Path) -> None:

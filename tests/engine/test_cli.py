@@ -133,16 +133,14 @@ def test_a_narrow_console_gets_escapes_not_a_crash(
     assert b"serving 1\\u21922" in raw.getvalue()
 
 
-def test_an_unknown_dispatcher_returns_1_and_lists_fcfs(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    code = main(
-        _args(ONE_CAR, FIXTURES / "short_trip.csv", "--out", str(tmp_path / "o"), runtime=None)
-    )
-    assert code == 1
-    err = capsys.readouterr().err
-    assert "CostInsertion" in err and "FCFS" in err
-    assert not (tmp_path / "o").exists()
+def test_the_default_dispatcher_cost_insertion_runs(tmp_path: Path) -> None:
+    # Feature 004 registers CostInsertion (plan SI-2, Track A edit flagged in the PR).
+    out = tmp_path / "o"
+    code = main(_args(ONE_CAR, FIXTURES / "short_trip.csv", "--out", str(out), runtime=None))
+    assert code == 0
+    assert (out / "output.csv").is_file()
+    metrics = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["dispatcher"] == "CostInsertion"
 
 
 def test_a_missing_file_returns_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

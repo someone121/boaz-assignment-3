@@ -51,7 +51,6 @@ optional `runtime_config.json`, and writes three files into the output folder (d
 | `metrics.json` | counts, and avg/max/p95 of wait, ride and total, measured from each passenger's original call |
 
 ```powershell
-# Until feature 004 adds CostInsertion (the default dispatcher), pass a runtime that selects FCFS.
 uv run python -m assignment_3.engine --config contracts/example.config.json `
     --requests tests/engine/fixtures/small_requests.csv `
     --runtime tests/engine/fixtures/fcfs.runtime.json --out data/
@@ -71,6 +70,26 @@ The GUI (feature 005) drives the same engine through `assignment_3.engine`: `loa
 [specs/003-simulation-engine/contracts/engine-api.md](specs/003-simulation-engine/contracts/engine-api.md).
 Dispatchers implement `configure` and `assign` from
 [specs/003-simulation-engine/contracts/dispatch-api.md](specs/003-simulation-engine/contracts/dispatch-api.md).
+## Dispatchers (feature 004)
+
+`assignment_3.dispatch` holds four interchangeable dispatchers behind one `Dispatcher` interface
+(`configure`, then `assign`). Pick one with `dispatcher.name` in `runtime_config.json`:
+
+| Name | Rule |
+|---|---|
+| `FCFS` | the eligible elevator that becomes free first |
+| `SCAN` | an elevator already moving toward the caller that has not passed it, else the nearest one |
+| `CostInsertion` | the elevator with the smallest added cost: the new passenger's time plus `alpha` × the delay caused to passengers already assigned (default, `alpha` = 1) |
+| `Remote` | asks the ESP32 over TCP; on a timeout, a lost link or an invalid answer, the local `dispatcher.fallback` answers |
+
+- `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
+  `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
+- Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
+  `uv run python scripts/regenerate_parity_vectors.py --out $env:TEMP\vectors`, then compare with
+  `git diff --no-index --exit-code parity/vectors $env:TEMP\vectors` (no output means identical).
+- The firmware's C++ requirements:
+  [specs/004-dispatchers/contracts/parity-vectors.md — C++ requirements](specs/004-dispatchers/contracts/parity-vectors.md#c-requirements-for-the-firmware-feature).
+- Full guide: [specs/004-dispatchers/quickstart.md](specs/004-dispatchers/quickstart.md).
 
 ## Setup
 
