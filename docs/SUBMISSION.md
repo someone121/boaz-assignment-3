@@ -24,10 +24,10 @@ uv sync
 uv run python -m assignment_3.generator --config contracts/example.config.json --runtime data/samples/lunch.runtime.json --out data/requests.csv
 
 # 2. Simulate it without a window; writes data/output.csv (items 8 and 10)
-uv run python -m assignment_3.engine --config contracts/example.config.json --requests data/requests.csv --out data/
+uv run python -m assignment_3.engine --config contracts/example.config.json --requests data/requests.csv --runtime data/samples/lunch.runtime.json --out data/
 
 # 3. Watch the same run in the window (item 8)
-uv run python -m assignment_3.gui --config contracts/example.config.json --requests data/requests.csv
+uv run python -m assignment_3.gui --config contracts/example.config.json --requests data/requests.csv --runtime data/samples/lunch.runtime.json
 ```
 
 With the board switched on and the PC on its Wi-Fi network, choose **Remote** as the method in the window: the ESP32

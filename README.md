@@ -40,6 +40,15 @@ rng = SimulationRandom(config.seed)
 config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 ```
 
+## The request generator (feature 002)
+
+Makes a `requests.csv` from the building and the traffic settings (`up_peak`, `down_peak`, `lunch`, `inter_floor`).
+The same inputs always give the same file. Ready samples are in [data/samples](data/samples/README.md).
+
+```powershell
+uv run python -m assignment_3.generator --config contracts/example.config.json --runtime data/samples/lunch.runtime.json --out data/requests.csv
+```
+
 ## The headless simulator (feature 003)
 
 `python -m assignment_3.engine` runs one simulation from `config.json` (contract), `requests.csv` and an
