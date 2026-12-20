@@ -1,8 +1,9 @@
 """T028: the public names of ``assignment_3.engine`` and ``assignment_3.dispatch``.
 
 ``__all__`` must equal, in both directions, the names the contracts define: every top-level
-``class``/``def`` in the python blocks of ``engine-api.md`` (before its fake-engine example) and
-``dispatch-api.md``, plus the plan's two extra engine names, ``read_requests`` and ``main``.
+``class``/``def`` and name binding in the python blocks of ``engine-api.md`` (before its
+fake-engine example), of ``dispatch-api.md`` and of 004's ``dispatch-api-004.md`` (skipping its
+``# module-only:`` blocks), plus the plan's two extra engine names, ``read_requests`` and ``main``.
 Every public class, method and function has a docstring and full type hints (constitution,
 Technical Constraints).
 """
@@ -23,21 +24,36 @@ import assignment_3.engine as engine
 CONTRACTS = Path(__file__).resolve().parents[2] / "specs" / "003-simulation-engine" / "contracts"
 PLAN_EXTRA = {"read_requests", "main"}  # plan.md, "assignment_3.engine"
 FAKE_ENGINE_SECTION = "## Building against a fake engine"
+CONTRACTS_004 = CONTRACTS.parents[1] / "004-dispatchers" / "contracts"
 DEFINITION = re.compile(r"^(?:class|def|async def)\s+([A-Za-z_]\w*)", re.MULTILINE)
+#: A top-level name binding such as ``VectorLine = ...`` or ``NEAR_TIE_REL: Final[float] = 1e-9``.
+ASSIGNMENT = re.compile(r"^([A-Za-z_]\w*)\s*(?::[^=\n]*)?=(?!=)", re.MULTILINE)
 CODE_BLOCK = re.compile(r"^```(?:python|py)[ \t]*\n(.*?)^```", re.MULTILINE | re.DOTALL)
+#: First line of a python block whose names the package does not re-export.
+MODULE_ONLY = "# module-only:"
 
 
 def contract_names(path: Path, stop_at: str | None = None) -> set[str]:
-    """The top-level classes and functions defined in the python blocks of a contract file."""
+    """The top-level classes, functions and name bindings in the python blocks of a contract file.
+
+    Blocks starting with ``# module-only:`` are skipped: documented, but not re-exported.
+    """
     text = path.read_text(encoding="utf-8")
     if stop_at is not None:
         text = text.split(stop_at, 1)[0]
-    return {name for block in CODE_BLOCK.findall(text) for name in DEFINITION.findall(block)}
+    blocks = [block for block in CODE_BLOCK.findall(text) if not block.startswith(MODULE_ONLY)]
+    return {
+        name
+        for block in blocks
+        for pattern in (DEFINITION, ASSIGNMENT)
+        for name in pattern.findall(block)
+    }
 
 
 EXPECTED = {
     "engine": contract_names(CONTRACTS / "engine-api.md", FAKE_ENGINE_SECTION) | PLAN_EXTRA,
-    "dispatch": contract_names(CONTRACTS / "dispatch-api.md"),
+    "dispatch": contract_names(CONTRACTS / "dispatch-api.md")
+    | contract_names(CONTRACTS_004 / "dispatch-api-004.md"),
 }
 MODULES = {"engine": engine, "dispatch": dispatch}
 
@@ -56,6 +72,24 @@ def test_the_contract_scan_finds_the_known_names() -> None:
     assert {"Snapshot", "EngineApi", "SimulationEngine", "load_engine"} <= EXPECTED["engine"]
     assert "FakeEngine" not in EXPECTED["engine"]
     assert {"Dispatcher", "FcfsDispatcher", "create_dispatcher"} <= EXPECTED["dispatch"]
+    assert {
+        "CostInsertionDispatcher",
+        "RemoteDispatcher",
+        "NEAR_TIE_REL",
+        "VectorLine",
+    } <= EXPECTED["dispatch"]
+    assert "make_decision" not in EXPECTED["dispatch"], "module-only blocks are skipped"
+
+
+def test_the_scan_reads_bindings_and_skips_module_only_blocks(tmp_path: Path) -> None:
+    doc = tmp_path / "api.md"
+    doc.write_text(
+        "```python\nclass A: ...\nB = int | str\nC: Final[float] = 1.0\n"
+        "    d = 2\nif x == 1: ...\n```\n"
+        "```python\n# module-only: helper.py\ndef hidden() -> None: ...\n```\n",
+        encoding="utf-8",
+    )
+    assert contract_names(doc) == {"A", "B", "C"}
 
 
 def _missing_hints(function: object) -> list[str]:
