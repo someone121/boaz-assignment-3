@@ -495,7 +495,7 @@ alone.
   [dispatch-api.md](contracts/dispatch-api.md) and the plan's public list (`read_requests`, `main`), checked in both
   directions. Every public class and function has a docstring and full type hints (constitution, Technical
   Constraints).
-- [ ] T029 Update the documentation:
+- [X] T029 Update the documentation:
   - `README.md`: how to run the headless simulator and where the outputs go;
   - `docs/HANDOFF.md`: state of feature 003, the decisions with their reasons (R1–R16, OQ-1–OQ-3), and the
     test count and coverage;

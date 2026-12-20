@@ -1,28 +1,31 @@
 # Handoff — feature 003-simulation-engine
 
-Last updated: 2026-12-10. Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin
+Last updated: 2026-12-19. Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin
 at the commit that added this note. Read `CLAUDE.md` first; it overrides defaults (Spec Kit for planning, ECC TDD +
 code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the git history of this file.
 
 ## Where we are
 
-- Phases 1–4 of `specs/003-simulation-engine/tasks.md` are done: T001–T018 ticked, each committed and pushed.
-  US1 (the MVP) works: the headless simulator runs end to end (quickstart §2, §3). US2 (capacity and the
-  full-elevator re-request) works: `failed_requests.csv` is filled, `output.csv` keeps 3 rows per served request.
-- 2071 tests after Phase 5 (1974 after Phase 4), ruff clean, 100% line and branch coverage on every module of `assignment_3.model`,
-  `assignment_3.dispatch` and `assignment_3.engine` except `engine/__main__.py` (runs only in a subprocess
-  test). Run `uv run pytest` (the `slow` marker is off by default; `uv run pytest -m slow`).
-- Phase 5 (US4, the GUI-facing API) is done: T019–T022, see "Phase 5 by Ron" below. Next: Phase 6 (T023).
-- Feature 002 (request generator) is being specified on its own branch from `main` (user, 2026-12-10).
-- Working rule for this feature (user, 2026-12-10): commit **and push after every task**, not only at phase end.
-- Feature 001 is still in PR review (see "Waiting for the partner").
+- **All 30 tasks of `specs/003-simulation-engine/tasks.md` are done** (T001–T030 ticked, each committed and pushed
+  after an ECC code review). Every user story works: US1 headless run, US2 capacity and re-requests, US3 metrics,
+  US4 the GUI-facing API, US5 determinism. The quickstart §1–§7 results are below.
+- Tests: 2157 passed (`uv run pytest`; the 2 `slow` performance tests run with `uv run pytest -m slow`).
+  Ruff check and format are clean.
+- Coverage (line and branch) over `assignment_3.model`, `assignment_3.dispatch` and `assignment_3.engine`:
+  99.76% (2045 statements, 5 missed; 492 branches, 1 partial). Every module is at 100% except `engine/__main__.py` (it runs only in a subprocess test) and one
+  line of `engine/engine.py` (550, a defensive `RuntimeError` for a waiting passenger without an elevator, which
+  cannot happen). The earlier note that claimed 100% for the engine was wrong.
+- Next: open the feature 003 pull request when the user asks (it is based on 001, still in review).
+- Feature 002 (request generator) is done on its own branch `002-request-generator`; its PR text is
+  `docs/pr-002.md` on that branch. Its SC-001 check (the sample files through this simulator) can run once both are merged.
+- Working rule for this feature (user, 2026-12-10): commit **and push after every task**.
 
-## Phase 5 by Ron (T019–T022)
+## Phase 5 (T019–T022), written by Ron and adopted
 
 - **Who and why**: Ron (feature 005, the GUI) implemented 003's Phase 5 on branch `003-phase5-engine-api`
-  (from `003-simulation-engine`), because Liel was busy and the GUI needed the real engine for its end-to-end
-  tests. Liel reviews it through the pull request into `003-simulation-engine`. Same flow as the rest of 003:
-  tests first, an ECC code review per task, one commit per task.
+  (from `003-simulation-engine`), because the GUI needed the real engine for its end-to-end tests.
+- **Adoption (user decision, 2026-12-19)**: an ECC code review of the four commits found no CRITICAL or HIGH
+  issue, so `003-simulation-engine` was fast-forwarded to that branch and pushed unchanged.
 - **Contract**: `contracts/engine-api.md` is implemented as written; no signature or type changed.
 - **What was added** (all in `engine/engine.py`):
   - T019 `snapshot()`: frozen views built on demand and cached until the next event or time change; live
@@ -33,10 +36,21 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
   - T021 `reset(config=None)`: validate, re-check the file requests, then `dispatcher.configure(config)`, and
     only then discard the run. `configure` moved out of `_start_run`, so a failing `configure` keeps the run.
   - T022 `tests/contract/test_engine_api.py`: one test per operation and documented error, the "Finished runs"
-    and "Guarantees" sections, and US4 scenario 6 (uneven steps give the headless files byte for byte). It
-    found no gap in the engine.
-- **Notes for review**: on a failed engine `LiveMetrics.waiting` also counts a re-request whose call was
-  refused (no floor shows it, since it has no elevator). SC-005's benchmark is still left to its own task.
+    and "Guarantees" sections, and US4 scenario 6 (uneven steps give the headless files byte for byte).
+- **Review findings not fixed** (MEDIUM/LOW; the user asked for CRITICAL/HIGH only), listed under "Open findings".
+
+## Phases 6–8 (T023–T030)
+
+| Task | Commit | What |
+|---|---|---|
+| T023 | `86e3b82` | `tests/engine/test_metrics_recompute.py`: recomputes `metrics.json` from the three output files with its own code (original-id chain through `failed_requests.csv`, manual ids from their ASSIGN row) on the golden, capacity, example and traffic runs, within 0.01 s. No discrepancy; `metrics.py` unchanged. |
+| T024 | `50116e0` | `four_cars.config.json` (20 floors, 4 cars, E4 serves 0–9) and three ~200-request traffic files from the committed `fixtures/make_traffic.py` (`SimulationRandom(seed).stream("fixtures")`). R1 and R2 share a time and are reached by E1 and E2 at one instant. A test regenerates them into a temp folder and compares bytes. |
+| T025 | `9922629` | `tests/engine/test_determinism.py`: byte-identical files for two runs, steps of 0.05/0.5/5 s and one go, and a fresh process under two `PYTHONHASHSEED`s. R2.1: same-instant rows in file order (`R10` before `R9`), cars in configuration order (shown by reversing the car list, scripted dispatcher). No engine bug found. |
+| T026 | `165a1f5`, `807d226` | `tests/engine/test_performance.py` (`slow`): SC-004 10,000 requests in about 2.5–2.8 s (target 60 s); SC-005 about 5–6 ms a frame at the median (target 10 ms). SC-005 measures up to three rounds (one transient failure during T030 did not reproduce in 11 reruns). No engine optimization. |
+| T027 | `3760a55` | `tests/engine/test_layering.py`: AST guards — dispatch never imports the engine (also `from assignment_3 import engine`), `api.py` imports only stdlib and model, only `writers.py` writes/moves/deletes files (aliases, `io.open`, `Path.replace` resolved). Planted snippets test the checkers. |
+| T028 | `32d23ac` | `tests/engine/test_public_names.py`: `__all__` of engine and dispatch equals the contract names both ways. `assignment_3.engine` now also exports `read_requests` and `main` (the plan's public list; `engine-api.md` unchanged). Own docstrings and full hints on every public class, method and `__init__`. |
+| T029 | (this commit) | README: headless simulator, outputs, "engine for the GUI"; this handoff. |
+| T030 | (next commit) | Quickstart §1–§7 run; results below. |
 
 ## What is built
 
@@ -59,6 +73,41 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 | `engine/cli.py`, `__main__.py` | T016 | `python -m assignment_3.engine --config --requests [--runtime] [--out data/]`, exit codes 0/1/2, summary. |
 | `tests/engine/fixtures/` (capacity) | T017 | `one_person`/`light_car` configs, `capacity.runtime.json` (fixed 75 kg), five request files (full persons, full weight, double failure, alight-then-board, full joiner). |
 | `engine/engine.py`, `car.py`, `records.py` | T018 | Capacity (persons, then weight, after alighting), `EventLog.fail`, re-request queue, `Car.hold`/`is_held`. Tests: `test_capacity.py`. |
+
+## Design decisions (research.md R1–R16, plan OQ-1–OQ-3)
+
+Full reasons and rejected alternatives are in `specs/003-simulation-engine/research.md`; in short:
+
+- **R1 Packages**: `assignment_3.dispatch` (interface, registry, motion, FCFS) and `assignment_3.engine`
+  (simulation, I/O, metrics, GUI API); dependencies run engine → dispatch → model (user, 2026-12-06), guarded by
+  T027.
+- **R2 Time**: event-driven inside caller-chosen steps; events have exact times, so the step size never changes
+  the output (FR-032). **R2.1** fixes the order at one instant: car phase ends in configuration order, then
+  re-requests, then file requests in file order, then manual requests.
+- **R3 Motion**: one closed-form trapezoid/triangle profile in `dispatch.motion`, shared by the engine and every
+  dispatcher (portable to the ESP32); a floor closer than the stopping distance is not reachable.
+- **R4 Car**: states IDLE, MOVING, DOORS_OPENING, DOORS_OPEN, DOORS_CLOSING; the car is mechanical, the engine
+  decides boarding.
+- **R5 Route**: pure collective-sweep planner `plan_route`; its output is `ElevatorState.queue`.
+- **R6 Capacity**: persons then weight, after alighting; a failure writes `failed_requests.csv` and re-requests
+  `"<original>-k"`; metrics count from the original call.
+- **R7 Dispatchers**: `Dispatcher` protocol (`configure`, `assign`), a name registry, FCFS as a TEMPORARY
+  placeholder until feature 004.
+- **R8 Input**: strict `requests.csv` reader that reports every bad row with its line number.
+- **R9 Output**: three files written all-or-nothing (temporary files, backup folder, rollback).
+- **R10 Metrics**: fsum average, max, integer nearest-rank p95 of wait/ride/total.
+- **R11 GUI API**: one module, `engine/api.py`, standard library and model only; frozen snapshots.
+- **R12 Invalid answers**: a dispatcher answer that breaks rule 8 stops the run with `DispatcherAnswerError`.
+- **R13 Reset**: validate first, then `configure`, then discard the run; a refused reset keeps the old run.
+- **R14 Finished**: no request to come, nobody waiting or riding, every car idle and closed; a manual request
+  reopens the run.
+- **R15 Performance**: scan the cars for the next event (no global heap); targets met (T026).
+- **R16 Tests**: unit tests per module, hand-worked golden files, invariant checks, contract tests, determinism.
+- **OQ-1** (partner review of `engine-api.md`): done through Ron's Phase 5 implementation; no change requested.
+- **OQ-2** (constitution tracks by feature): still open; a PATCH amendment can restate it later with both
+  partners.
+- **OQ-3** (confirmed 2026-12-06): "has room" for a contract-only dispatcher is `persons < max_persons` and
+  `load_kg < max_weight_kg`; with no room anywhere FCFS still answers and the passenger may fail and retry.
 
 ## Decisions and reasons (made during implementation, all after an ECC review)
 
@@ -150,10 +199,19 @@ code review per task). Feature 001's full handoff is in `docs/pr-001.md` and the
 
 - From `/speckit-analyze`: M2 (joiner fail time vs FR-013 wording), M3/OQ-2 (constitution track wording),
   L1 (the fake-engine sketch is tested both in `tests/engine/test_api.py` and in T022's contract tests), L3 (`config` property vs FR-026 "exactly").
+- Phase 5 review (MEDIUM): `check_floor_steps` checks floor steps but not position continuity between snapshots;
+  if `dispatcher.configure(new)` raises inside `reset`, the dispatcher may hold the new building while the engine
+  keeps the old run (restoring with `configure(old)` would wipe the dispatcher's learned state, so it is left
+  documented). LOW: no cache-invalidation tests for `add_request`/`reset`; the manual-request determinism test is
+  thin.
+- T023 review (MEDIUM): metrics recomputation is checked only on finished runs; a mid-run `write_outputs`
+  needs a relaxed recomputation (only fully delivered ids).
+- Performance: SC-005 has a 2× margin. 87% of a snapshot is `Car.route` re-running `plan_route` for every car's
+  `queue`; caching it per car until its passengers or reachable floor change is the obvious optimization if the
+  GUI ever needs it (R15).
 - T002 review: CI should run `uv run pytest -m slow` explicitly.
-- mypy is not installed in the uv environment; type hints are checked by review only.
-- Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); `snapshot()` exists now (T019), so
-  they can move to it.
+- mypy is not installed in the uv environment; type hints are checked by review and by T028.
+- Tests read engine internals (`_events`, `_passengers`, `_cars`, `_time_s`); they can move to `snapshot()`.
 - T018 review (MEDIUM/LOW): a held entry for a passenger re-assigned to another car stays in the old car's list
   until it arrives elsewhere (harmless, documented in `Car.hold`); `call_order` compares ids as text (only inside
   one `original_time_s`).
@@ -175,8 +233,9 @@ partner's GUI (feature 005). Windows/PowerShell.
 ## Prompt to continue
 
 ```text
-/speckit-implement Continue feature 003-simulation-engine with Phase 5 (T019 onward). Read docs/HANDOFF.md and
-CLAUDE.md first. For each task: write the failing test first (ECC TDD), implement, run `uv run pytest` and
-`uv run ruff check` / `ruff format --check`, run the ECC code-review agent on the diff and fix its findings,
-tick the task in tasks.md, commit (conventional commits) and push. Stop at the end of Phase 5 and summarize.
+Feature 003-simulation-engine is complete (T001–T030). Read docs/HANDOFF.md and CLAUDE.md first. Next steps,
+only when the user asks: write the feature 003 PR description (docs/pr-003.md: what was built, tests and
+coverage, the esp32= addition to create_dispatcher, read_requests/main exports, open findings, expected merge
+conflicts in pyproject.toml coverage and docs/HANDOFF.md with 002) and give the compare link into main; then
+start feature 004 (SCAN, CostInsertion) with /speckit-specify.
 ```
