@@ -1,7 +1,7 @@
 [project]
 name = "assignment-3"
 version = "0.1.0"
-description = "Add your description here"
+description = "Smart elevator dispatch: simulator, GUI and ESP32 firmware"
 readme = "README.md"
 authors = [
     { name = "Liel Avidor", email = "alexav@pelephone.co.il" }

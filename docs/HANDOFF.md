@@ -1,3 +1,9 @@
+# Handoff: all features together
+
+Last updated: 2026-12-20. Branch `008-submission` joins features 001 to 007 and adds `docs/SUBMISSION.md` and
+`docs/RESULTS.md`. Notes per feature: `docs/pr-001.md` to `docs/pr-004.md`, `docs/pr-005-notes.md`,
+`docs/pr-006-notes.md`, `docs/pr-007-notes.md`. Feature 003's handoff follows.
+
 # Handoff — feature 003-simulation-engine
 
 Last updated: 2026-12-20 (PR 004 merged and fixed). Branch `003-simulation-engine` (based on `001-core-model-and-config`), pushed to origin

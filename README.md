@@ -1,15 +1,13 @@
 # Elevators or Not to Be — smart elevator dispatch
 
-I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
-interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
+I2SE Exercise 3, Ariel University. A deterministic elevator simulator (Python) with a live window and
+interchangeable dispatch algorithms, which also run on an ESP32 over Wi-Fi (C++).
 
-**Status:** the core model (feature 001, `assignment_3.model`), the headless simulation engine (feature 003,
-`assignment_3.engine`) and the dispatchers (feature 004, `assignment_3.dispatch`: FCFS, SCAN, CostInsertion and
-the ESP32 `RemoteDispatcher`) are implemented. The request generator (002) is on its own branch; the GUI (005) and
-firmware (006) are later features.
+- **Start here:** [docs/SUBMISSION.md](docs/SUBMISSION.md) shows where each of the 12 assignment items is and has a
+  five-minute demo.
+- **Results** (item 12): [docs/RESULTS.md](docs/RESULTS.md).
 
-**Status:** this branch has the core model, the simulation engine, the dispatchers and the ESP32
-firmware. The GUI (feature 005) is in its own pull request.
+![The simulator window: three elevators, waiting passengers and the control panel](docs/images/gui-night-tower.png)
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
@@ -211,6 +209,8 @@ git diff --exit-code main -- contracts/
 | `src/assignment_3/model/` | the domain model, loaders, validation and randomness (feature 001) |
 | `src/assignment_3/dispatch/` | the `Dispatcher` interface, registry and motion helpers (feature 003); FCFS, SCAN, CostInsertion, RemoteDispatcher and parity vectors (feature 004) |
 | `src/assignment_3/engine/` | the simulation engine, output writers, metrics and the command line (feature 003) |
+| `src/assignment_3/generator/` | the request generator and its command line (feature 002) |
+| `src/assignment_3/gui/` | the tkinter window (features 005 and 007) |
 | `tests/` | `unit/` per model module, `dispatch/`, `engine/` (with fixtures and golden files), `contract/` for the schema, the semantic rules, the engine API and the frozen-contract guard |
 | `contracts/` | the frozen class contract and its example config |
 | `config/` | runtime config schema and committed defaults |
