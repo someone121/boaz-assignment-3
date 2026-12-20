@@ -9,6 +9,13 @@ feature). It carries only **class-contract messages**. No envelope, type tag or 
 - The text is UTF-8. Each message is one compact JSON object (no spaces, no newline inside it) followed by `\n`.
   The receiver also accepts `\r\n`.
 - There is one connection per configured run. The client never reconnects in the middle of a run (spec clarify Q3).
+  Every `configure` closes the previous connection and opens a new one, so a late reply from an earlier run can
+  never be read as an answer (request ids repeat when the same requests are replayed).
+- A reply line is at most 4096 bytes (`MAX_LINE_BYTES`, without its line ending). A longer line is `malformed`, and
+  the client drops the connection, because the stream cannot be resynchronised.
+- The engine closes the connection at the end of `run_to_completion` (a headless run). A manual request after that is answered by the local
+  fallback (`not_connected`) until the next `configure` (a reset). A run stepped with `advance` (the GUI) keeps the
+  connection, so passengers added by hand after the last delivery are still answered by the ESP32.
 
 ## Message flow
 
@@ -38,7 +45,7 @@ The client sends `persons` and `load_kg` in every state.
 - A reply line whose `request_id` is not the current request is discarded (a stale reply).
 - If no matching reply arrives before the deadline, the local fallback answers and the reason is `timeout`. The
   connection stays open.
-- A matching reply that is not a valid contract `Response`, or whose elevator does not serve both `src` and `dst`
+- A reply line that is not JSON (any parser error) or not a contract `Response`, or a matching reply whose elevator does not serve both `src` and `dst`
   (rule 8), is replaced by the fallback's answer (reason `malformed` or `rule8`).
 - If the connection is closed or reset, the fallback answers, and every later request up to the next `configure`
   is answered locally with no I/O.

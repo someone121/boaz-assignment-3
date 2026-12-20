@@ -437,7 +437,7 @@ alone.
 **Independent Test**: recompute the figures from `output.csv` and `failed_requests.csv` and compare them with
 `metrics.json` (quickstart §5).
 
-- [ ] T023 [US3] Write an independent recomputation in `tests/engine/test_metrics_recompute.py`. A small parser in
+- [X] T023 [US3] Write an independent recomputation in `tests/engine/test_metrics_recompute.py`. A small parser in
   the test links each served id back to its original through `failed_requests.csv`, then computes wait, ride and
   total, their averages, maxima and nearest-rank p95.
   - Compare with `metrics.json` within 0.01 s on the T009, T017 and US5 fixtures (SC-006).
@@ -456,14 +456,14 @@ alone.
 **Independent Test**: run the same inputs twice and with several step sizes, and compare the files byte for byte
 (quickstart §4).
 
-- [ ] T024 [P] [US5] Create three traffic fixtures in `tests/engine/fixtures/`: `up_peak_requests.csv`,
+- [X] T024 [P] [US5] Create three traffic fixtures in `tests/engine/fixtures/`: `up_peak_requests.csv`,
   `down_peak_requests.csv` and `mixed_requests.csv`, each about 200 requests, plus the building they run in,
   `tests/engine/fixtures/four_cars.config.json` (20 floors, 4 elevators, one serving only part of the floors).
   - Generate them once with the small committed script `tests/engine/fixtures/make_traffic.py`, which uses
     `SimulationRandom(seed).stream("fixtures")` and no global `random`.
   - Include at least two requests at the same `time_s` and a pair of cars due to arrive together.
   - Commit the generated files. Tests read them and never regenerate them.
-- [ ] T025 [US5] Write the determinism tests in `tests/engine/test_determinism.py` (FR-031, FR-032, SC-001):
+- [X] T025 [US5] Write the determinism tests in `tests/engine/test_determinism.py` (FR-031, FR-032, SC-001):
   - for each traffic fixture, two runs, and runs advanced in steps of 0.05 s, 0.5 s, 5 s and in one go, give
     byte-identical `output.csv`, `failed_requests.csv` and `metrics.json`;
   - simultaneous events follow research R2.1 (two requests at one instant are assigned in file order; two cars
@@ -478,24 +478,24 @@ alone.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T026 [P] Write the performance tests in `tests/engine/test_performance.py`, marked `slow`:
+- [X] T026 [P] Write the performance tests in `tests/engine/test_performance.py`, marked `slow`:
   - SC-004: 10,000 requests, 20 floors, 4 elevators, headless, under 60 s;
   - SC-005: one 1/30 s `advance` plus `snapshot()` under 10 ms with 30 floors, 8 elevators and 300 passengers in
     the system.
 
   The inputs are generated in the test with `SimulationRandom(...).stream(...)`. Optimize
   `src/assignment_3/engine/engine.py` only if a target is missed (research R15).
-- [ ] T027 [P] Write the layering and side-effect guards in `tests/engine/test_layering.py`, as AST scans
+- [X] T027 [P] Write the layering and side-effect guards in `tests/engine/test_layering.py`, as AST scans
   (constitution III; research R1):
   - `assignment_3.dispatch` never imports `assignment_3.engine`;
   - `engine/api.py` imports only the standard library and `assignment_3.model`;
   - no module of `dispatch` or `engine` except `engine/writers.py` opens files for writing or calls `os.replace`.
-- [ ] T028 [P] Write the public-name tests in `tests/engine/test_public_names.py`: `assignment_3.engine.__all__`
+- [X] T028 [P] Write the public-name tests in `tests/engine/test_public_names.py`: `assignment_3.engine.__all__`
   and `assignment_3.dispatch.__all__` equal exactly the names in [engine-api.md](contracts/engine-api.md),
   [dispatch-api.md](contracts/dispatch-api.md) and the plan's public list (`read_requests`, `main`), checked in both
   directions. Every public class and function has a docstring and full type hints (constitution, Technical
   Constraints).
-- [ ] T029 Update the documentation:
+- [X] T029 Update the documentation:
   - `README.md`: how to run the headless simulator and where the outputs go;
   - `docs/HANDOFF.md`: state of feature 003, the decisions with their reasons (R1–R16, OQ-1–OQ-3), and the
     test count and coverage;
@@ -503,7 +503,7 @@ alone.
     `specs/003-simulation-engine/contracts/engine-api.md`.
 
   Commit as `docs:`.
-- [ ] T030 Run the full [quickstart.md](quickstart.md) §1–§7, including `git diff --exit-code main -- contracts/`.
+- [X] T030 Run the full [quickstart.md](quickstart.md) §1–§7, including `git diff --exit-code main -- contracts/`.
   Record the results (test count, coverage, the §5 timings) in `docs/HANDOFF.md`, tick this task, commit and push.
 
 ---

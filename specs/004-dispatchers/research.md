@@ -186,8 +186,8 @@ gives what was chosen, why, and what was rejected.
     text is its exact decimal value (`Decimal(text) == Decimal(float(text))`). It is therefore exact in binary, even as
     a 32-bit float (at most 24 significant bits), and any JSON parser reads it without rounding. Hand-written streams
     and the buildings use multiples of 1/8 (at most 3 fractional digits). The soak inputs round `time_s` and `load_kg`
-    to multiples of 1/1024 (up to 10 exact fractional digits) and stay below 16384 s. `write_vector` and
-    `write_inputs` refuse a strict file that breaks the rule. Real files use Python's shortest round-trip text.
+    to multiples of 1/1024 (up to 10 exact fractional digits) and stay below 16384 s. `vector_text` and
+    `inputs_text` (used by the writers in `scripts/parity_files.py`) refuse a strict file that breaks the rule. Real files use Python's shortest round-trip text.
   - **Parity building**: the example building has non-exact values (`0.8`, `0.3`, `1.2`, …). The strict vectors use the
     same building with each non-integer value rounded to the nearest multiple of 1/8 (table in parity-vectors.md). It
     is defined once, as `parity_config()` in `dispatch/parity.py`; the scripts and the test builders call it.

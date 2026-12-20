@@ -52,7 +52,7 @@ Each dispatcher has the following mutable state:
 | `FcfsDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `ScanDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `CostInsertionDispatcher` | `config: SimulationConfig \| None`, `alpha: float` (constructor; not reset), `book: PassengerBook`, `next_seq: int`, `last: Decision \| None` | config replaced; book emptied; `next_seq = 0`; `last = None`; `alpha` kept |
-| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; `link` reused if `link_state` is `UP`, else a new connection is attempted; `buffer` cleared; `stats` **not** reset (they cover the dispatcher's lifetime) |
+| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; an open `link` is closed (with its `buffer`) and a new connection is attempted, one per configured run (esp32-wire.md); `stats` **not** reset (they cover the dispatcher's lifetime) |
 
 `config is None` means "not configured", so `assign` and `observe` raise `DispatcherNotConfiguredError`.
 
@@ -143,7 +143,9 @@ passengers, then the passenger assigned first) the new passenger is therefore th
 ```text
 configure: (any) ── connect ok ──► UP ;  connect fails ──► DOWN (stats: no counter; next assigns are NOT_CONNECTED)
 assign in UP:  reply ok ──► UP (remote answer) ; timeout ──► UP (fallback TIMEOUT) ; bad line ──► UP (MALFORMED/RULE8)
+               line over MAX_LINE_BYTES ──► DOWN (fallback MALFORMED)
                EOF / OSError ──► DOWN (fallback DISCONNECTED)
+close (the engine calls it when the run finishes): ──► DOWN until the next configure
 assign in DOWN: ──► DOWN (fallback NOT_CONNECTED, no I/O, no waiting)
 ```
 
@@ -156,5 +158,5 @@ The file layout is defined in [contracts/parity-vectors.md](contracts/parity-vec
 | `VectorHeader` | `parity_vector: int` (format version, 1), `algorithm: DispatcherName` (not `Remote`), `params: {"alpha": float}` (for CostInsertion only, else `{}`), `scenario: str`, `building: "parity" \| "custom" \| "example"` (`custom` = the elevator list given by the file's `SimulationConfig` lines), `numbers: "exact" \| "shortest"` (`exact` if and only if `building` is `parity` or `custom`), `near_ties: int` (≥ 0, the number of `ScoreGap` lines with `near_tie: true`) |
 | `ScoreGap` | `request_id: str`, `best: float \| None`, `second: float \| None`, `relative_gap: float \| None`, `near_tie: bool`. One per request, written from the dispatcher's `Decision` |
 | Vector stream | a sequence of `SimulationConfig \| ElevatorState \| Request \| Response \| ScoreGap` in protocol order. Every `Request` is followed by exactly one `Response` and then one `ScoreGap`. In `exact` files every non-integer number of a contract line is a multiple of 1/1024 written with its exact decimal digits |
-| `InputsHeader` (soak inputs file) | `parity_inputs: int` (1), `scenario: str`, `building: "parity" \| "example"`, `source: str`. The stream that follows has no `Response` or `ScoreGap` lines. For `building: "parity"` the number rule of strict files applies. Committed once in `parity/inputs/` (written by `write_inputs`); read only by the regeneration script (`read_inputs`) |
+| `InputsHeader` (soak inputs file) | `parity_inputs: int` (1), `scenario: str`, `building: "parity" \| "example"`, `source: str`. The stream that follows has no `Response` or `ScoreGap` lines. For `building: "parity"` the number rule of strict files applies. Committed once in `parity/inputs/` (written by `write_inputs` in `scripts/parity_files.py`); read only by the regeneration script (`read_inputs`) |
 | `ReplayResult` | `expected: Response`, `actual: Response`, `recorded_gap: ScoreGap`, `actual_gap: ScoreGap \| None` (from the replayed dispatcher's `last_decision()`; `None` when the dispatcher has no `last_decision`, e.g. a test stub with only `configure`/`assign`). One per request of a replayed file. The dispatcher comes from `replay_vector`'s keyword-only `make_dispatcher(header)`, or by default from 003's registry; a missing registry raises `DispatcherRegistryMissingError` |

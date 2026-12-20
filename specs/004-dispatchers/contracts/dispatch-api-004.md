@@ -2,7 +2,9 @@
 
 This document extends [003's dispatch-api.md](../../003-simulation-engine/contracts/dispatch-api.md). The `Dispatcher`
 protocol, `DispatcherNotConfiguredError`, `UnknownDispatcherError`, `MotionProfile`, `plan_motion`, `travel_time` and
-`stopping_distance` are **unchanged**. Everything below can be imported from `assignment_3.dispatch`.
+`stopping_distance` are **unchanged**. Everything below can be imported from `assignment_3.dispatch`, except the
+blocks that start with `# module-only:`, whose names are imported from the module they name (changed after the
+PR 004 review, 2026-12-20; 003's public-name test reads this file).
 
 - **Items**: 3, 4, 5, 11.
 - **Dependencies**: `assignment_3.model` and the dispatch package's own modules, plus the standard library. The
@@ -39,9 +41,6 @@ class Direction(StrEnum): UP = "up"; DOWN = "down"; NONE = "none"
 class ElevatorStatesMismatchError(ValueError):
     """elevator_states is not exactly one state per configured elevator (unknown, missing or duplicate id)."""
 
-def direction(state: ElevatorState) -> Direction: ...        # spec FR-007
-def has_room(elevator: Elevator, state: ElevatorState) -> bool: ...   # spec FR-003; a missing value counts as room
-
 NEAR_TIE_REL: Final[float] = 1e-9
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +53,12 @@ class Decision:                  # read-only diagnostic of one assign (data-mode
     relative_gap: float | None
     near_tie: bool
 
+```
+
+```python
+# module-only: assignment_3.dispatch.common (shared by the dispatchers; not re-exported by the package)
+def direction(state: ElevatorState) -> Direction: ...        # spec FR-007
+def has_room(elevator: Elevator, state: ElevatorState) -> bool: ...   # spec FR-003; a missing value counts as room
 def make_decision(request_id: str, chosen: str, scores: Sequence[tuple[str, float]]) -> Decision: ...
     # ValueError if scores is empty, a score is not finite, or chosen is not among them
 ```
@@ -96,10 +101,19 @@ class CostInsertionDispatcher:   # spec FR-010 – FR-017
     @property
     def alpha(self) -> float: ...
     def remembered(self) -> tuple[RememberedPassenger, ...]: ...  # read-only view in seq order (for tests and debugging)
+    # configure / assign / observe as above
 
 class Phase(StrEnum):            # RememberedPassenger.phase (data-model.md)
     WAITING = "waiting"; RIDING = "riding"
-    # configure / assign / observe as above
+
+@dataclass(frozen=True, slots=True)
+class RememberedPassenger:       # data-model.md RememberedPassenger
+    request_id: str
+    src: int
+    dst: int
+    elevator_index: int
+    seq: int
+    phase: Phase = Phase.WAITING
 ```
 
 ## Stop-plan estimator
@@ -113,6 +127,20 @@ def estimate_plan(
     riders: Sequence[tuple[int, int]],              # (seq, dst), boarding order (kept)
     waiting: Sequence[tuple[int, int, int]],        # (seq, src, dst), ascending seq
 ) -> StopPlan: ...
+
+@dataclass(frozen=True, slots=True)
+class PlannedStop:
+    floor: int
+    arrive_s: float
+    open_s: float                # arrive_s + door_open_s; the pickup and drop-off time of this stop
+    depart_s: float
+    alighting: tuple[int, ...]   # seqs, in seq order
+    boarding: tuple[int, ...]    # seqs, in seq order
+
+@dataclass(frozen=True, slots=True)
+class StopPlan:
+    stops: tuple[PlannedStop, ...]               # serving order
+    dropoff_s: tuple[tuple[int, float], ...]     # (seq, drop-off time), ordered by seq
 ```
 
 It is a pure function, with the stop order from spec FR-012 and the arithmetic from research R3. It raises
@@ -174,8 +202,16 @@ class ScoreGap:
 VectorLine = SimulationConfig | ElevatorState | Request | Response | ScoreGap
 
 def read_vector(path: Path) -> tuple[VectorHeader, tuple[VectorLine, ...]]: ...
-def write_vector(path: Path, header: VectorHeader, lines: Sequence[VectorLine]) -> None: ...
-    # byte-stable; ValueError if numbers == "exact" and a contract-line number breaks the number rule
+def vector_text(header: VectorHeader, lines: Sequence[VectorLine]) -> str: ...
+    # the file's text, byte-stable as UTF-8; ValueError if numbers == "exact" and a contract-line number breaks
+    # the number rule. The package writes no files: scripts/parity_files.py write_vector(path, header, lines)
+    # writes this text (changed after the PR 004 review, 2026-12-20; constitution III).
+class Replayable(Protocol):     # the part of a dispatcher that a replay uses
+    def configure(self, config: SimulationConfig) -> None: ...
+    def assign(self, request: Request, elevator_states: Sequence[ElevatorState]) -> Response: ...
+
+class DispatcherRegistryMissingError(RuntimeError): ...   # default replay path without 003's registry
+
 def replay_vector(
     path: Path, *, make_dispatcher: Callable[[VectorHeader], Replayable] | None = None
 ) -> tuple[ReplayResult, ...]: ...
@@ -194,8 +230,9 @@ class InputsHeader:              # header of a soak inputs file
 InputsLine = SimulationConfig | ElevatorState | Request
 
 def read_inputs(path: Path) -> tuple[InputsHeader, tuple[InputsLine, ...]]: ...
-def write_inputs(path: Path, header: InputsHeader, lines: Sequence[InputsLine]) -> None: ...
-    # byte-stable; ValueError if building == "parity" and a number breaks the strict number rule
+def inputs_text(header: InputsHeader, lines: Sequence[InputsLine]) -> str: ...
+    # the file's text, byte-stable as UTF-8; ValueError if building == "parity" and a number breaks the strict
+    # number rule. Written to disk by scripts/parity_files.py write_inputs(path, header, lines).
 
 def parity_config() -> SimulationConfig: ...
     # the parity building (parity-vectors.md): example building, non-integers rounded to multiples of 1/8; the one definition

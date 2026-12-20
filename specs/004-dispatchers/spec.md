@@ -284,7 +284,7 @@ It uses the ESP32's `Response` as the answer. If the device is slow, disconnecte
 
 - **FR-022**: On `configure`, RemoteDispatcher MUST:
   - configure its fallback;
-  - open a TCP connection to `esp32.host:esp32.port`, or reuse an open one;
+  - close any open connection and open a new one to `esp32.host:esp32.port` (one connection per configured run; amended after the PR 004 review, 2026-12-20);
   - send the `SimulationConfig` contract message.
   On `assign`, it MUST send every `ElevatorState`, in the order received, then the `Request`. Each message is one compact JSON object per line, UTF-8. It then waits for one `Response` line.
 - **FR-023**: RemoteDispatcher MUST wait for at most `esp32.timeout_ms` per request, measured with a monotonic clock. It MUST record each exchange's latency. It MUST use the fallback's answer instead when:

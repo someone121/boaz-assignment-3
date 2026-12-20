@@ -19,7 +19,9 @@ _POLL_S = 0.05
 _JOIN_S = 2.0
 
 ElevatorChoice = str | Callable[[Mapping[str, Any], tuple[Mapping[str, Any], ...]], str]
-Kind = Literal["answer", "garbage", "wrong_elevator", "other_id", "close", "silent", "fragmented"]
+Kind = Literal[
+    "answer", "garbage", "wrong_elevator", "other_id", "close", "silent", "fragmented", "raw"
+]
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,7 @@ class Behaviour:
     then_answer: bool = True
     chunks: int = 1
     pause_ms: int = 0
+    data: bytes = b""
 
 
 def answer(elevator: ElevatorChoice) -> Behaviour:
@@ -79,6 +82,11 @@ def fragmented(elevator: ElevatorChoice, chunks: int = 3, pause_ms: int = 5) -> 
 def close() -> Behaviour:
     """Close the connection on receiving the request, without a reply."""
     return Behaviour("close")
+
+
+def raw(data: bytes) -> Behaviour:
+    """Reply with exactly these bytes (they need not be a line, JSON or a Response)."""
+    return Behaviour("raw", data=data)
 
 
 def silent() -> Behaviour:
@@ -380,6 +388,8 @@ class FakeEsp32:
             return True
         if kind == "garbage":
             return conn.send(b"not json\n")
+        if kind == "raw":
+            return conn.send(behaviour.data)
         elevator = behaviour.elevator
         chosen = elevator(request, states) if callable(elevator) else elevator
         if kind == "wrong_elevator":

@@ -18,6 +18,9 @@ from builders import (
     state,
 )
 
+# The package computes the text; writing files is in scripts/ (constitution III).
+from parity_files import write_inputs, write_vector
+
 from assignment_3.dispatch.common import Decision, make_decision
 from assignment_3.dispatch.parity import (
     DispatcherRegistryMissingError,
@@ -25,11 +28,11 @@ from assignment_3.dispatch.parity import (
     ReplayResult,
     ScoreGap,
     VectorHeader,
+    inputs_text,
     read_inputs,
     read_vector,
     replay_vector,
-    write_inputs,
-    write_vector,
+    vector_text,
 )
 from assignment_3.model import (
     DispatcherName,
@@ -770,3 +773,24 @@ def test_parity_config_matches_example_metadata() -> None:
     assert ours.address == theirs.address
     assert ours.metadata == theirs.metadata
     assert ours.floors == theirs.floors
+
+
+# ------------------------------------------------------------------------------ PR 004 review
+
+
+def test_the_script_writes_exactly_the_packages_text(tmp_path: Path) -> None:
+    # dispatch computes the text (no file I/O, constitution III); scripts/parity_files.py writes it.
+    path = tmp_path / "v.jsonl"
+    write_vector(path, header(), small_stream())
+    assert path.read_bytes() == vector_text(header(), small_stream()).encode("utf-8")
+    inputs = tmp_path / "i.jsonl"
+    head = InputsHeader(1, "s", "parity", "x")
+    write_inputs(inputs, head, [parity_config()])
+    assert inputs.read_bytes() == inputs_text(head, [parity_config()]).encode("utf-8")
+
+
+def test_an_invalid_header_writes_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "w.jsonl"
+    with pytest.raises(ValueError):
+        write_vector(path, header(near_ties=-1), [])
+    assert not path.exists()

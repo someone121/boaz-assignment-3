@@ -3,8 +3,10 @@
 I2SE Exercise 3, Ariel University. Planned: a deterministic elevator simulator (Python) with
 interchangeable dispatch algorithms, one of which runs on an ESP32 (C++).
 
-**Status:** only the core model (feature 001, `assignment_3.model`) is implemented. The simulator,
-dispatchers, GUI and firmware are later features.
+**Status:** the core model (feature 001, `assignment_3.model`), the headless simulation engine (feature 003,
+`assignment_3.engine`) and the dispatchers (feature 004, `assignment_3.dispatch`: FCFS, SCAN, CostInsertion and
+the ESP32 `RemoteDispatcher`) are implemented. The request generator (002) is on its own branch; the GUI (005) and
+firmware (006) are later features.
 
 - **Problem definition** (assignment item 2): the optimization problem the dispatchers solve is stated in
   [specs/001-core-model-and-config/spec.md — Problem Definition](specs/001-core-model-and-config/spec.md#problem-definition-assignment-item-2)
@@ -37,6 +39,39 @@ rng = SimulationRandom(config.seed)
 config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 ```
 
+## The headless simulator (feature 003)
+
+`python -m assignment_3.engine` runs one simulation from `config.json` (contract), `requests.csv` and an
+optional `runtime_config.json`, and writes three files into the output folder (default `data/`):
+
+| File | Contents |
+|---|---|
+| `output.csv` | `request_id,time_s,src,dst,elevator_id,event,floor`: exactly ASSIGN, PICKUP, DROPOFF per served request |
+| `failed_requests.csv` | each failed boarding (car full by persons or weight) and the re-request id that replaced it |
+| `metrics.json` | counts, and avg/max/p95 of wait, ride and total, measured from each passenger's original call |
+
+```powershell
+uv run python -m assignment_3.engine --config contracts/example.config.json `
+    --requests tests/engine/fixtures/small_requests.csv `
+    --runtime tests/engine/fixtures/fcfs.runtime.json --out data/
+```
+
+Without `--runtime`, the default runtime selects CostInsertion (`alpha` = 1).
+
+It prints a short summary (dispatcher, seed, end time, counts and the wait/ride/total table). Exit code 0 is
+success, 1 is an input or run error (an `error: ...` message listing every problem, nothing written) and 2 is a usage error. The same
+seed and inputs always give byte-identical files, whatever the step sizes. File formats:
+[specs/003-simulation-engine/contracts/files.md](specs/003-simulation-engine/contracts/files.md).
+
+### The engine for the GUI
+
+The GUI (feature 005) drives the same engine through `assignment_3.engine`: `load_engine(...)`, then
+`advance(dt_s)`, `snapshot()` (a frozen view of the cars, waiting passengers and live metrics),
+`add_request(src, dst)` (ids `M1`, `M2`, ...), `reset(config=None)`, `run_to_completion()` and
+`write_outputs(folder)`. The exact interface, with a fake engine to build against, is
+[specs/003-simulation-engine/contracts/engine-api.md](specs/003-simulation-engine/contracts/engine-api.md).
+Dispatchers implement `configure` and `assign` from
+[specs/003-simulation-engine/contracts/dispatch-api.md](specs/003-simulation-engine/contracts/dispatch-api.md).
 ## Dispatchers (feature 004)
 
 `assignment_3.dispatch` holds four interchangeable dispatchers behind one `Dispatcher` interface
@@ -49,6 +84,8 @@ config.building.eligible_elevators(0, 15)  # elevators that stop at both floors
 | `CostInsertion` | the elevator with the smallest added cost: the new passenger's time plus `alpha` × the delay caused to passengers already assigned (default, `alpha` = 1) |
 | `Remote` | asks the ESP32 over TCP; on a timeout, a lost link or an invalid answer, the local `dispatcher.fallback` answers |
 
+- Every `assign` needs exactly one `ElevatorState` per configured elevator: an unknown, missing or duplicate
+  `elevator_id` raises `ElevatorStatesMismatchError`. The engine always sends exactly the configured elevators.
 - `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
   `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
 - Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
@@ -106,12 +143,14 @@ uv sync
 
 ## Quickstart
 
-Full guide: [specs/001-core-model-and-config/quickstart.md](specs/001-core-model-and-config/quickstart.md).
+Full guides: [feature 001](specs/001-core-model-and-config/quickstart.md) and
+[feature 003](specs/003-simulation-engine/quickstart.md).
 
 ```powershell
 # Tests, coverage, lint
 uv run pytest
-uv run pytest --cov=assignment_3.model --cov-report=term-missing
+uv run pytest --cov --cov-report=term-missing   # model, dispatch and engine
+uv run pytest -m slow                            # performance tests (SC-004, SC-005)
 uv run ruff check .
 uv run ruff format --check .
 
@@ -133,7 +172,9 @@ git diff --exit-code main -- contracts/
 | Path | Contents |
 |---|---|
 | `src/assignment_3/model/` | the domain model, loaders, validation and randomness (feature 001) |
-| `tests/` | `unit/` per module, `contract/` for the schema, the semantic rules and the frozen-contract guard |
+| `src/assignment_3/dispatch/` | the `Dispatcher` interface, registry and motion helpers (feature 003); FCFS, SCAN, CostInsertion, RemoteDispatcher and parity vectors (feature 004) |
+| `src/assignment_3/engine/` | the simulation engine, output writers, metrics and the command line (feature 003) |
+| `tests/` | `unit/` per model module, `dispatch/`, `engine/` (with fixtures and golden files), `contract/` for the schema, the semantic rules, the engine API and the frozen-contract guard |
 | `contracts/` | the frozen class contract and its example config |
 | `config/` | runtime config schema and committed defaults |
 | `specs/NNN-name/` | one Spec Kit folder per feature: spec, plan, research, data model, tasks |

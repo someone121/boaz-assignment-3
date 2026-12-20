@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Final, Literal
 
 from assignment_3.dispatch import FcfsDispatcher
-from assignment_3.dispatch.parity import InputsHeader, InputsLine, parity_config, write_inputs
+from assignment_3.dispatch.parity import InputsHeader, InputsLine, parity_config
 from assignment_3.engine import SimulationEngine
 from assignment_3.model import (
     DispatcherName,
@@ -31,6 +31,11 @@ from assignment_3.model import (
     load_runtime_config,
     load_simulation_config,
 )
+
+# scripts/parity_files.py sits next to this file; the folder is not on sys.path when the
+# script is run with runpy or from another working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parity_files import write_inputs  # noqa: E402
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 OUT_DIR: Final = ROOT / "parity" / "inputs"
