@@ -662,11 +662,20 @@ class SimulationEngine:
         )
 
     def _update_finished(self, t: float) -> None:
-        """Record ``t`` as the end time when the run has just become finished."""
+        """Record ``t`` as the end time when the run has just become finished.
+
+        At that moment the dispatcher's optional ``close()`` is called, so a dispatcher holding a
+        resource (Remote's socket) releases it. ``close`` is not part of the ``Dispatcher``
+        protocol; a dispatcher without it is left alone. A later manual request is still assigned
+        (Remote answers from its fallback until the next ``configure``).
+        """
         if not self._is_finished():
             self._end_time_s = None
         elif self._end_time_s is None:
             self._end_time_s = t
+            close = getattr(self._dispatcher, "close", None)
+            if callable(close):
+                close()
 
 
 def load_engine(

@@ -52,7 +52,7 @@ Each dispatcher has the following mutable state:
 | `FcfsDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `ScanDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `CostInsertionDispatcher` | `config: SimulationConfig \| None`, `alpha: float` (constructor; not reset), `book: PassengerBook`, `next_seq: int`, `last: Decision \| None` | config replaced; book emptied; `next_seq = 0`; `last = None`; `alpha` kept |
-| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; `link` reused if `link_state` is `UP`, else a new connection is attempted; `buffer` cleared; `stats` **not** reset (they cover the dispatcher's lifetime) |
+| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; an open `link` is closed (with its `buffer`) and a new connection is attempted, one per configured run (esp32-wire.md); `stats` **not** reset (they cover the dispatcher's lifetime) |
 
 `config is None` means "not configured", so `assign` and `observe` raise `DispatcherNotConfiguredError`.
 
@@ -143,7 +143,9 @@ passengers, then the passenger assigned first) the new passenger is therefore th
 ```text
 configure: (any) ── connect ok ──► UP ;  connect fails ──► DOWN (stats: no counter; next assigns are NOT_CONNECTED)
 assign in UP:  reply ok ──► UP (remote answer) ; timeout ──► UP (fallback TIMEOUT) ; bad line ──► UP (MALFORMED/RULE8)
+               line over MAX_LINE_BYTES ──► DOWN (fallback MALFORMED)
                EOF / OSError ──► DOWN (fallback DISCONNECTED)
+close (the engine calls it when the run finishes): ──► DOWN until the next configure
 assign in DOWN: ──► DOWN (fallback NOT_CONNECTED, no I/O, no waiting)
 ```
 

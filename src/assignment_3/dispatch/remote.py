@@ -35,6 +35,9 @@ from assignment_3.model import (
 _NS_PER_MS = 1_000_000
 _NS_PER_S = 1_000_000_000
 _RECV_BYTES = 4096
+#: Longest reply line accepted, without its line ending. A Response is well under 200 bytes; a
+#: longer line is malformed, and the link is dropped because the stream cannot be resynchronised.
+MAX_LINE_BYTES = 4096
 
 
 class LinkState(StrEnum):
@@ -121,6 +124,10 @@ class _LinkLostError(Exception):
     """The ESP32 closed or reset the connection (internal; never leaves this module)."""
 
 
+class _LineTooLongError(Exception):
+    """A reply line is longer than ``MAX_LINE_BYTES`` (internal; never leaves this module)."""
+
+
 def _encode(message: Any) -> bytes:
     """One contract message as a compact UTF-8 JSON line (esp32-wire.md, "Transport")."""
     text = json.dumps(message.to_contract(), separators=(",", ":"), ensure_ascii=False)
@@ -179,7 +186,11 @@ class RemoteDispatcher:
         return LinkState.UP if self._link is not None else LinkState.DOWN
 
     def configure(self, config: SimulationConfig) -> None:
-        """Configure the fallback, connect (or reuse the open link) and send the configuration.
+        """Configure the fallback, open a new connection and send the configuration.
+
+        There is one connection per configured run (esp32-wire.md, "Transport"): an open link is
+        closed first, so a late reply to a request of the previous run can never be read as an
+        answer in this one (request ids repeat when the same requests are replayed).
 
         A link that cannot be opened or written leaves the dispatcher ``DOWN``: every request up
         to the next ``configure`` is then answered by the fallback (FR-023). Never raises
@@ -190,11 +201,8 @@ class RemoteDispatcher:
         """
         self._fallback.configure(config)
         self._config = config
-        # data-model.md: the buffer is cleared. If a reply line was half read, its tail may still
-        # arrive; it then reads as one malformed line, and that one request falls back.
-        self._buffer.clear()
-        if self._link is None:
-            self._link = self._connect()
+        self._drop_link()
+        self._link = self._connect()
         if self._link is not None:
             try:
                 self._link.settimeout(self._timeout_s())
@@ -232,6 +240,9 @@ class RemoteDispatcher:
             link.settimeout(self._timeout_s())
             link.sendall(b"".join(_encode(m) for m in (*elevator_states, request)))
             outcome = self._await_answer(link, request, config, deadline)
+        except _LineTooLongError:
+            self._drop_link()
+            outcome = FallbackReason.MALFORMED
         except (_LinkLostError, OSError):
             # Also a sendall timeout: a partial write desynchronises the stream, so the link
             # is dropped and the reason is DISCONNECTED.
@@ -248,7 +259,11 @@ class RemoteDispatcher:
         return self._counters.snapshot()
 
     def close(self) -> None:
-        """Close the connection, if any. Safe to call more than once."""
+        """Close the connection, if any. Safe to call more than once.
+
+        Every later request up to the next ``configure`` is answered by the fallback, which stays
+        in step. The engine calls this when a run finishes.
+        """
         self._drop_link()
 
     def _connect(self) -> socket.socket | None:
@@ -271,8 +286,9 @@ class RemoteDispatcher:
         return link
 
     def _drop_link(self) -> None:
-        """Close the link (if any) and forget it; the dispatcher is then ``DOWN``."""
+        """Close the link (if any), forget it and its unread bytes; the dispatcher is ``DOWN``."""
         link, self._link = self._link, None
+        self._buffer.clear()
         if link is not None:
             try:
                 link.close()
@@ -295,13 +311,16 @@ class RemoteDispatcher:
     ) -> Response | FallbackReason:
         """Read reply lines until this request's answer, or the reason to fall back (R8).
 
-        A line that is not JSON, not an object or not a contract ``Response`` is ``MALFORMED``.
+        A line that is not JSON (any parser error, including ``RecursionError`` on deep nesting
+        and ``ValueError`` on an over-long number), not an object or not a contract ``Response``
+        is ``MALFORMED``.
         A valid ``Response`` for another request is stale: counted, discarded, and reading goes
         on. This request's answer is ``RULE8`` when its elevator does not stop at both floors.
         No answer by ``deadline`` (``perf_counter_ns``) is ``TIMEOUT``.
 
         Raises:
             _LinkLostError: If the ESP32 closes or resets the connection.
+            _LineTooLongError: If a line is longer than ``MAX_LINE_BYTES``.
         """
         while True:
             line = self._read_line(link, deadline)
@@ -312,7 +331,8 @@ class RemoteDispatcher:
                 if not isinstance(data, dict):
                     return FallbackReason.MALFORMED
                 response = Response.from_contract(data)
-            except (UnicodeDecodeError, json.JSONDecodeError, ContractValidationError):
+            except (ValueError, RecursionError, ContractValidationError):
+                # ValueError covers JSONDecodeError and UnicodeDecodeError too.
                 return FallbackReason.MALFORMED
             if response.request_id != request.request_id:
                 self._counters.stale_lines += 1
@@ -330,9 +350,13 @@ class RemoteDispatcher:
         Raises:
             _LinkLostError: On end of file, or a reset or abort by the peer. On Windows a close
                 by the server can arrive as ``ConnectionResetError`` (WinError 10054).
+            _LineTooLongError: If the line is longer than ``MAX_LINE_BYTES``; the buffer then
+                never holds more than ``MAX_LINE_BYTES`` + one ``recv``.
         """
         end = self._buffer.find(b"\n")
         while end < 0:
+            if len(self._buffer) > MAX_LINE_BYTES + 1:  # + 1: a CR before the coming LF
+                raise _LineTooLongError
             remaining = deadline - time.perf_counter_ns()
             if remaining <= 0:
                 return None
@@ -347,6 +371,8 @@ class RemoteDispatcher:
                 raise _LinkLostError
             self._buffer += chunk
             end = self._buffer.find(b"\n")
-        line = bytes(self._buffer[:end])
+        line = bytes(self._buffer[:end]).rstrip(b"\r")
+        if len(line) > MAX_LINE_BYTES:
+            raise _LineTooLongError
         del self._buffer[: end + 1]
-        return line.rstrip(b"\r")
+        return line

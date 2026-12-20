@@ -404,7 +404,7 @@ statistics.
     `RemoteDispatcher.fallback`, `RemoteDispatcher.link`, `RemoteDispatcher.link_state`, `RemoteDispatcher.buffer`,
     `RemoteDispatcher.stats`).
   - The constructor raises `TypeError` when the fallback is not also a `Follower`.
-  - `configure`: fallback first, connect or reuse, send `SimulationConfig`.
+  - `configure`: fallback first, connect or reuse, send `SimulationConfig`. (Amended after the PR 004 review: a new connection on every `configure`.)
   - `assign`: send the states then the request, wait for the matching `Response`, call `fallback.observe`.
   - `stats()`; idempotent `close()`.
 
@@ -438,7 +438,8 @@ statistics.
   - US4 scenario 5: no server listening at `configure` → `configure` does not raise; every request answered by the
     fallback with `NOT_CONNECTED`;
   - edge case "reset during a Remote run": `configure` on a live link sends the new config on the same connection,
-    reconfigures the fallback and clears `buffer`;
+    reconfigures the fallback and clears `buffer` (amended after the PR 004 review: the old connection is closed and a
+    new one carries the new run);
   - `stats()` keeps counting across a second `configure`: it is **not** reset (`data-model.md Dispatcher instance
     state`, `RemoteDispatcher.stats`).
 - [x] T022 [US4] (item 11) Check fallback model sync (FR-024, US4 scenario 6) in `tests/dispatch/test_remote.py`: with

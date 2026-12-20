@@ -199,7 +199,7 @@ def test_a_reply_split_over_several_writes_is_read_whole(fake_esp32: ServerFacto
     assert [a.elevator_id for a in answers] == ["E2", "E1", "E1"]
 
 
-def test_a_second_configure_reuses_the_link_and_keeps_the_stats(
+def test_a_second_configure_opens_a_new_link_and_keeps_the_stats(
     fake_esp32: ServerFactory,
 ) -> None:
     server = fake_esp32(default=answer("E1"))
@@ -210,7 +210,8 @@ def test_a_second_configure_reuses_the_link_and_keeps_the_stats(
         stats = dispatcher.stats()
     finally:
         dispatcher.close()
-    assert server.connections == 1
+    # One connection per configured run (esp32-wire.md, "Transport").
+    assert server.connections == 2
     assert server.lines().count(_line(CONFIG)) == 2
     assert (stats.requests, stats.remote_answers) == (6, 6)
 
@@ -439,7 +440,7 @@ def test_with_no_server_configure_does_not_raise_and_the_fallback_answers() -> N
     assert dispatcher.stats().remote_answers == 0
 
 
-def test_a_reset_on_a_live_link_reuses_it_and_reconfigures_the_fallback(
+def test_a_reset_on_a_live_link_reconnects_and_reconfigures_the_fallback(
     fake_esp32: ServerFactory,
 ) -> None:
     configured: list[int] = []
@@ -463,7 +464,7 @@ def test_a_reset_on_a_live_link_reuses_it_and_reconfigures_the_fallback(
     finally:
         dispatcher.close()
     assert configured == [2, 1]
-    assert server.connections == 1
+    assert server.connections == 2  # the old link is closed, a new one carries the new run
     assert server.lines()[-3:] == (_line(other), _line(state("A", 0)), _line(asked))
     # The fake server answers "E1", which the new building does not have: rule 8, fallback.
     assert got == Response("x1", "A")
