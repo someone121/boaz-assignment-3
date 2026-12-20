@@ -73,7 +73,7 @@ def _parser() -> argparse.ArgumentParser:
         "--config",
         type=Path,
         default=None,
-        help="config.json (contract); default: the 3-car demo building",
+        help="config.json (contract); default: the 3-elevator demo building",
     )
     parser.add_argument("--requests", type=Path, default=None, help="requests.csv (optional)")
     parser.add_argument(

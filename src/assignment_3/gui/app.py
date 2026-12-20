@@ -323,7 +323,7 @@ class App:
         draft = self.session.cars.draft_for_add()
         session = self.session
         self._open_car_dialog(
-            f"Add car {draft.elevator_id}",
+            f"Add elevator {draft.elevator_id}",
             draft,
             lambda chosen: self._apply_car_change(
                 lambda confirmed: session.add_car(chosen, confirmed=confirmed)
@@ -341,7 +341,7 @@ class App:
             return
         session = self.session
         self._open_car_dialog(
-            f"Edit car {elevator_id}",
+            f"Edit elevator {elevator_id}",
             draft,
             lambda chosen: self._apply_car_change(
                 lambda confirmed: session.edit_car(chosen, confirmed=confirmed)
