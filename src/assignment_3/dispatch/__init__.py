@@ -29,12 +29,12 @@ from assignment_3.dispatch.parity import (
     ScoreGap,
     VectorHeader,
     VectorLine,
+    inputs_text,
     parity_config,
     read_inputs,
     read_vector,
     replay_vector,
-    write_inputs,
-    write_vector,
+    vector_text,
 )
 from assignment_3.dispatch.registry import (
     Esp32SettingsMissingError,
@@ -78,6 +78,7 @@ __all__ = [
     "available_dispatchers",
     "create_dispatcher",
     "estimate_plan",
+    "inputs_text",
     "parity_config",
     "plan_motion",
     "read_inputs",
@@ -85,6 +86,5 @@ __all__ = [
     "replay_vector",
     "stopping_distance",
     "travel_time",
-    "write_inputs",
-    "write_vector",
+    "vector_text",
 ]

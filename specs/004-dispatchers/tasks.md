@@ -335,7 +335,9 @@ folder and compare bytes.
     no engine internals.
   - Parity building: round `time_s` and `load_kg` to multiples of 1/1024. Example building: keep the values as the
     engine produced them.
-  - Write each file with `parity.write_inputs` (`InputsHeader`, no `Response` or `ScoreGap` lines).
+  - Write each file with `parity.write_inputs` (`InputsHeader`, no `Response` or `ScoreGap` lines). (Amended after
+    the PR 004 review: `dispatch.parity` now returns the text with `vector_text`/`inputs_text`, and the file writers
+    `write_vector`/`write_inputs` live in `scripts/parity_files.py`, so the package writes no files.)
   - The script is run by hand only. If 003's public API cannot accept a dispatcher instance, **stop and ask the
     user** (Track A).
 

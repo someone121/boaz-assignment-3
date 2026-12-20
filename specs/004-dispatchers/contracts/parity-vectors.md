@@ -86,7 +86,7 @@ therefore reads the identical double, even one that does not round correctly or 
   they have at most 3 fractional digits (for example `0.5`, `1.25`, `2.125`).
 - The soak inputs round `time_s` and `load_kg` to multiples of 1/1024 (up to 10 fractional digits, for example
   `12.0009765625`), and their runs stay below 16384 s. Python's shortest `repr` prints such values exactly.
-- `write_vector` and `write_inputs` refuse to write a strict file with a number that breaks the rule. The replay test checks every
+- `vector_text` and `inputs_text` (written to disk by `scripts/parity_files.py`) refuse to produce a strict file with a number that breaks the rule. The replay test checks every
   number of every contract line of every strict file, on the raw text (`json.loads(..., parse_float=str)`), not on
   the parsed double.
 
@@ -117,7 +117,7 @@ from engine runs by `scripts/capture_soak_inputs.py`:
 
 Each has the same layout as a vector file, without `Response` and `score_gap` lines. Its header is
 `{"parity_inputs":1,"scenario":"<name>","building":"<parity|example>","source":"<how it was captured>"}`. They are
-written by `write_inputs` and read by `read_inputs` (`parity.py`). The regeneration script reads only these files, never
+produced by `inputs_text` (`parity.py`), written by `write_inputs` (`scripts/parity_files.py`) and read by `read_inputs` (`parity.py`). The regeneration script reads only these files, never
 the engine. A later engine change therefore cannot change the
 vectors. Re-capturing is a deliberate, reviewed change.
 

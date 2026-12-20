@@ -369,50 +369,49 @@ def _line_json(line: VectorLine) -> dict[str, Any]:
     return line.to_json() if isinstance(line, ScoreGap) else dict(line.to_contract())
 
 
-def _write_rows(path: Path, rows: Sequence[Mapping[str, Any]]) -> None:
-    """Write the rows as UTF-8 JSON lines with LF endings and a final newline."""
-    text = "".join(_dump(row) + "\n" for row in rows)
-    path.write_bytes(text.encode("utf-8"))
+def _rows_text(rows: Sequence[Mapping[str, Any]]) -> str:
+    """The rows as JSON lines with LF endings and a final newline."""
+    return "".join(_dump(row) + "\n" for row in rows)
 
 
-def write_vector(path: Path, header: VectorHeader, lines: Sequence[VectorLine]) -> None:
-    """Write a parity vector file (byte-stable).
+def vector_text(header: VectorHeader, lines: Sequence[VectorLine]) -> str:
+    """Return the text of a parity vector file (byte-stable once encoded as UTF-8).
+
+    The package never writes files (constitution III); ``scripts/parity_files.py`` writes this
+    text to disk.
 
     Args:
-        path: The file to create or overwrite.
         header: The header; validated first.
         lines: The stream in protocol order.
 
     Raises:
         ValueError: On an invalid header, a ``near_ties`` count that does not match, or, for
             ``numbers: "exact"``, a contract-line number that breaks the strict number rule.
-            Nothing is written then.
     """
     _validate_vector_header(header)
     _check_near_ties(header, lines)
     if header.numbers == "exact":
         for index, line in enumerate(lines):
             _check_exact(index, line)
-    _write_rows(path, [header.to_json(), *(_line_json(line) for line in lines)])
+    return _rows_text([header.to_json(), *(_line_json(line) for line in lines)])
 
 
-def write_inputs(path: Path, header: InputsHeader, lines: Sequence[InputsLine]) -> None:
-    """Write a soak inputs file (byte-stable).
+def inputs_text(header: InputsHeader, lines: Sequence[InputsLine]) -> str:
+    """Return the text of a soak inputs file (byte-stable once encoded as UTF-8).
 
     Args:
-        path: The file to create or overwrite.
         header: The header; validated first.
         lines: ``SimulationConfig``, ``ElevatorState`` and ``Request`` lines in protocol order.
 
     Raises:
         ValueError: On an invalid header, or, for ``building: "parity"``, a number that breaks the
-            strict number rule. Nothing is written then.
+            strict number rule.
     """
     _validate_inputs_header(header)
     if header.building == "parity":
         for index, line in enumerate(lines):
             _check_exact(index, line)
-    _write_rows(path, [header.to_json(), *(_line_json(line) for line in lines)])
+    return _rows_text([header.to_json(), *(_line_json(line) for line in lines)])
 
 
 # ------------------------------------------------------------------------------ reading

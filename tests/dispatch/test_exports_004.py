@@ -40,12 +40,12 @@ PARITY_NAMES = (
     "ScoreGap",
     "VectorHeader",
     "VectorLine",
+    "inputs_text",
     "parity_config",
     "read_inputs",
     "read_vector",
     "replay_vector",
-    "write_inputs",
-    "write_vector",
+    "vector_text",
 )
 
 #: The names T007 re-exports, with the module each one lives in.

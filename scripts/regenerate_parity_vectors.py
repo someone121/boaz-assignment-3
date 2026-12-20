@@ -27,7 +27,6 @@ from assignment_3.dispatch.parity import (
     VectorLine,
     parity_config,
     read_inputs,
-    write_vector,
 )
 from assignment_3.dispatch.registry import create_dispatcher
 from assignment_3.model import (
@@ -39,6 +38,11 @@ from assignment_3.model import (
     load_simulation_config,
     parse_simulation_config,
 )
+
+# scripts/parity_files.py sits next to this file; the folder is not on sys.path when the
+# script is run with runpy or from another working directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parity_files import write_vector  # noqa: E402
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 DEFAULT_OUT: Final = ROOT / "parity" / "vectors"
