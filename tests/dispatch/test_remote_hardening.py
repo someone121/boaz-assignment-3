@@ -174,7 +174,7 @@ def test_a_late_reply_from_before_a_reset_is_never_an_answer(fake_esp32: ServerF
     assert dispatcher.stats().remote_answers == 0
 
 
-# --- the engine closes the link when the run finishes --------------------------------------------
+# --- the link at the end of a run ----------------------------------------------------------------
 
 
 def test_an_engine_run_closes_the_link_at_the_end(fake_esp32: ServerFactory) -> None:
@@ -191,3 +191,27 @@ def test_an_engine_run_closes_the_link_at_the_end(fake_esp32: ServerFactory) -> 
     assert engine.run_to_completion().finished
     assert dispatcher.link_state is LinkState.DOWN
     assert dispatcher.stats().remote_answers == 1
+
+
+def test_the_esp32_answers_passengers_added_by_hand(fake_esp32: ServerFactory) -> None:
+    # The GUI's demo: no request file, so the run is "finished" before anyone was added, and
+    # again after each passenger. Every one of them must still be answered by the ESP32.
+    fixtures = Path(__file__).resolve().parents[1] / "engine" / "fixtures"
+    server = fake_esp32(default=answer("E1"))
+    dispatcher = _dispatcher(server)
+    engine = load_engine(
+        fixtures / "one_car.config.json",
+        fixtures / "empty.csv",
+        fixtures / "fcfs.runtime.json",
+        dispatcher=dispatcher,
+    )
+    try:
+        for _ in range(2):
+            engine.add_request(0, 3)
+            while not engine.snapshot().finished:
+                engine.advance(0.5)
+        assert dispatcher.stats().remote_answers == 2
+        assert _fallbacks(dispatcher) == {}
+        assert dispatcher.link_state is LinkState.UP
+    finally:
+        dispatcher.close()
