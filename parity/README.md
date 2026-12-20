@@ -55,5 +55,5 @@ Start a new dispatcher of the header's `algorithm` with its `params`, then for e
 On a mismatch, report the request's `near_tie` flag. A mismatch on a request with `near_tie: false` is a logic bug;
 with `near_tie: true` it is first investigated as a float issue (parsing, operation order, fused multiply-add). The
 header's `near_ties` counts the flagged requests. The C++ requirements (doubles only, correctly rounded parsing,
-`-ffp-contract=off`, the fixed-size passenger book, the proposed 31-byte `request_id` limit) are in the contract file
+`-ffp-contract=off`, the fixed-size passenger book, the 63-byte `request_id` limit) are in the contract file
 linked above.

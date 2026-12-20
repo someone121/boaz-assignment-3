@@ -1,4 +1,5 @@
-# CI: lint, tests (with the GUI under a virtual display), determinism smoke run, firmware build.
+# CI: lint, tests (with the GUI under a virtual display), determinism smoke run, firmware build
+# and firmware host tests.
 # Runs on every push and pull request, and is reused by release.yml before a release is cut.
 name: CI
 
@@ -99,30 +100,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Look for a PlatformIO project
-        id: detect
-        run: |
-          if [ -f firmware/esp32/platformio.ini ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::firmware/esp32/platformio.ini not found yet; firmware build skipped."
-          fi
+      - name: Require the PlatformIO project (feature 006)
+        run: test -f firmware/esp32/platformio.ini
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        if: steps.detect.outputs.present == 'true'
         with:
           python-version: "3.11"
       - uses: actions/cache@v4
-        if: steps.detect.outputs.present == 'true'
         with:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/esp32/platformio.ini') }}
       - name: Build firmware
-        if: steps.detect.outputs.present == 'true'
-        run: uvx --from platformio pio run -d firmware/esp32
+        run: uvx --from platformio pio run -d firmware/esp32 -e esp32s3
       - uses: actions/upload-artifact@v4
-        if: steps.detect.outputs.present == 'true'
         with:
           name: firmware-esp32
           path: firmware/esp32/.pio/build/*/firmware.bin
           if-no-files-found: warn
+
+  firmware-native:
+    # Feature 006 (FR-017, FR-019): the portable C++ core's unit tests and the
+    # parity-vector replay, built with the host gcc. No board needed.
+    name: Firmware host tests (native)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Require the PlatformIO project (feature 006)
+        run: test -f firmware/esp32/platformio.ini
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-native-${{ runner.os }}-${{ hashFiles('firmware/esp32/platformio.ini') }}
+      - name: Run host tests
+        run: uvx --from platformio pio test -d firmware/esp32 -e native
