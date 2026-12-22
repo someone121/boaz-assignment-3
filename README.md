@@ -97,7 +97,7 @@ Dispatchers implement `configure` and `assign` from
 - Every `assign` needs exactly one `ElevatorState` per configured elevator: an unknown, missing or duplicate
   `elevator_id` raises `ElevatorStatesMismatchError`. The engine always sends exactly the configured elevators.
 - `create_dispatcher(params, *, esp32=None)`: `Remote` needs the `esp32` settings (host, port,
-  `timeout_ms`). This keyword is a shared-interface change to 003's registry (SI-1, needs partner approval).
+  `timeout_ms`). This keyword is an additive change to 003's registry (SI-1), approved by the 003 owner.
 - Golden parity vectors for the firmware are in `parity/vectors/`. Regenerate them with
   `uv run python scripts/regenerate_parity_vectors.py --out $env:TEMP\vectors`, then compare with
   `git diff --no-index --exit-code parity/vectors $env:TEMP\vectors` (no output means identical).
