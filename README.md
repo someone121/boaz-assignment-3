@@ -112,7 +112,7 @@ the same engine as the headless simulator, so a run played in the window and sav
 the same `output.csv` as the command line.
 
 ```powershell
-uv run --no-sync python -m assignment_3.gui                      # the 3-car demo building, no requests
+uv run --no-sync python -m assignment_3.gui                      # the 3-elevator demo building, no requests
 uv run --no-sync python -m assignment_3.gui --config contracts/example.config.json `
     --requests tests/dispatch/fixtures/example.requests.csv     # the example building
 ```
@@ -126,18 +126,18 @@ Controls:
 - **Method selector**: FCFS, SCAN, CostInsertion or Remote (item 12). Switching on a started run asks
   first, then restarts at 0:00 with the same building and requests.
 - **Add passenger**: pick source and destination in the panel, or click a floor.
-- **Click a car** to open its inspector (floor, direction, doors, load, planned stops, riders).
-- **Add car / Edit car / Remove car / Reset**: 1 to 8 cars; Edit changes the floors of the inspected
-  car. Every change is checked against the contract rules and restarts the run.
+- **Click an elevator** to open its inspector (floor, direction, doors, load, planned stops, riders).
+- **Add elevator / Edit elevator / Remove elevator / Reset**: 1 to 8 elevators; Edit changes the floors
+  of the inspected elevator. Every change is checked against the contract rules and restarts the run.
 - **Load requests / Save results**: run another `requests.csv`; write `output.csv`,
   `failed_requests.csv` and `metrics.json` to a folder you choose (item 10).
 - The panel shows the time, the state, the method, the counts, the average wait, a chart of the average
   total time and the request list.
 
-How to read the building (the "night tower" look, feature 007): every car has one colour, used for its
+How to read the building (the "night tower" look, feature 007): every elevator has one colour, used for its
 id, cabin, waiting passengers, request rows and planned stops (small triangles right of the shaft). A
 cabin shows its doors (closed, half open, open), the direction, the number of persons inside and two
-bars: persons (white) and load (orange). Slanted lines mark floors a car does not serve.
+bars: persons (white) and load (orange). Slanted lines mark floors an elevator does not serve.
 
 If Tk fails with "Can't find a usable init.tcl", a `TCL_LIBRARY` variable points to another Python's
 Tcl. For the current shell: `Remove-Item Env:TCL_LIBRARY`. Full guide and manual demo checklist:

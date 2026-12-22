@@ -335,9 +335,9 @@ class CarButtons:
         self.frame.pack(side="top", fill="x", pady=(10, 0))
         for column in range(2):
             self.frame.columnconfigure(column, weight=1)
-        self.add_button = ttk.Button(self.frame, text="Add car", command=on_add)
-        self.edit_button = ttk.Button(self.frame, text="Edit car", command=on_edit)
-        self.remove_button = ttk.Button(self.frame, text="Remove car", command=self._on_remove)
+        self.add_button = ttk.Button(self.frame, text="Add elevator", command=on_add)
+        self.edit_button = ttk.Button(self.frame, text="Edit elevator", command=on_edit)
+        self.remove_button = ttk.Button(self.frame, text="Remove elevator", command=self._on_remove)
         self.reset_button = ttk.Button(self.frame, text="Reset", command=self._on_reset)
         buttons = (self.add_button, self.edit_button, self.remove_button, self.reset_button)
         for index, button in enumerate(buttons):
@@ -689,7 +689,7 @@ _REQUEST_COLUMNS: tuple[tuple[str, str, int], ...] = (
     ("id", "Request", 64),
     ("src", "From", 40),
     ("dst", "To", 40),
-    ("car", "Car", 40),
+    ("car", "Elevator", 64),
     ("status", "Status", 60),
 )
 

@@ -30,7 +30,7 @@ def inspector_text(view: InspectorView) -> str:
     """
     stops = ", ".join(str(floor) for floor in view.stops) or "none"
     lines = [
-        f"Car {view.elevator_id}",
+        f"Elevator {view.elevator_id}",
         f"Floor {view.floor}, direction {view.direction}, doors {view.door}",
         f"Load: {view.load_text}",
         f"Planned stops: {stops}",
@@ -145,7 +145,7 @@ class CarDialog:
 
         Args:
             parent: The main window.
-            title: The window title, for example ``Add car E4``.
+            title: The window title, for example ``Add elevator E4``.
             draft: The car's id and the floors to tick.
             floors: The building floors, lowest first.
             theme: The colours.
@@ -161,7 +161,7 @@ class CarDialog:
         self.window.protocol("WM_DELETE_WINDOW", self.cancel)
         frame = ttk.Frame(self.window, padding=10)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Floors this car stops at").pack(side="top", anchor="w")
+        ttk.Label(frame, text="Floors this elevator stops at").pack(side="top", anchor="w")
         grid = ttk.Frame(frame)
         grid.pack(side="top", fill="x", pady=(4, 0))
         served = set(draft.served_floors)
@@ -253,7 +253,7 @@ class InspectorPanel:
         """
         if view == self._shown:
             return
-        self.window.title(f"Car {view.elevator_id}")
+        self.window.title(f"Elevator {view.elevator_id}")
         self._label.configure(text=inspector_text(view))
         self._shown = view
 

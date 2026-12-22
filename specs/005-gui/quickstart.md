@@ -42,7 +42,7 @@ Key tests and what they prove:
 ## 2. Open the window
 
 ```powershell
-uv run --no-sync python -m assignment_3.gui                                         # 3-car demo, no requests
+uv run --no-sync python -m assignment_3.gui                                         # 3-elevator demo, no requests
 uv run --no-sync python -m assignment_3.gui --config contracts/example.config.json `
     --requests tests/dispatch/fixtures/example.requests.csv                        # example building
 uv run --no-sync python -m assignment_3.gui --config contracts/example.config.json --requests missing.csv
@@ -59,11 +59,11 @@ On the example building with `example.requests.csv`:
 3. Pause / Resume / Faster / Slower: time stops and resumes; speed label goes ×1/8 … ×64.
 4. Click floor 3, choose 9: passenger `M1` appears at floor 3 and is delivered. Click floor 3, choose 3: refused
    with the reason.
-5. Click a car: the inspector shows id, floor, direction, door, load, stops and riders, updating live.
+5. Click an elevator: the inspector shows id, floor, direction, door, load, stops and riders, updating live.
 6. Method selector: switch to FCFS, confirm: restart at 0:00, panel says FCFS. Switch to Remote with no ESP32: the
    run still plays (fallback answers).
 7. Add elevator: the dialog shows a copy of E1 as `E3`; confirm: three shafts, restart at 0:00. Edit E3's floors to
-   exclude its starting floor: refused with rule 3. Remove elevator: back to two cars.
+   exclude its starting floor: refused with rule 3. Remove elevator: back to two elevators.
 8. Load requests: pick another `requests.csv`: restart with it; pick an invalid file: the problems are shown, the run
    is unchanged.
 9. Save results to a new folder: `output.csv`, `failed_requests.csv`, `metrics.json` are there.

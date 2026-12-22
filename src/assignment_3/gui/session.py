@@ -511,7 +511,7 @@ class RunSession:
             cars = change(self.cars)
         except CarEditRefused as error:
             return CommandResult(
-                ok=False, message=UiMessage("warning", "Car change refused", error.lines)
+                ok=False, message=UiMessage("warning", "Elevator change refused", error.lines)
             )
         try:
             self.engine.reset(cars.config)
@@ -628,7 +628,9 @@ class RunSession:
             return CommandResult(
                 ok=False,
                 message=UiMessage(
-                    "warning", "No such car", (f"Car {elevator_id} is not in the building.",)
+                    "warning",
+                    "No such elevator",
+                    (f"Elevator {elevator_id} is not in the building.",),
                 ),
             )
         self.inspected = elevator_id

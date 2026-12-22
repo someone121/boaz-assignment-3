@@ -104,7 +104,7 @@ def _checked_floors(served_floors: Iterable[int] | None) -> frozenset[int]:
     except TypeError:
         raise CarEditRefused(("served floors must be a collection of floors",)) from None
     if not chosen:
-        raise CarEditRefused(("a car must serve at least one floor",))
+        raise CarEditRefused(("an elevator must serve at least one floor",))
     bad = [f for f in chosen if not isinstance(f, int) or isinstance(f, bool)]
     if bad:
         raise CarEditRefused((f"floors must be whole numbers, not {bad[0]!r}",))
@@ -179,7 +179,7 @@ class CarList:
         for elevator in self._document["building"]["elevators"]:
             if elevator["id"] == elevator_id:
                 return elevator
-        raise CarEditRefused((f"there is no car {elevator_id!r}",))
+        raise CarEditRefused((f"there is no elevator {elevator_id!r}",))
 
     def _derive(self, document: dict[str, Any]) -> CarList:
         return CarList(document, self._file_document, _parse(document))
@@ -216,7 +216,7 @@ class CarList:
             CarEditRefused: At ``MAX_CARS`` cars, or if the floors break a contract rule.
         """
         if self.count >= MAX_CARS:
-            raise CarEditRefused((f"a building has at most {MAX_CARS} cars",))
+            raise CarEditRefused((f"a building has at most {MAX_CARS} elevators",))
         chosen = None if served_floors is None else _checked_floors(served_floors)
         document = self.document
         elevators = document["building"]["elevators"]
@@ -257,7 +257,7 @@ class CarList:
             CarEditRefused: At ``MIN_CARS`` cars.
         """
         if self.count <= MIN_CARS:
-            raise CarEditRefused((f"a building needs at least {MIN_CARS} car",))
+            raise CarEditRefused((f"a building needs at least {MIN_CARS} elevator",))
         document = self.document
         del document["building"]["elevators"][-1]
         return self._derive(document)
