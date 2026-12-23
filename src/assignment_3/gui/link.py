@@ -37,8 +37,6 @@ class LinkMonitor:
         """Start without a dispatcher: no status."""
         self._remote: RemoteDispatcher | None = None
         self._base = (0, 0)
-        self._seen = (0, 0)
-        self._answering = True
 
     def restart(self, dispatcher: object | None) -> None:
         """Begin a new run with its counts at zero.
@@ -48,25 +46,19 @@ class LinkMonitor:
         """
         self._remote = dispatcher if isinstance(dispatcher, RemoteDispatcher) else None
         self._base = self._totals()
-        self._seen = self._base
-        self._answering = True
 
     def status(self) -> LinkStatus | None:
         """Return the status now, or ``None`` when the method is not Remote.
 
-        An open link does not prove that the board is alive: after a timeout it stays open. So
-        when only missed calls were added since the last look, the board is "not answering".
+        An open link does not prove that the board is deciding: after a timeout or a reply that
+        cannot be used it stays open. So the latest call tells whether to warn.
         """
         if self._remote is None:
             return None
         totals = self._totals()
-        if totals[1] > self._seen[1]:
-            self._answering = True
-        elif totals[0] > self._seen[0]:
-            self._answering = False
-        self._seen = totals
         calls, answered = totals[0] - self._base[0], totals[1] - self._base[1]
-        return _describe(self._remote.link_state == "up", self._answering, calls, answered)
+        missed_latest = self._remote.last_call_answered is False
+        return _describe(self._remote.link_state == "up", missed_latest, calls, answered)
 
     def _totals(self) -> tuple[int, int]:
         """Return the calls made and the calls the ESP32 answered since the program started."""
@@ -76,14 +68,14 @@ class LinkMonitor:
         return stats.requests, stats.remote_answers
 
 
-def _describe(up: bool, answering: bool, calls: int, answered: int) -> LinkStatus:
+def _describe(up: bool, missed_latest: bool, calls: int, answered: int) -> LinkStatus:
     """Word the status (the table of plan.md D3)."""
     share = f"{answered} of {calls} answered"
     if not up:
         text = f"disconnected, {share}" if answered else "not connected, PC decides"
         return LinkStatus(text, warning=True)
-    if not answering:
-        return LinkStatus(f"not answering, {share}", warning=True)
+    if missed_latest:
+        return LinkStatus(f"no valid answer, {share}", warning=True)
     if calls == 0:
         return LinkStatus("connected, no calls yet", warning=False)
     if answered < calls:

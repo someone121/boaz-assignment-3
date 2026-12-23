@@ -32,6 +32,11 @@ class ScriptedRemote(RemoteDispatcher):
         self.up = True
         self.calls = 0
         self.answered = 0
+        self.last: bool | None = None
+
+    @property
+    def last_call_answered(self) -> bool | None:
+        return self.last
 
     @property
     def link_state(self) -> str:  # type: ignore[override]
@@ -43,6 +48,12 @@ class ScriptedRemote(RemoteDispatcher):
     def play(self, answered: int = 0, missed: int = 0) -> None:
         self.calls += answered + missed
         self.answered += answered
+        if answered or missed:
+            self.last = missed == 0
+
+    def play_missed_then_answered(self, missed: int, answered: int) -> None:
+        self.play(missed=missed)
+        self.play(answered=answered)
 
 
 @pytest.fixture
@@ -95,20 +106,18 @@ def test_disconnected_during_the_run(monitor: LinkMonitor, remote: ScriptedRemot
 def test_a_silent_board_is_not_shown_as_connected(
     monitor: LinkMonitor, remote: ScriptedRemote
 ) -> None:
+    # Both batches may fall in one frame: the status must not depend on how often it is read.
     remote.play(answered=10)
-    monitor.status()
     remote.play(missed=2)
-    silent_board = LinkStatus("not answering, 10 of 12 answered", warning=True)
+    silent_board = LinkStatus("no valid answer, 10 of 12 answered", warning=True)
     assert monitor.status() == silent_board
-    assert monitor.status() == silent_board  # nothing new: the last known answerer stays
+    assert monitor.status() == silent_board
 
 
 def test_a_board_that_answers_again_is_connected(
     monitor: LinkMonitor, remote: ScriptedRemote
 ) -> None:
-    remote.play(missed=2)
-    monitor.status()
-    remote.play(answered=10)
+    remote.play_missed_then_answered(missed=2, answered=10)
     assert monitor.status() == LinkStatus("connected, 10 of 12 answered", warning=False)
 
 
@@ -117,6 +126,7 @@ def test_restart_counts_from_zero(monitor: LinkMonitor, remote: ScriptedRemote) 
     monitor.status()
     remote.play(missed=1)
     monitor.status()
+    remote.last = None  # what ``configure`` does at the start of a run
     monitor.restart(remote)
     assert monitor.status() == LinkStatus("connected, no calls yet", warning=False)
     remote.play(answered=2)
@@ -186,7 +196,7 @@ def test_session_without_a_board(free_port: int) -> None:
     ("failure", "text"),
     [
         (close(), "disconnected, 1 of 2 answered"),
-        (silent(), "not answering, 1 of 2 answered"),
+        (silent(), "no valid answer, 1 of 2 answered"),
     ],
 )
 def test_session_when_the_board_fails(failure: Behaviour, text: str) -> None:
@@ -256,7 +266,7 @@ def test_the_row_uses_the_warning_colour_and_keeps_the_controls_visible(
         app.figures.update(app.last_frame.panel)
         tk_root.update_idletasks()
         width = app.panel.winfo_reqwidth()
-        longest = LinkStatus("not answering, 1000 of 1200 answered", warning=True)
+        longest = LinkStatus("no valid answer, 1000 of 1200 answered", warning=True)
         app.figures.update(app.last_frame.panel, longest)
         tk_root.update_idletasks()
         assert app.panel.winfo_reqwidth() == width  # the row never widens the panel

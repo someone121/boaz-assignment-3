@@ -52,7 +52,7 @@ Each dispatcher has the following mutable state:
 | `FcfsDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `ScanDispatcher` | `config: SimulationConfig \| None`, `last: Decision \| None` | config replaced; `last = None` |
 | `CostInsertionDispatcher` | `config: SimulationConfig \| None`, `alpha: float` (constructor; not reset), `book: PassengerBook`, `next_seq: int`, `last: Decision \| None` | config replaced; book emptied; `next_seq = 0`; `last = None`; `alpha` kept |
-| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; an open `link` is closed (with its `buffer`) and a new connection is attempted, one per configured run (esp32-wire.md); `stats` **not** reset (they cover the dispatcher's lifetime) |
+| `RemoteDispatcher` | `config: SimulationConfig \| None`, `esp32: Esp32Params` (constructor; not reset), `fallback` (constructor; not replaced), `link: socket \| None`, `link_state: LinkState`, `buffer: bytearray` (its length is readable as `buffered_bytes`), `last_call_answered: bool \| None` (added by 009; `None` until a run's first request), `stats` (counters behind `LinkStats`) | `fallback.configure(config)`; an open `link` is closed (with its `buffer`) and a new connection is attempted, one per configured run (esp32-wire.md); `stats` **not** reset (they cover the dispatcher's lifetime) |
 
 `config is None` means "not configured", so `assign` and `observe` raise `DispatcherNotConfiguredError`.
 
