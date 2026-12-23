@@ -133,6 +133,9 @@ Controls:
   `failed_requests.csv` and `metrics.json` to a folder you choose (item 10).
 - The panel shows the time, the state, the method, the counts, the average wait, a chart of the average
   total time and the request list.
+- **ESP32 status** (only with Remote): `connected, 12 answers` means the board made every decision. An orange
+  `not connected`, `disconnected` or `not answering` means the PC is deciding instead; after switching the
+  board on, press Reset to connect again.
 
 How to read the building (the "night tower" look, feature 007): every elevator has one colour, used for its
 id, cabin, waiting passengers, request rows and planned stops (small triangles right of the shaft). A
