@@ -17,6 +17,7 @@ DISPLAY_FREE = {
     "cars",
     "pace",
     "layout",
+    "link",
     "theme",
     "scene",
     "trend",

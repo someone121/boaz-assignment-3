@@ -16,6 +16,7 @@ from tkinter import ttk
 
 from assignment_3.model import DispatcherName
 
+from .link import LinkStatus
 from .session import METHOD_NAMES, CommandResult, RunSession
 from .theme import Theme
 from .trend import Trend, chart_points
@@ -521,13 +522,20 @@ class FiguresPanel:
             )
             self._values[key] = ttk.Label(details, text="", anchor="e")
             self._values[key].grid(row=row, column=1, sticky="e")
+        self._link_row = ttk.Frame(details)
+        ttk.Label(self._link_row, text="ESP32", style="Muted.TLabel").pack(side="left")
+        self._link_value = ttk.Label(self._link_row, text="", anchor="e")
+        self._link_value.pack(side="right")
+        self._link: LinkStatus | None = None
 
-    def update(self, panel: PanelView) -> None:
+    def update(self, panel: PanelView, link: LinkStatus | None = None) -> None:
         """Show the figures of one frame.
 
         Args:
             panel: The panel figures.
+            link: The ESP32 status, or ``None`` to hide its row.
         """
+        self._show_link(link)
         texts = {
             "time": panel.time_text,
             "state": panel.state_text,
@@ -543,6 +551,27 @@ class FiguresPanel:
             label = self._values[key]
             if label.cget("text") != text:
                 label.configure(text=text)
+
+    def _show_link(self, link: LinkStatus | None) -> None:
+        """Show the ESP32 row below the other figures; without a status it takes no room."""
+        if link == self._link:
+            return
+        self._link = link
+        if link is None:
+            self._link_row.grid_remove()
+            return
+        self._link_value.configure(
+            text=link.text, style="Warning.TLabel" if link.warning else "TLabel"
+        )
+        self._link_row.grid(row=len(_DETAILS), column=0, columnspan=2, sticky="ew")
+
+    def link_text(self) -> str:
+        """Return the shown ESP32 status, or an empty string while its row is hidden."""
+        return str(self._link_value.cget("text")) if self._link_row.winfo_manager() else ""
+
+    def link_style(self) -> str:
+        """Return the ttk style of the ESP32 status (``Warning.TLabel`` for a warning)."""
+        return str(self._link_value.cget("style"))
 
     def text(self, key: str) -> str:
         """Return the shown value of one figure (``time``, ``state``, ``avg_wait``, ...)."""

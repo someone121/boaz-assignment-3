@@ -452,7 +452,7 @@ class App:
         self.method.update(frame.controls)
         self.cars.update(frame.controls)
         self.files.update(frame.controls)
-        self.figures.update(frame.panel)
+        self.figures.update(frame.panel, session.link_status())
         self.chart.update(self.trend)
         self.requests.update(frame.requests, {car.elevator_id: car.colour for car in frame.cars})
         self._sync_inspector(frame.inspector)

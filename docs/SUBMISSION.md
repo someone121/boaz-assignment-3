@@ -31,4 +31,5 @@ uv run python -m assignment_3.gui --config contracts/example.config.json --reque
 ```
 
 With the board switched on and the PC on its Wi-Fi network, choose **Remote** as the method in the window: the ESP32
-then makes every decision (item 11).
+then makes every decision (item 11). The **ESP32** line in the panel shows whether it is connected and how many calls
+it answered.

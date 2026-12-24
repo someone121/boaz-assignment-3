@@ -609,3 +609,23 @@ def test_the_cost_insertion_fallback_remembers_every_final_answer(
     assert sum(count for _, count in stats.fallbacks) == 4
     # m1 and m6 are served by the remote's choice, E2.
     assert dict(final)["m1"] == dict(final)["m6"] == index["E2"]
+
+
+def test_last_call_answered_tells_who_answered_the_latest_request() -> None:
+    config = make_config()
+    elevator = config.building.elevators[0].id
+    states = [state(e.id, 0) for e in config.building.elevators]
+    with FakeEsp32([answer(elevator), silent(), answer(elevator)]) as server:
+        remote = RemoteDispatcher(
+            Esp32Params(server.host, server.port, 100), fallback=FcfsDispatcher()
+        )
+        assert remote.last_call_answered is None
+        remote.configure(config)
+        seen = []
+        for number in range(3):
+            remote.assign(request(f"R{number}", 0.0, 0, 5), states)
+            seen.append(remote.last_call_answered)
+        assert seen == [True, False, True]
+        remote.configure(config)  # a new run has no latest call yet
+        assert remote.last_call_answered is None
+        remote.close()

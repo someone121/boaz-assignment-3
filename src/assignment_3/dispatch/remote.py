@@ -164,6 +164,7 @@ class RemoteDispatcher:
         self._link: socket.socket | None = None
         self._buffer = bytearray()
         self._counters = _Counters()
+        self._last_call_answered: bool | None = None
 
     @property
     def esp32(self) -> Esp32Params:
@@ -185,6 +186,14 @@ class RemoteDispatcher:
         """``UP`` while a connection is open, else ``DOWN``."""
         return LinkState.UP if self._link is not None else LinkState.DOWN
 
+    @property
+    def last_call_answered(self) -> bool | None:
+        """Whether the ESP32's answer was used for the latest request (diagnostic).
+
+        ``False`` when the fallback chose; ``None`` before the first request of a run.
+        """
+        return self._last_call_answered
+
     def configure(self, config: SimulationConfig) -> None:
         """Configure the fallback, open a new connection and send the configuration.
 
@@ -201,6 +210,7 @@ class RemoteDispatcher:
         """
         self._fallback.configure(config)
         self._config = config
+        self._last_call_answered = None
         self._drop_link()
         self._link = self._connect()
         if self._link is not None:
@@ -251,6 +261,7 @@ class RemoteDispatcher:
         if isinstance(outcome, FallbackReason):
             return self._fall_back(outcome, request, elevator_states)
         self._counters.record_remote_answer((time.perf_counter_ns() - started) / _NS_PER_MS)
+        self._last_call_answered = True
         self._fallback.observe(request, elevator_states, outcome)
         return outcome
 
@@ -300,6 +311,7 @@ class RemoteDispatcher:
     ) -> Response:
         """Count the reason and let the fallback choose (it updates its own model)."""
         self._counters.fallbacks[reason] += 1
+        self._last_call_answered = False
         return self._fallback.assign(request, elevator_states)
 
     def _timeout_s(self) -> float:

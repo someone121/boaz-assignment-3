@@ -40,6 +40,7 @@ from assignment_3.model import (
 )
 
 from .cars import CarDraft, CarEditRefused, CarList
+from .link import LinkMonitor, LinkStatus
 from .messages import UiMessage, message_for
 from .pace import FrameClock, SpeedControl
 from .view_model import ViewState
@@ -270,6 +271,8 @@ class RunSession:
         self._closed = False
         self._fresh = False
         self._manual_added = False
+        self._link = LinkMonitor()
+        self._link.restart(dispatcher)
         self._last_snapshot: Snapshot = _idle_snapshot(cars.config)
         self._refresh_snapshot()
 
@@ -300,6 +303,10 @@ class RunSession:
             speed_text=self.speed.label,
             inspected=self.inspected,
         )
+
+    def link_status(self) -> LinkStatus | None:
+        """Return the ESP32 status of this run, or ``None`` without the Remote method (009)."""
+        return self._link.status()
 
     def start(self) -> CommandResult:
         """Start the run (accepted in ``PAUSED``)."""
@@ -546,6 +553,7 @@ class RunSession:
         self.state = RunState.PAUSED
         self.message = None
         self._manual_added = False
+        self._link.restart(self.dispatcher)
         self._drop_missing_inspection()
         self._refresh_snapshot()
         if self.state is RunState.FAILED:
